@@ -104,7 +104,7 @@ Commandes : `npm install`, `npm run db:amorcer` (comptes de démonstration), `np
   - grand titre de l'accueil : 25 px sur mobile, 40 px, puis 57 px sur ordinateur ; texte du bandeau : 20 px, interligne 1,8 ;
   - titres de section (h2) : 22 px sur mobile, 35 px sur ordinateur ; phrase d'intro : 15 px, interligne 1,7 ;
   - sections : 48 px d'espace en haut et en bas sur mobile, 80 px à partir de 768 px (`py-12 md:py-20`) ; conteneur de 1 320 px maximum, marges de 12 px ;
-  - sous 768 px, les blocs longs sont compactés sans changer le style (le public est surtout sur téléphone) : offres en carrousel horizontal, cartes d'atouts et d'engagements avec l'icône à gauche du titre, maquette du téléphone masquée dans « Comment ça marche », chiffres et secteurs sur deux colonnes, pied de page sur deux colonnes. Au-dessus de 768 px, rien ne change ;
+  - sous 768 px, les blocs longs sont compactés sans changer le style (le public est surtout sur téléphone) : offres en carrousel horizontal, cartes d'atouts et d'engagements avec l'icône à gauche du titre, maquette de l'ordinateur masquée dans « Comment ça marche », chiffres et secteurs sur deux colonnes, pied de page sur deux colonnes. Au-dessus de 768 px, rien ne change ;
   - menu : 14 px, moyen ; étiquettes de formulaire : 12 px ; champs de 56 px de haut ; pied de page : titres 15 px, liens 13 px.
 - **Icônes** : `lucide-react`.
 - **Formes** : boutons à coins de 4 px (y compris les boutons écrits à la main dans le prototype), cartes à coins de 8 px, ombre `shadow-carte`. Champs : 56 px sur le site, 48 px dans la plateforme (`FORM`).
@@ -145,6 +145,14 @@ Structure de la plateforme inspirée du modèle Mifty (https://mannatthemes.com/
 Les formulaires (contact, démo, Job Dating, newsletter) passent par `app/api/formulaires/route.js`, qui les transmet au webhook `FORM_WEBHOOK_URL`.
 
 Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js` et `app/robots.js`.
+
+**Publicités des marques affiliées** (service à 25 000 FCFA / campagne) : bannières maison, sans régie extérieure (pas d'AdSense : pas de script tiers ni de cookies).
+- campagnes dans `content/fr/publicites.js` (annonceur, lien, `alt`, image mobile 640 × 400 et large 2 600 × 500 dans `public/images/publicites/`, emplacements, dates de début et de fin incluses), choix dans `lib/publicites.js` (`choisirCampagne`) ;
+- composant `components/blocs/BannierePub.jsx` (aussi `App.BannierePub`) : mention « Publicité » visible, lien `rel="sponsored"`, pleine largeur comme les cartes voisines, `<picture>` 16:10 sous 768 px et 26:5 au-dessus, place réservée ; sans campagne, il ne rend rien ;
+- emplacements : `accueil` (sous la vitrine des offres), `ressources` (fin d'article, après le bouton d'inscription), `tableau-de-bord` (bas du tableau de bord chercheur, prestataire et entreprise, `PubTableauDeBord` dans le prototype) ;
+- jamais dans l'espace Cap Métier (mineurs), chez les mentors, dans l'admin, sur la connexion et l'inscription, ni au milieu des offres (confusion avec les offres vérifiées). Pas de bannière pour les comptes de démonstration ni dans Storybook : les captures restent identiques ;
+- campagne d'exemple (`publicites.exemple`, `animation: 'liggeey'`) : publicité animée pour LIGGEEY elle-même, `components/blocs/PubLiggeey.jsx`. Style moderne : personne détourée (WebP transparent, `public/images/publicites/liggeey-*.webp`, photos Unsplash créditées dans `content/fr/legal.js`) qui dépasse du haut de la carte sur un disque orange, formes lumineuses, badge par message, effet de profondeur à la souris. Diaporama de 4 messages de 5 s (slogan, talents, indépendants, entreprises), animé en CSS (classes `.pub-…` de `app/globals.css`) ; le JavaScript ne gère que la profondeur. Textes dans `publicites.liggeey`. Pause au survol et au clavier, immobile si `prefers-reduced-motion`. Elle est affichée sur les trois emplacements, comptes de démonstration compris, si `NEXT_PUBLIC_PUB_EXEMPLE=true`. Sert aux tests et aux captures ; `false` avant la mise en ligne ;
+- à venir : table `campagnes`, écran « Publicités » de l'admin, décompte des affichages et des clics.
 
 ## La plateforme (prototype)
 

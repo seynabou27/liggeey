@@ -32,10 +32,20 @@ Pour la mise en production, renseignez `DATABASE_URL` (PostgreSQL), lancez `npm 
 | Job Dating (dates, lieu, programme, entreprises)   | `content/evenements.js`                   |
 | Articles du blog                                   | `content/ressources/*.md` (modèle fourni) |
 | Photos                                             | `public/images/` (voir `public/images/README.md`) |
+| Bannières publicitaires des marques                | `content/fr/publicites.js` (mode d'emploi en tête du fichier) |
 | Couleurs et polices                                | `tailwind.config.js`                      |
 
 Pour publier un article, copiez `content/ressources/modele-article.md`, renommez le fichier
 (le nom devient l'adresse : `/ressources/mon-article`), écrivez le texte, puis passez `brouillon` à `false`.
+
+Pour une campagne de publicité (service à 25 000 FCFA), déposez les deux images de la marque dans
+`public/images/publicites/` : 640 × 400 px pour le mobile et 2 600 × 500 px pour l'ordinateur, moins de 200 Ko chacune.
+La bannière prend toute la largeur, comme les cartes voisines.
+Les gabarits `gabarit-320x200.png` et `gabarit-1300x250.png` montrent ces formats ; vous pouvez les envoyer aux marques.
+Ajoutez ensuite la campagne dans `content/fr/publicites.js`, avec ses dates de début et de fin.
+La bannière apparaît pendant ces dates, dans l'heure qui suit le début, puis disparaît seule.
+Pour voir la bannière d'exemple (une publicité animée pour LIGGEEY) sur l'accueil, les articles et les tableaux de bord,
+comptes de démonstration compris, mettez `NEXT_PUBLIC_PUB_EXEMPLE=true` dans `.env.local`.
 
 ## Branchements
 
@@ -89,7 +99,7 @@ Le prototype de l'application est intégré au site, sur `/plateforme`. Les bout
 Ces valeurs ont été choisies pour avancer. Elles sont fictives, ou déduites du mémoire et du prototype.
 
 - **Coordonnées** (`lib/site.js`) : le WhatsApp `+221 77 000 00 00`, l'adresse `contact@liggeey.sn`, les horaires et les réseaux sociaux. Les adresses des réseaux sont vides : les icônes s'affichent dans le pied de page, mais sans lien.
-- **Adresse** : Hann Maristes 1, Îlot J, Villa n° 63. C'est le siège prévu dans le mémoire, à confirmer comme adresse du bureau d'accueil.
+- **Adresse** : bureau d'accueil à Scat Urbam, rue GY-02, Dakar. Le siège des mentions légales (`site.legal.siege`) reste celui du mémoire, Hann Maristes 1, Îlot J, Villa n° 63, à confirmer.
 - **Délais annoncés** : 48 h pour une demande de démo, 24 h pour le contact, 48 h pour vérifier un profil (repris du prototype).
 - **Unités des prix** : abonnement Entreprise par mois, mentorat par séance, formations à l'unité, suivi par recrue, Job Dating par participant, formalisation par dossier.
 - **Formules** : le contenu d'Essentiel et de Premium est repris du prototype, sans engagement.
@@ -97,6 +107,7 @@ Ces valeurs ont été choisies pour avancer. Elles sont fictives, ou déduites d
 - **Mentions légales** : NINEA et RCCM « en cours d'attribution », hébergeur Vercel, conservation des données 3 ans. **Les trois pages légales doivent être rédigées ou validées par votre conseil juridique.**
 - **Chiffre ANSD** (22,9 %) : à revérifier à la source.
 - **Formules du prototype** : `PLANS_INITIAL` n'est pas encore aligné sur les tarifs du site (Essentiel 1 500, Premium 3 000, Entreprise 40 000 FCFA).
+- **Bannière publicitaire d'exemple** : `NEXT_PUBLIC_PUB_EXEMPLE` doit être à `false` (ou absente) en production.
 - **Données de démo du prototype** : elles citent de vraies entreprises (Sonatel, Banque Atlantique, Teranga Capital…). À remplacer par des noms fictifs avant toute démonstration publique.
 
 ## Médias à fournir
