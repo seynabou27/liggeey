@@ -198,7 +198,11 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
 - **Pile** : routes Next (`app/api/…`) et code serveur dans `lib/serveur/` (jamais importé par un composant client), base PostgreSQL avec Drizzle ORM.
 - **Base** :
   - `DATABASE_URL` vide : PGlite (PostgreSQL intégré) dans `.donnees/pglite`, en développement seulement. Les migrations s'y appliquent toutes seules. Un seul processus à la fois : arrêter `npm run dev` avant un script `db:…`, sinon la base locale peut s'abîmer ;
-  - en production : `DATABASE_URL` obligatoire, et `npm run db:migrer` à chaque mise en ligne.
+  - en production : Vercel (région `fra1`, `vercel.json`) et Neon (Francfort). Le guide est dans `docs/mise-en-ligne.md`.
+    - `DATABASE_URL` est l'adresse « poolée », pour le site. `DATABASE_URL_UNPOOLED` est l'adresse directe, pour les migrations. Les deux sont posées par l'intégration Neon ;
+    - sur Vercel, `npm run vercel-build` lance d'abord `scripts/avant-build.mjs`. En production, ce script vérifie les variables (build arrêté si `NEXT_PUBLIC_COMPTES_DEMO` ou `NEXT_PUBLIC_PUB_EXEMPLE` vaut `true`, ou si `DATABASE_URL` ou `NEXT_PUBLIC_SITE_URL` manque), puis applique les migrations. En prévisualisation, il ne touche à la base que si `MIGRATIONS_AUTO=true` (une branche Neon par prévisualisation), et crée alors aussi les comptes de démo ;
+    - les migrations doivent rester compatibles avec la version précédente du code (ajouts plutôt que suppressions) : elles passent avant la fin du build, et revenir à un ancien déploiement ne les défait pas ;
+    - `attachDatabasePool` (`@vercel/functions`) libère les connexions entre deux requêtes ; PGlite est exclu des fonctions mises en ligne (`next.config.mjs`).
 - **Fichiers** :
   - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions` et `tentatives_connexion` ;
   - `lib/serveur/db.mjs` : la connexion ;

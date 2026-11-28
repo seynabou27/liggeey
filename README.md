@@ -19,7 +19,7 @@ npm run dev                  # http://localhost:3000
 
 En développement, la base de données est créée toute seule dans `.donnees/pglite` (PGlite, un PostgreSQL intégré) : rien à installer.
 
-Pour la mise en production, renseignez `DATABASE_URL` (PostgreSQL), lancez `npm run db:migrer`, `npm run build`, puis `npm start`. Vous pouvez aussi importer le dépôt dans Vercel : Next.js est détecté automatiquement.
+**Mise en ligne** : le site est prévu pour Vercel, avec une base Neon. Suivez le guide pas à pas, [docs/mise-en-ligne.md](docs/mise-en-ligne.md). Les migrations s'appliquent toutes seules à chaque déploiement de production.
 
 ## Où modifier quoi
 
@@ -87,7 +87,7 @@ Le prototype de l'application est intégré au site, sur `/plateforme`. Les bout
   | Commande | Rôle |
   | --- | --- |
   | `npm run db:generer` | Créer une migration après une modification du schéma |
-  | `npm run db:migrer` | Appliquer les migrations (à chaque mise en ligne) |
+  | `npm run db:migrer` | Appliquer les migrations (lancé tout seul par le build Vercel en production) |
   | `npm run db:amorcer` | Créer les comptes de démonstration, un par espace (refusé en production) |
   | `npm run db:admin` | Créer un compte admin (variables `ADMIN_NOM`, `ADMIN_EMAIL`, `ADMIN_TELEPHONE`, `ADMIN_MOT_DE_PASSE`) |
   | `npm run db:studio` | Explorer la base dans le navigateur |

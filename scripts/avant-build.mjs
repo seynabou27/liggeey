@@ -1,0 +1,57 @@
+/* Lancé par Vercel avant chaque build (script « vercel-build » de package.json).
+
+   Production (VERCEL_ENV=production) :
+   - vérifie les réglages : le build s’arrête si un réglage manque ou est dangereux ;
+   - applique les migrations de la base (drizzle/).
+
+   Prévisualisation (VERCEL_ENV=preview) :
+   - ne touche pas à la base, sauf si MIGRATIONS_AUTO=true. À ne mettre que si chaque prévisualisation
+     a sa propre branche de base Neon (option de l’intégration Neon) : sinon, une prévisualisation
+     modifierait la base de production avec des migrations pas encore validées ;
+   - avec MIGRATIONS_AUTO=true et NEXT_PUBLIC_COMPTES_DEMO=true : crée aussi les comptes de démonstration.
+
+   Hors de Vercel, ce script ne fait rien. */
+import { spawnSync } from 'node:child_process';
+
+const env = process.env.VERCEL_ENV;
+if (!env) process.exit(0);
+
+const erreurs = [];
+const avertissements = [];
+const vrai = (nom) => process.env[nom] === 'true';
+
+if (env === 'production') {
+  const site = process.env.NEXT_PUBLIC_SITE_URL || '';
+  if (!/^https:\/\/[^/]+[^/]$/.test(site) || site.includes('localhost')) {
+    erreurs.push('NEXT_PUBLIC_SITE_URL : adresse publique du site, en https et sans « / » final (ex. https://liggeey.sn).');
+  }
+  if (!process.env.DATABASE_URL) erreurs.push('DATABASE_URL : adresse de la base Neon (posée par l’intégration Neon).');
+  if (vrai('NEXT_PUBLIC_COMPTES_DEMO')) {
+    erreurs.push('NEXT_PUBLIC_COMPTES_DEMO doit être à false : les comptes de démonstration n’existent pas en production.');
+  }
+  if (vrai('NEXT_PUBLIC_PUB_EXEMPLE')) erreurs.push('NEXT_PUBLIC_PUB_EXEMPLE doit être à false : la bannière d’exemple est réservée aux tests.');
+  if (!process.env.FORM_WEBHOOK_URL) {
+    avertissements.push('FORM_WEBHOOK_URL vide : les demandes (contact, démo, Job Dating, newsletter) ne seront écrites que dans les journaux de Vercel.');
+  }
+  if (vrai('NEXT_PUBLIC_DEMO_OFFRES')) avertissements.push('NEXT_PUBLIC_DEMO_OFFRES=true : la vitrine de l’accueil affiche des offres fictives.');
+}
+
+for (const a of avertissements) console.warn(`⚠️  ${a}`);
+if (erreurs.length > 0) {
+  console.error(`\nMise en ligne arrêtée (${env}) : corrigez ces variables dans Vercel › Settings › Environment Variables, puis relancez le déploiement.\n`);
+  for (const e of erreurs) console.error(`  ✗ ${e}`);
+  process.exit(1);
+}
+
+const migrer = env === 'production' || (env === 'preview' && vrai('MIGRATIONS_AUTO'));
+if (!migrer) {
+  console.log(`Base de données : pas de migration pour cet environnement (${env}).`);
+  process.exit(0);
+}
+
+const lancer = (script) => {
+  const r = spawnSync(process.execPath, [script], { stdio: 'inherit' });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+};
+lancer('scripts/db-migrer.mjs');
+if (env === 'preview' && vrai('NEXT_PUBLIC_COMPTES_DEMO')) lancer('scripts/db-amorcer.mjs');
