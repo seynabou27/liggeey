@@ -4,8 +4,8 @@ import { estEmail, estTelephone } from '@/lib/validation';
 /**
  * Réception de tous les formulaires du site (contact, démo, Job Dating, newsletter).
  *
- * Les demandes sont transmises en JSON à FORM_WEBHOOK_URL (Make, Zapier,
- * Google Apps Script, CRM…). Sans webhook, elles sont seulement écrites dans
+ * Les demandes sont transmises en JSON à FORM_WEBHOOK_URL (Google Apps Script vers Gmail :
+ * voir docs/formulaires-gmail/, ou Make, Zapier, CRM…). Sans webhook, elles sont seulement écrites dans
  * les journaux du serveur : pratique en développement, à configurer avant la mise en ligne.
  */
 const REQUIS = {
@@ -56,8 +56,16 @@ export async function POST(requete) {
   }
 
   try {
-    const r = await fetch(webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(envoi) });
+    const r = await fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(envoi),
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    // Google Apps Script répond toujours 200 : son refus (clé invalide…) est dans le corps, { ok: false }.
+    const corps = await r.json().catch(() => null);
+    if (corps?.ok === false) throw new Error(`Webhook : ${corps.erreur ?? 'refus'}`);
     return reponse({ ok: true });
   } catch (erreur) {
     console.error('[formulaires] Échec de transmission au webhook :', erreur);

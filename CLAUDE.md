@@ -142,7 +142,7 @@ Structure de la plateforme inspirée du modèle Mifty (https://mannatthemes.com/
 - **Confiance et contenus** : `/verification` (« Comment nous vérifions »), `/a-propos`, `/ressources` et `/ressources/[slug]` (articles Markdown dans `content/ressources/`), `/faq`, `/contact`.
 - **Pages légales** : `/mentions-legales`, `/cgu`, `/confidentialite`.
 
-Les formulaires (contact, démo, Job Dating, newsletter) passent par `app/api/formulaires/route.js`, qui les transmet au webhook `FORM_WEBHOOK_URL`.
+Les formulaires (contact, démo, Job Dating, newsletter) passent par `app/api/formulaires/route.js`, qui les transmet au webhook `FORM_WEBHOOK_URL`. Le webhook prévu est le script Google Apps Script de `docs/formulaires-gmail/` (e-mail vers liggeey.sn@gmail.com et ligne dans Google Sheets). Il répond toujours HTTP 200 : la route lit `{ ok: false }` dans le corps pour détecter un refus.
 
 Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js` et `app/robots.js`.
 

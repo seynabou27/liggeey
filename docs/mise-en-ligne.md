@@ -56,7 +56,7 @@ Dans **Settings › Environment Variables**, ajoutez les variables suivantes. Ch
 | `NEXT_PUBLIC_COMPTES_DEMO` | `false` (obligatoire) | `true` si `MIGRATIONS_AUTO=true`, sinon `false` |
 | `NEXT_PUBLIC_PUB_EXEMPLE` | `false` (obligatoire) | au choix |
 | `NEXT_PUBLIC_DEMO_OFFRES` | `false` : l'accueil affiche « Les premières offres vérifiées arrivent… » | `true` |
-| `FORM_WEBHOOK_URL` | l'adresse qui reçoit les formulaires (Make, Zapier, Google Apps Script…) | vide |
+| `FORM_WEBHOOK_URL` | l'adresse du script Google avec sa clé : voir [formulaires-gmail/README.md](formulaires-gmail/README.md) | vide |
 | `NEXT_PUBLIC_WAVE_PAYMENT_URL`, `NEXT_PUBLIC_OM_PAYMENT_URL` | liens marchands du Job Dating | vide |
 | `APP_API_URL` | vide | vide |
 | `MIGRATIONS_AUTO` | ne pas mettre | `true` seulement avec une branche Neon par prévisualisation |

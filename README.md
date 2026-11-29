@@ -51,7 +51,7 @@ comptes de démonstration compris, mettez `NEXT_PUBLIC_PUB_EXEMPLE=true` dans `.
 
 - **Application** : les boutons Connexion et Inscription mènent à `NEXT_PUBLIC_APP_URL`. L'inscription transmet le profil choisi : `?profil=chercheur`, `prestataire` ou `entreprise`, plus `formule` ou `objectif` selon le bouton. Côté app, il reste à lire ces paramètres pour présélectionner le profil.
 - **Offres en vitrine** : elles sont lues sur `APP_API_URL/offres/vitrine`, au format décrit dans `lib/offres.js`. Tant que l'API n'est pas branchée, `NEXT_PUBLIC_DEMO_OFFRES=true` affiche des offres d'exemple avec des entreprises fictives. **Passez cette variable à `false` avant la mise en ligne.**
-- **Formulaires** : le contact, la démo, le Job Dating et la newsletter sont envoyés à `/api/formulaires`, qui les transmet à `FORM_WEBHOOK_URL`. Ce webhook peut être Make, Zapier, Google Apps Script ou un CRM. Les formulaires sont protégés contre les robots par un champ piège.
+- **Formulaires** : le contact, la démo, le Job Dating et la newsletter sont envoyés à `/api/formulaires`, qui les transmet à `FORM_WEBHOOK_URL`. Pour les recevoir dans Gmail (liggeey.sn@gmail.com) et une feuille Google Sheets, suivez [docs/formulaires-gmail/README.md](docs/formulaires-gmail/README.md). Make, Zapier ou un CRM marchent aussi. Les formulaires sont protégés contre les robots par un champ piège.
 - **Paiement du Job Dating** : renseignez les liens marchands Wave et Orange Money dans `NEXT_PUBLIC_WAVE_PAYMENT_URL` et `NEXT_PUBLIC_OM_PAYMENT_URL`.
 
 ## Plateforme (prototype intégré)
