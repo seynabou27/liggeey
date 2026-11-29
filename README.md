@@ -98,9 +98,9 @@ Le prototype de l'application est intégré au site, sur `/plateforme`. Les bout
 
 Ces valeurs ont été choisies pour avancer. Elles sont fictives, ou déduites du mémoire et du prototype.
 
-- **Coordonnées** (`lib/site.js`) : les horaires et les réseaux sociaux. Les adresses des réseaux sont vides : les icônes s'affichent dans le pied de page, mais sans lien.
-- **WhatsApp** : `+221 77 885 61 31` (`lib/site.js`).
+- **Coordonnées réelles** (`lib/site.js`) : WhatsApp `+221 77 885 61 31` ; bureau ouvert du lundi au vendredi, 8 h 30 – 13 h et 14 h – 17 h 30, et le samedi, 9 h – 12 h.
 - **E-mail de contact** : `liggeey.sn@gmail.com`, provisoire. Une fois le domaine actif, passer à `contact@liggeey.sn` redirigé vers cette boîte.
+- **Réseaux sociaux** (`lib/site.js`) : les adresses sont vides. Les icônes s'affichent dans le pied de page, mais sans lien.
 - **Adresse** : bureau d'accueil à Scat Urbam, rue GY-02, Dakar. Le siège des mentions légales (`site.legal.siege`) reste celui du mémoire, Hann Maristes 1, Îlot J, Villa n° 63, à confirmer.
 - **Délais annoncés** : 48 h pour une demande de démo, 24 h pour le contact, 48 h pour vérifier un profil (repris du prototype).
 - **Unités des prix** : abonnement Entreprise par mois, mentorat par séance, formations à l'unité, suivi par recrue, Job Dating par participant, formalisation par dossier.

@@ -246,7 +246,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
 
 La liste complète est dans `README.md`, section « Valeurs provisoires ». À remplacer avant la mise en ligne :
 
-- dans `lib/site.js` : numéro WhatsApp, e-mail et horaires ;
+- dans `lib/site.js` : les adresses des réseaux sociaux, puis `contact@liggeey.sn` quand le domaine sera actif (le WhatsApp, l'e-mail Gmail, l'adresse et les horaires du bureau sont les vrais) ;
 - les unités des prix ;
 - les informations du Job Dating du 12 décembre 2026 ;
 - les mentions légales, à faire valider par un juriste ;
