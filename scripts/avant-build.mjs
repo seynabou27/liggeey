@@ -8,7 +8,7 @@
    - ne touche pas à la base, sauf si MIGRATIONS_AUTO=true. À ne mettre que si chaque prévisualisation
      a sa propre branche de base Neon (option de l’intégration Neon) : sinon, une prévisualisation
      modifierait la base de production avec des migrations pas encore validées ;
-   - avec MIGRATIONS_AUTO=true et NEXT_PUBLIC_COMPTES_DEMO=true : crée aussi les comptes de démonstration.
+   - avec MIGRATIONS_AUTO=true et DONNEES_DE_TEST=true : crée aussi les comptes de test (lib/fixtures/comptes.mjs).
 
    Hors de Vercel, ce script ne fait rien. */
 import { spawnSync } from 'node:child_process';
@@ -26,8 +26,8 @@ if (env === 'production') {
     erreurs.push('NEXT_PUBLIC_SITE_URL : adresse publique du site, en https et sans « / » final (ex. https://liggeey.sn).');
   }
   if (!process.env.DATABASE_URL) erreurs.push('DATABASE_URL : adresse de la base Neon (posée par l’intégration Neon).');
-  if (vrai('NEXT_PUBLIC_COMPTES_DEMO')) {
-    erreurs.push('NEXT_PUBLIC_COMPTES_DEMO doit être à false : les comptes de démonstration n’existent pas en production.');
+  if (vrai('DONNEES_DE_TEST')) {
+    erreurs.push('DONNEES_DE_TEST doit être vide : les comptes de test (mot de passe connu de tous) n’existent pas en production.');
   }
   if (vrai('NEXT_PUBLIC_PUB_EXEMPLE')) erreurs.push('NEXT_PUBLIC_PUB_EXEMPLE doit être à false : la bannière d’exemple est réservée aux tests.');
   if (!process.env.FORM_WEBHOOK_URL) {
@@ -54,4 +54,4 @@ const lancer = (script) => {
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 lancer('scripts/db-migrer.mjs');
-if (env === 'preview' && vrai('NEXT_PUBLIC_COMPTES_DEMO')) lancer('scripts/db-amorcer.mjs');
+if (env === 'preview' && vrai('DONNEES_DE_TEST')) lancer('scripts/db-amorcer.mjs');

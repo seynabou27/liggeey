@@ -9,8 +9,9 @@
    - la barre « Mode test » n’est plus affichée (la sauvegarde locale de la démo est conservée) ;
    - liens de retour vers le site public (constante SITE_URL) : logo, « Retour au site » sur la
      connexion et l’inscription, et en bas du menu de l’application ;
-   - comptes réels (props compte / comptesDemo, ServeurContext) : connexion, inscription et déconnexion
-     par l’API app/api/auth/… (components/plateforme/apiComptes.js). Sans ces props (Storybook), tout reste simulé.
+   - comptes réels (prop compte, ServeurContext) : connexion, inscription et déconnexion par l’API app/api/auth/…
+     (components/plateforme/apiComptes.js) ; annuaire de l’admin par app/api/admin/… (apiAdmin.js).
+     Sans la prop compte (Storybook), tout reste simulé.
    Monté par components/plateforme/Plateforme.jsx sur /plateforme. */
 
 /* =====================================================================
@@ -117,9 +118,11 @@ import * as App from "../app";
 import { site } from "@/lib/site";
 import { lienPartageWhatsApp, lienWhatsApp } from "@/lib/liens";
 import { adressePlateforme, lireAdressePlateforme, lireAdresseNavigateur, ECRANS_AUTH } from "@/lib/routesPlateforme";
-// Comptes réels (API app/api/auth/…) : règles partagées avec le serveur, appels réseau, comptes de démonstration.
+// Comptes réels (API app/api/auth/…) : règles partagées avec le serveur, appels réseau, données de test.
 import { AGE_MAJORITE, AGE_MIN_CAP_METIER, AGE_MIN_PAR_PROFIL, LIENS_PARENT, normaliserTelephone } from "@/lib/comptes.mjs";
-import { COMPTES_DEMO, MOT_DE_PASSE_DEMO } from "@/lib/comptesDemo.mjs";
+import { estPersonnage, estCompteTest } from "@/lib/fixtures/comptes.mjs";
+import { CHERCHEURS_ADMIN_INITIAL, PRESTATAIRES_ADMIN_INITIAL, ENTREPRISES_ADMIN_INITIAL, MENTORAT_ADMIN_INITIAL } from "@/lib/fixtures/annuaire.mjs";
+import { apiAnnuaire, apiModifierFiche, apiSupprimerCompte } from "./apiAdmin";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -188,7 +191,7 @@ const StoreContext = React.createContext(null);
 
 /* Comptes réels : fourni par le composant racine quand la plateforme tourne avec le serveur (/plateforme).
    null dans Storybook : la connexion et l’inscription restent simulées, comme dans le prototype d’origine.
-   { compte, comptesDemo, onConnecte(compte), onDeconnexion() } */
+   { compte, onConnecte(compte), onDeconnexion() } */
 const ServeurContext = React.createContext(null);
 
 function useStore(key, initial) {
@@ -634,17 +637,14 @@ const ESPACES_DEMO = [
   { id: "admin", label: "Admin" },
 ];
 
-/* Compte de démonstration d’un espace (lib/comptesDemo.mjs, créés par npm run db:amorcer). */
-const compteDemo = (espace) => COMPTES_DEMO.find((c) => c.profil === espace);
-
 function ConnexionScreen({ onNavigate }) {
-  /* Avec le serveur : vrai compte (e-mail ou téléphone), vérifié par l’API. Le choix d’espace ne sert qu’à
-     préremplir un compte de démonstration (NEXT_PUBLIC_COMPTES_DEMO). Sans serveur (Storybook) : simulation. */
+  /* Avec le serveur : vrai compte (e-mail ou téléphone), vérifié par l’API ; l’espace ouvert est celui du compte.
+     Sans serveur (Storybook) : simulation, avec le choix de l’espace à ouvrir. */
   const serveur = React.useContext(ServeurContext);
-  const avecDemo = !serveur || serveur.comptesDemo;
+  const avecDemo = !serveur;
   const [mode, setMode] = useState("login"); // login | forgot | sent
-  const [email, setEmail] = useState(!serveur ? "demo@liggeey.sn" : avecDemo ? compteDemo("chercheur").email : "");
-  const [password, setPassword] = useState(avecDemo ? MOT_DE_PASSE_DEMO : "");
+  const [email, setEmail] = useState(serveur ? "" : "demo@liggeey.sn");
+  const [password, setPassword] = useState(serveur ? "" : "demo1234");
   const [espace, setEspace] = useState("chercheur");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
@@ -661,11 +661,6 @@ function ConnexionScreen({ onNavigate }) {
 
   function choisirEspace(id) {
     setEspace(id);
-    if (serveur) {
-      setEmail(compteDemo(id).email);
-      setPassword(MOT_DE_PASSE_DEMO);
-      setErreurServeur("");
-    }
   }
 
   async function handleSubmit(e) {
@@ -751,7 +746,7 @@ function ConnexionScreen({ onNavigate }) {
 
       {avecDemo && (
       <fieldset className="mb-5 md:mb-6">
-        <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-discret">{serveur ? "Compte de démonstration" : "Espace à ouvrir (démo)"}</legend>
+        <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-discret">Espace à ouvrir (démo)</legend>
         <div className="grid grid-cols-3 gap-2">
           {ESPACES_DEMO.map((o) => {
             const actif = espace === o.id;
@@ -1569,11 +1564,11 @@ function AppShell({ espace, navItems, active, onNavigate, user, breadcrumb, badg
 
 /* Bannière d’une marque affiliée en bas des tableaux de bord chercheur, prestataire et entreprise
    (content/fr/publicites.js, lib/publicites.js). Seulement pour un vrai compte : ni les comptes de
-   démonstration ni Storybook ne l’affichent, pour que les captures restent identiques.
-   Exception : la campagne d’exemple (NEXT_PUBLIC_PUB_EXEMPLE=true) s’affiche aussi pour les comptes de démonstration. */
+   test (lib/fixtures/comptes.mjs) ni Storybook ne l’affichent, pour que les captures restent identiques.
+   Exception : la campagne d’exemple (NEXT_PUBLIC_PUB_EXEMPLE=true) s’affiche aussi pour les comptes de test. */
 function PubTableauDeBord({ espace }) {
   const compte = React.useContext(ServeurContext)?.compte;
-  const reel = compte && !COMPTES_DEMO.some((c) => c.email === compte.email);
+  const reel = compte && !estCompteTest(compte.email);
   const [campagne] = useState(() => (reel || (compte && EXEMPLE_ACTIF) ? choisirCampagne("tableau-de-bord", { espace }) : null));
   return <App.BannierePub campagne={campagne} />;
 }
@@ -5985,8 +5980,14 @@ function AdminInfoCard({ title, rows }) {
   );
 }
 
-function AdminEntityModule({ title, subtitle, columns, filters, initialData, searchKeys, renderDetail, exportExtra = [] }) {
-  const [data, setData] = useState(initialData);
+/* Liste de l’admin. Avec profilServeur (chercheur, prestataire, entreprise, mentor) et le serveur : les lignes viennent
+   de la base (/api/admin/utilisateurs) et chaque modification y est enregistrée ; en cas d’échec, la ligne revient
+   à son état d’avant. Sans serveur (Storybook) ou sans profilServeur : données locales (initialData). */
+function AdminEntityModule({ title, subtitle, columns, filters, initialData, searchKeys, renderDetail, exportExtra = [], profilServeur = null }) {
+  const viaServeur = !!React.useContext(ServeurContext) && !!profilServeur;
+  const [data, setData] = useState(viaServeur ? [] : initialData);
+  const [chargement, setChargement] = useState(viaServeur);
+  const [erreurChargement, setErreurChargement] = useState("");
   const [query, setQuery] = useState("");
   const [filterValues, setFilterValues] = useState(() => Object.fromEntries(filters.map((f) => [f.key, "all"])));
   const [page, setPage] = useState(1);
@@ -5994,12 +5995,40 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
 
   const selected = data.find((d) => d.id === selectedId);
 
+  useEffect(() => {
+    if (!viaServeur) return undefined;
+    let actif = true;
+    apiAnnuaire(profilServeur).then((r) => {
+      if (!actif) return;
+      if (r.ok) setData(r.lignes);
+      else setErreurChargement(r.erreur || "Chargement impossible pour le moment.");
+      setChargement(false);
+    });
+    return () => { actif = false; };
+  }, [viaServeur, profilServeur]);
+
   function update(id, patch) {
+    const avant = data.find((d) => d.id === id);
     setData((list) => list.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+    if (!viaServeur) return;
+    apiModifierFiche(id, patch).then((r) => {
+      if (r.ok) setData((list) => list.map((d) => (d.id === id ? r.ligne : d)));
+      else {
+        setData((list) => list.map((d) => (d.id === id ? avant : d)));
+        notify(r.erreur || "Modification impossible pour le moment.", "info");
+      }
+    });
   }
   function remove(id) {
+    const avant = data;
     setData((list) => list.filter((d) => d.id !== id));
     setSelectedId(null);
+    if (!viaServeur) return;
+    apiSupprimerCompte(id).then((r) => {
+      if (r.ok) return;
+      setData(avant);
+      notify(r.erreur || "Suppression impossible pour le moment.", "info");
+    });
   }
 
   if (selected) {
@@ -6047,7 +6076,7 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
     <div>
       {subtitle && <p className="mb-6 text-sm text-secondaire">{subtitle}</p>}
 
-      <App.Carte titre={title} sousTitre={`${filtered.length} ${filtered.length > 1 ? "éléments" : "élément"}`} flush>
+      <App.Carte titre={title} sousTitre={chargement ? "Chargement…" : `${filtered.length} ${filtered.length > 1 ? "éléments" : "élément"}`} flush>
         <div className="flex flex-wrap items-center gap-3 px-6 pb-4 pt-2">
           <App.ChampRecherche
             variante="carre"
@@ -6069,7 +6098,7 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
           ))}
           <ExportAdmin titre={title} colonnes={colonnesExport} lignes={filtered} filtres={filtresActifs} className="ml-auto" />
         </div>
-        <App.Tableau colonnes={colonnes} lignes={paged} onLigne={(row) => setSelectedId(row.id)} vide="Aucun résultat pour cette recherche." legende={title} className="px-6" />
+        <App.Tableau colonnes={colonnes} lignes={paged} onLigne={(row) => setSelectedId(row.id)} vide={chargement ? "Chargement…" : erreurChargement || (data.length === 0 ? "Aucun compte pour le moment." : "Aucun résultat pour cette recherche.")} legende={title} className="px-6" />
         <div className="px-6 py-4">
           <App.PaginationApp page={page} total={filtered.length} parPage={ADMIN_PAGE_SIZE} onChange={setPage} />
         </div>
@@ -6244,17 +6273,6 @@ function AdminDashboardScreen({ onNavigate, todos }) {
 
 /* ---------- Chercheurs (Admin) ---------- */
 
-const CHERCHEURS_ADMIN_INITIAL = [
-  { id: "ch1", nom: "Moussa Diop", photo: "/images/plateforme/portraits/moussa-diop.jpg", metier: "Électricien bâtiment", ville: "Dakar", date: "12 juin 2025", statut: "Actif", email: "moussa.diop@email.sn", telephone: "+221 77 123 45 67", naissance: "15 mars 1992", genre: "Homme", experience: "8 ans d’expérience", competences: ["Normes NF C 15-100", "Lecture de plans", "Management d’équipe", "Habilitation B2V"], inscritLe: "12 juin 2025", derniereConnexion: "25 août 2026", candidatures: [{ title: "Chef d’équipe électricité", sub: "Senegal Construction", badge: "En cours" }, { title: "Technicien maintenance", sub: "Dakar Services", badge: "Retenu" }, { title: "Électricien chantier", sub: "Mbour Construction", badge: "Rejeté" }], formations: [{ title: "Sécurité électrique", badge: "Certifié" }, { title: "Lecture de plans BTP", badge: "En cours d’apprentissage" }] },
-  { id: "ch2", nom: "Fatou Sarr", photo: "/images/plateforme/portraits/fatou-sarr.jpg", metier: "Plombière sanitaire", ville: "Thiès", date: "14 août 2025", statut: "En attente", email: "fatou.sarr@email.sn", telephone: "+221 76 234 56 78", naissance: "2 juillet 1995", genre: "Femme", experience: "5 ans d’expérience", competences: ["Plomberie sanitaire", "Diagnostic de panne"], inscritLe: "14 août 2025", derniereConnexion: "20 août 2026", candidatures: [{ title: "Plombier qualifié", sub: "Diallo & Fils", badge: "En cours" }], formations: [] },
-  { id: "ch3", nom: "Ibrahima Diallo", photo: "/images/plateforme/portraits/ibrahima-diallo.jpg", metier: "Soudeur industriel", ville: "Saint-Louis", date: "20 septembre 2025", statut: "Actif", email: "ibrahima.diallo@email.sn", telephone: "+221 78 345 67 89", naissance: "22 novembre 1990", genre: "Homme", experience: "6 ans d’expérience", competences: ["Soudure TIG", "Soudure MIG"], inscritLe: "20 septembre 2025", derniereConnexion: "23 août 2026", candidatures: [{ title: "Technicien maintenance", sub: "Dakar Services Pro", badge: "Retenu" }], formations: [{ title: "Soudure TIG-MIG", badge: "Certifié" }] },
-  { id: "ch4", nom: "Aminata Ndiaye", photo: "/images/plateforme/portraits/aminata-ndiaye.jpg", metier: "Couturière", ville: "Dakar", date: "3 novembre 2025", statut: "Vérifié", email: "aminata.ndiaye@email.sn", telephone: "+221 77 456 78 90", naissance: "10 janvier 1988", genre: "Femme", experience: "10 ans d’expérience", competences: ["Couture sur mesure", "Gestion d’atelier"], inscritLe: "3 novembre 2025", derniereConnexion: "22 août 2026", candidatures: [{ title: "Couturière atelier", sub: "Atelier Couture", badge: "Rejeté" }], formations: [] },
-  { id: "ch5", nom: "Ousmane Ba", photo: "/images/plateforme/portraits/ousmane-ba.jpg", metier: "Menuisier ébéniste", ville: "Kaolack", date: "18 janvier 2026", statut: "Suspendu", email: "ousmane.ba@email.sn", telephone: "+221 76 567 89 01", naissance: "5 mai 1993", genre: "Homme", experience: "4 ans d’expérience", competences: ["Menuiserie", "Ébénisterie"], inscritLe: "18 janvier 2026", derniereConnexion: "10 juin 2026", candidatures: [{ title: "Menuisier ébéniste", sub: "Ndiaye Menuiserie", badge: "En cours" }], formations: [] },
-  { id: "ch6", nom: "Mariama Tall", photo: "/images/plateforme/portraits/mariama-tall.jpg", metier: "Carreleur", ville: "Rufisque", date: "25 mars 2026", statut: "Actif", email: "mariama.tall@email.sn", telephone: "+221 78 678 90 12", naissance: "18 septembre 1994", genre: "Femme", experience: "4 ans d’expérience", competences: ["Pose de carrelage", "Finitions"], inscritLe: "25 mars 2026", derniereConnexion: "21 août 2026", candidatures: [{ title: "Carreleur intérieur", sub: "Senegal Construction", badge: "Nouveau" }], formations: [] },
-  { id: "ch7", nom: "Abdoulaye Sow", photo: "/images/plateforme/portraits/abdoulaye-sow.jpg", metier: "Peintre bâtiment", ville: "Ziguinchor", date: "10 mai 2026", statut: "Nouveau", email: "abdoulaye.sow@email.sn", telephone: "+221 77 789 01 23", naissance: "30 décembre 1996", genre: "Homme", experience: "3 ans d’expérience", competences: ["Peinture intérieure/extérieure", "Enduits"], inscritLe: "10 mai 2026", derniereConnexion: "19 août 2026", candidatures: [{ title: "Peintre bâtiment", sub: "Rufisque Bâtiment", badge: "En cours" }], formations: [] },
-  { id: "ch8", nom: "Aissatou Gueye", photo: "/images/plateforme/portraits/aissatou-gueye.jpg", metier: "Électricienne", ville: "Mbour", date: "2 juillet 2026", statut: "En attente", email: "aissatou.gueye@email.sn", telephone: "+221 76 890 12 34", naissance: "14 février 1991", genre: "Femme", experience: "7 ans d’expérience", competences: ["Normes NF C 15-100", "Management d’équipe", "Habilitation B2V"], inscritLe: "2 juillet 2026", derniereConnexion: "24 août 2026", candidatures: [{ title: "Électricien chantier", sub: "Thiès Électrique", badge: "Nouveau" }], formations: [] },
-];
-
 function ChercheursAdminDetail(row, { onBack, update, remove }) {
   return (
     <div>
@@ -6300,6 +6318,7 @@ function ChercheursAdminScreen() {
       title="Chercheurs d’emploi"
       subtitle="Gérez et suivez les profils des chercheurs d’emploi inscrits sur LIGGEEY."
       initialData={CHERCHEURS_ADMIN_INITIAL}
+      profilServeur="chercheur"
       searchKeys={["nom", "metier", "ville"]}
       filters={[
         { key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v },
@@ -6319,17 +6338,6 @@ function ChercheursAdminScreen() {
 }
 
 /* ---------- Prestataires (Admin) ---------- */
-
-const PRESTATAIRES_ADMIN_INITIAL = [
-  { id: "pa1", nom: "Cheikh Fall", photo: "/images/plateforme/portraits/cheikh-fall.jpg", metier: "Électricité générale", ville: "Dakar", missions: 47, note: 4.8, statut: "Vérifié", telephone: "+221 76 543 21 09", email: "cheikh.fall@email.sn", ninea: "12345678", anneesActivite: "12 ans", competences: ["Installation électrique", "Dépannage", "Câblage industriel"], inscritLe: "18 février 2026", derniereConnexion: "24 août 2026", missionsRecentes: [{ title: "Installation de tableau de bord", sub: "Senegal Construction", badge: "Terminée" }, { title: "Dépannage réseau triphasé", sub: "Particulier (Plateau)", badge: "En cours" }, { title: "Rénovation électrique complète", sub: "Thiès Électrique", badge: "Terminée" }], avis: [{ title: "Alassane Diop", sub: "Travail très soigné, ponctuel et respectueux des normes.", value: "★ 5,0" }, { title: "Mariama Ndiaye", sub: "Installation rapide et efficace de nos nouveaux luminaires.", value: "★ 4,5" }] },
-  { id: "pa2", nom: "Awa Diallo", photo: "/images/plateforme/portraits/awa-diallo.jpg", metier: "Plomberie", ville: "Thiès", missions: 32, note: 4.6, statut: "Actif", telephone: "+221 77 123 98 76", email: "awa.diallo@email.sn", ninea: "23456789", anneesActivite: "6 ans", competences: ["Plomberie sanitaire"], inscritLe: "10 mars 2026", derniereConnexion: "20 août 2026", missionsRecentes: [{ title: "Installation sanitaire", sub: "Particulier", badge: "Terminée" }], avis: [{ title: "Cheikh Ba", sub: "Très efficace.", value: "★ 5,0" }] },
-  { id: "pa3", nom: "Mamadou Sy", photo: "/images/plateforme/portraits/mamadou-sy.jpg", metier: "Maçonnerie", ville: "Dakar", missions: 65, note: 4.9, statut: "Vérifié", telephone: "+221 78 234 56 78", email: "mamadou.sy@email.sn", ninea: "34567890", anneesActivite: "15 ans", competences: ["Maçonnerie générale", "Fondations"], inscritLe: "5 janvier 2026", derniereConnexion: "25 août 2026", missionsRecentes: [{ title: "Construction villa", sub: "Modou Fall", badge: "En cours" }], avis: [{ title: "Awa Ndiaye", sub: "Excellent maçon.", value: "★ 5,0" }] },
-  { id: "pa4", nom: "Ndèye Fatou Mbaye", photo: "/images/plateforme/portraits/ndeye-fatou-mbaye.jpg", metier: "Couture/Textile", ville: "Kaolack", missions: 28, note: 4.7, statut: "Actif", telephone: "+221 76 345 67 89", email: "ndeye.mbaye@email.sn", ninea: "45678901", anneesActivite: "9 ans", competences: ["Couture sur mesure"], inscritLe: "12 février 2026", derniereConnexion: "18 août 2026", missionsRecentes: [], avis: [] },
-  { id: "pa5", nom: "Alioune Ndiaye", photo: "/images/plateforme/portraits/alioune-ndiaye.jpg", metier: "Menuiserie", ville: "Saint-Louis", missions: 41, note: 4.5, statut: "En attente", telephone: "+221 77 456 78 90", email: "alioune.ndiaye@email.sn", ninea: "56789012", anneesActivite: "10 ans", competences: ["Menuiserie", "Ébénisterie"], inscritLe: "20 avril 2026", derniereConnexion: "15 août 2026", missionsRecentes: [], avis: [] },
-  { id: "pa6", nom: "Sokhna Dieng", photo: "/images/plateforme/portraits/sokhna-dieng.jpg", metier: "Peinture", ville: "Dakar", missions: 19, note: 4.3, statut: "Nouveau", telephone: "+221 78 567 89 01", email: "sokhna.dieng@email.sn", ninea: "67890123", anneesActivite: "3 ans", competences: ["Peinture intérieure"], inscritLe: "1er juillet 2026", derniereConnexion: "22 août 2026", missionsRecentes: [], avis: [] },
-  { id: "pa7", nom: "Babacar Faye", photo: "/images/plateforme/portraits/babacar-faye.jpg", metier: "Carrelage", ville: "Rufisque", missions: 53, note: 4.8, statut: "Vérifié", telephone: "+221 76 678 90 12", email: "babacar.faye@email.sn", ninea: "78901234", anneesActivite: "11 ans", competences: ["Pose de carrelage"], inscritLe: "15 janvier 2026", derniereConnexion: "23 août 2026", missionsRecentes: [], avis: [] },
-  { id: "pa8", nom: "Khady Thiam", photo: "/images/plateforme/portraits/khady-thiam.jpg", metier: "Électricité", ville: "Mbour", missions: 22, note: 4.4, statut: "Suspendu", telephone: "+221 77 789 01 23", email: "khady.thiam@email.sn", ninea: "89012345", anneesActivite: "5 ans", competences: ["Électricité domestique"], inscritLe: "8 mars 2026", derniereConnexion: "1er juillet 2026", missionsRecentes: [], avis: [] },
-];
 
 function PrestatairesAdminDetail(row, { onBack, update, remove }) {
   return (
@@ -6376,6 +6384,7 @@ function PrestatairesAdminScreen() {
       title="Prestataires"
       subtitle="Gérez et suivez les prestataires de services inscrits sur LIGGEEY."
       initialData={PRESTATAIRES_ADMIN_INITIAL}
+      profilServeur="prestataire"
       searchKeys={["nom", "metier", "ville"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "prestataire") === v }]}
       columns={[
@@ -6393,17 +6402,6 @@ function PrestatairesAdminScreen() {
 }
 
 /* ---------- Entreprises (Admin) ---------- */
-
-const ENTREPRISES_ADMIN_INITIAL = [
-  { id: "ea1", nom: "Senegal Construction SARL", secteur: "BTP", ville: "Dakar", offresActives: 12, employes: "45-50 emp.", statut: "Actif", ninea: "2938472 2G3", rccm: "SN-DKR-2008-B-1120", telephone: "+221 33 821 45 67", email: "contact@senegalconstruct.sn", siteWeb: "www.senegalconstruct.sn", secteurs: ["BTP", "Électricité", "Plomberie", "Maçonnerie"], inscritLe: "10 janvier 2026", derniereActivite: "26 août 2026", offresListe: [{ title: "Chef d’équipe électricité", value: "5 candidatures" }, { title: "Maçon qualifié", value: "12 candidatures" }, { title: "Plombier chantier", value: "3 candidatures" }], recrutements: [{ title: "Moussa Diop", sub: "Embauché le 20 août 2026" }, { title: "Fatou Sarr", sub: "Embauchée le 15 juillet 2026" }] },
-  { id: "ea2", nom: "Thiès Électrique", secteur: "Électricité", ville: "Thiès", offresActives: 5, employes: "15-20 emp.", statut: "Vérifié", ninea: "1122334 4G5", rccm: "SN-THS-2015-B-0234", telephone: "+221 33 951 23 45", email: "contact@thieselectrique.sn", siteWeb: "www.thieselectrique.sn", secteurs: ["Électricité"], inscritLe: "22 mai 2025", derniereActivite: "20 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea3", nom: "Diallo & Fils Plomberie", secteur: "Plomberie", ville: "Saint-Louis", offresActives: 3, employes: "8-10 emp.", statut: "Actif", ninea: "5566778 8G9", rccm: "SN-STL-2012-B-0456", telephone: "+221 33 961 34 56", email: "contact@dialloplomberie.sn", siteWeb: "", secteurs: ["Plomberie"], inscritLe: "14 mars 2024", derniereActivite: "18 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea4", nom: "Ndiaye Menuiserie", secteur: "Menuiserie", ville: "Kaolack", offresActives: 7, employes: "20-25 emp.", statut: "En attente", ninea: "9900112 2G3", rccm: "SN-KLK-2018-B-0678", telephone: "+221 33 941 45 67", email: "contact@ndiayemenuiserie.sn", siteWeb: "", secteurs: ["Menuiserie"], inscritLe: "5 juin 2026", derniereActivite: "10 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea5", nom: "Dakar Services Pro", secteur: "Multi-services", ville: "Dakar", offresActives: 15, employes: "100+ emp.", statut: "Vérifié", ninea: "3344556 6G7", rccm: "SN-DKR-2010-B-0890", telephone: "+221 33 823 56 78", email: "contact@dakarservicespro.sn", siteWeb: "www.dakarservicespro.sn", secteurs: ["Multi-services"], inscritLe: "1er février 2024", derniereActivite: "26 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea6", nom: "Mbour Construction", secteur: "BTP", ville: "Mbour", offresActives: 4, employes: "30-35 emp.", statut: "Nouveau", ninea: "7788990 0G1", rccm: "SN-MBR-2023-B-0123", telephone: "+221 33 957 67 89", email: "contact@mbourconstruction.sn", siteWeb: "", secteurs: ["BTP"], inscritLe: "15 juillet 2026", derniereActivite: "24 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea7", nom: "Atelier Couture Nationale", secteur: "Textile", ville: "Dakar", offresActives: 6, employes: "12-15 emp.", statut: "Actif", ninea: "1234567 8G9", rccm: "SN-DKR-2016-B-0345", telephone: "+221 33 825 78 90", email: "contact@ateliercouture.sn", siteWeb: "", secteurs: ["Textile"], inscritLe: "10 septembre 2025", derniereActivite: "19 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea8", nom: "Rufisque Bâtiment", secteur: "BTP", ville: "Rufisque", offresActives: 8, employes: "25-30 emp.", statut: "Suspendu", ninea: "2233445 5G6", rccm: "SN-RFQ-2014-B-0567", telephone: "+221 33 836 89 01", email: "contact@rufisquebatiment.sn", siteWeb: "", secteurs: ["BTP"], inscritLe: "18 novembre 2024", derniereActivite: "2 juillet 2026", offresListe: [], recrutements: [] },
-];
 
 function EntreprisesAdminDetail(row, { onBack, update, remove }) {
   return (
@@ -6451,6 +6449,7 @@ function EntreprisesAdminScreen() {
       title="Entreprises"
       subtitle="Gérez et suivez les entreprises et recruteurs inscrits sur LIGGEEY."
       initialData={ENTREPRISES_ADMIN_INITIAL}
+      profilServeur="entreprise"
       searchKeys={["nom", "secteur", "ville"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Sans formule", "Entreprise"], matcher: (r, v) => adminTier(r.nom, "entreprise") === v }]}
       columns={[
@@ -6777,17 +6776,6 @@ function FormationsAdminScreen() {
 
 /* ---------- Mentorat (Admin) ---------- */
 
-const MENTORAT_ADMIN_INITIAL = [
-  { id: "ma1", nom: "Cheikh Fall", photo: "/images/plateforme/portraits/cheikh-fall.jpg", metier: "Électricien", mentoresActifs: 3, specialite: "Électricité générale", note: 4.9, statut: "Actif", telephone: "+221 77 654 32 10", email: "cheikh.fall@email.sn", experience: "12 ans d’expérience", ninea: "1234567 2G3", competences: ["Installation électrique", "Dépannage rapide", "Câblage industriel"], certifications: [{ title: "Habilitation électrique B2V", badge: "Validé" }, { title: "Sécurité sur chantier BTP", badge: "Validé" }], totalAccompagnes: 5, membresActuels: [{ title: "Moussa Diop", sub: "Depuis le 1er juin 2026", badge: "Mentoré" }, { title: "Abdoulaye Sow", sub: "Depuis le 15 juillet 2026", badge: "Mentoré" }, { title: "Aissatou Gueye", sub: "Depuis le 1er août 2026", badge: "Mentoré" }] },
-  { id: "ma2", nom: "Mamadou Sy", photo: "/images/plateforme/portraits/mamadou-sy.jpg", metier: "Maçon", mentoresActifs: 5, specialite: "Maçonnerie", note: 4.8, statut: "Actif", telephone: "+221 78 765 43 21", email: "mamadou.sy@email.sn", experience: "15 ans d’expérience", ninea: "2345678 3G4", competences: ["Maçonnerie générale"], certifications: [], totalAccompagnes: 8, membresActuels: [] },
-  { id: "ma3", nom: "Awa Diallo", photo: "/images/plateforme/portraits/awa-diallo.jpg", metier: "Plombière", mentoresActifs: 2, specialite: "Plomberie", note: 4.7, statut: "Actif", telephone: "+221 76 876 54 32", email: "awa.diallo@email.sn", experience: "9 ans d’expérience", ninea: "3456789 4G5", competences: ["Plomberie sanitaire"], certifications: [], totalAccompagnes: 4, membresActuels: [] },
-  { id: "ma4", nom: "Babacar Faye", photo: "/images/plateforme/portraits/babacar-faye.jpg", metier: "Carreleur", mentoresActifs: 4, specialite: "Carrelage", note: 4.6, statut: "Actif", telephone: "+221 77 987 65 43", email: "babacar.faye@email.sn", experience: "11 ans d’expérience", ninea: "4567890 5G6", competences: ["Pose de carrelage"], certifications: [], totalAccompagnes: 6, membresActuels: [] },
-  { id: "ma5", nom: "Ndèye Mbaye", photo: "/images/plateforme/portraits/ndeye-mbaye.jpg", metier: "Couturière", mentoresActifs: 1, specialite: "Couture", note: 4.5, statut: "En attente", telephone: "+221 78 098 76 54", email: "ndeye.mbaye@email.sn", experience: "9 ans d’expérience", ninea: "5678901 6G7", competences: ["Couture sur mesure"], certifications: [], totalAccompagnes: 1, membresActuels: [] },
-  { id: "ma6", nom: "Alioune Ndiaye", photo: "/images/plateforme/portraits/alioune-ndiaye.jpg", metier: "Menuisier", mentoresActifs: 3, specialite: "Menuiserie", note: 4.4, statut: "Inactif", telephone: "+221 76 109 87 65", email: "alioune.ndiaye@email.sn", experience: "10 ans d’expérience", ninea: "6789012 7G8", competences: ["Menuiserie"], certifications: [], totalAccompagnes: 5, membresActuels: [] },
-  { id: "ma7", nom: "Sokhna Dieng", photo: "/images/plateforme/portraits/sokhna-dieng.jpg", metier: "Peintre", mentoresActifs: 2, specialite: "Peinture", note: 4.3, statut: "Actif", telephone: "+221 77 210 98 76", email: "sokhna.dieng@email.sn", experience: "3 ans d’expérience", ninea: "7890123 8G9", competences: ["Peinture intérieure"], certifications: [], totalAccompagnes: 2, membresActuels: [] },
-  { id: "ma8", nom: "Khady Thiam", photo: "/images/plateforme/portraits/khady-thiam.jpg", metier: "Électricienne", mentoresActifs: 0, specialite: "Électricité", note: 0, statut: "En attente", telephone: "+221 78 321 09 87", email: "khady.thiam@email.sn", experience: "5 ans d’expérience", ninea: "8901234 9G0", competences: ["Électricité domestique"], certifications: [], totalAccompagnes: 0, membresActuels: [] },
-];
-
 function MentoratAdminDetail(row, { onBack, update, remove }) {
   return (
     <div>
@@ -6841,6 +6829,7 @@ function MentoratAdminScreen() {
       title="Mentorat"
       subtitle="Gérez les mentors et relations de mentorat sur LIGGEEY."
       initialData={MENTORAT_ADMIN_INITIAL}
+      profilServeur="mentor"
       searchKeys={["nom", "metier", "specialite"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Inactif"], matcher: (r, v) => r.statut === v }]}
       columns={[
@@ -12022,9 +12011,8 @@ function ecranDeDepart({ ecranInitial, espaceInitial, profilInitial, cheminIniti
   return { screen: saved?.screen || "login", espace: espaceSession, profil: profilInitial };
 }
 
-/* compte : compte connecté, lu par le serveur (null si personne). undefined (Storybook) : connexion simulée, sans serveur.
-   comptesDemo : l’écran de connexion propose les comptes de démonstration. */
-export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = null, profilInitial = null, cheminInitial = null, profilAdresse = null, synchroniserAdresse = false, compte = undefined, comptesDemo = false } = {}) {
+/* compte : compte connecté, lu par le serveur (null si personne). undefined (Storybook) : connexion simulée, sans serveur. */
+export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = null, profilInitial = null, cheminInitial = null, profilAdresse = null, synchroniserAdresse = false, compte = undefined } = {}) {
   const modeServeur = compte !== undefined;
   const [compteCourant, setCompteCourant] = useState(compte ?? null);
   const compteRef = useRef(compteCourant);
@@ -12125,7 +12113,6 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   /* Comptes réels : connexion, inscription et déconnexion passent par l’API (components/plateforme/apiComptes.js). */
   const serveurApi = React.useMemo(() => (modeServeur ? {
     compte: compteCourant,
-    comptesDemo,
     retenirCompte: setCompteCourant,
     onConnecte: (c) => { setCompteCourant(c); navigate("dashboard", { espace: c.profil }); },
     onDeconnexion: async () => {
@@ -12134,11 +12121,11 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
       setCompteCourant(null);
       navigate("login");
     },
-  } : null), [modeServeur, compteCourant, comptesDemo]); // eslint-disable-line react-hooks/exhaustive-deps
+  } : null), [modeServeur, compteCourant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Le nom, le rôle et les initiales affichés viennent du compte connecté ; les données des écrans restent celles de la démo.
-     Comptes de démonstration : profil de démo d’origine (USER_BY_ESPACE), pour que l’affichage reste celui des captures. */
-  const estCompteDemo = !!compteCourant && COMPTES_DEMO.some((c) => c.email === compteCourant.email);
+     Personnages de test (Absatou Diallo…) : profil d’origine (USER_BY_ESPACE), pour que l’affichage reste celui des captures. */
+  const estCompteDemo = !!compteCourant && estPersonnage(compteCourant.email);
   const currentUser = compteCourant && compteCourant.profil === espace && !estCompteDemo
     ? { ...USER_BY_ESPACE[espace], name: compteCourant.nom, role: compteCourant.role, initials: compteCourant.initiales }
     : USER_BY_ESPACE[espace];

@@ -32,7 +32,7 @@ Commandes : `npm install`, `npm run db:amorcer` (comptes de démonstration), `np
 
 - **Parité visuelle avec les captures (depuis octobre 2026)** : la version de la branche `feat/harmonisation-design` sert de référence aux captures du document et du prototype. Elle remplace `feat/back-socle` depuis la passe d’harmonisation validée le 24 octobre 2026 (contrastes, typographie, vocabulaire, données de démo) : les captures faites avant sont à refaire.
   - Le back-end se branche **sous** les écrans, sans changer leur aspect : même mise en page, mêmes textes, mêmes composants.
-  - Les comptes de démonstration (`lib/comptesDemo.mjs`) affichent toujours les mêmes données fictives. Quand un domaine passe au serveur (offres, candidatures…), `npm run db:amorcer` recrée exactement les données de démo du prototype (`OFFRES_ENTREPRISE_INITIAL`, `CANDIDATURES`…). La date de démo (`DEMO_TODAY`, 14 octobre 2026) reste fixe pour ces comptes.
+  - Les personnages de test (`lib/fixtures/comptes.mjs` : Absatou Diallo, Awa Diallo, etc.) affichent toujours les mêmes données fictives. Quand un domaine passe au serveur (offres, candidatures…), ses données de démo vont dans `lib/fixtures/`, et `npm run db:amorcer` les recrée exactement (comme l'annuaire de l'admin, `lib/fixtures/annuaire.mjs`). La date de démo (`DEMO_TODAY`, 14 octobre 2026) reste fixe pour ces comptes.
   - Tout changement visible (texte, disposition, écran ajouté ou retiré) est soumis à validation avant d'être fait. Seules exceptions : les messages d'erreur et d'attente propres au serveur (« Connexion… », « Connexion au serveur impossible… »).
 
 - **N'inventer aucun chiffre, témoignage, partenaire ou logo client.** Les chiffres affichés viennent de l'enquête LIGGEEY (200 répondants, 2026) ou de l'ANSD, toujours avec leur source.
@@ -181,8 +181,9 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
   - le bouton « Découvrir les offres d'emploi » de la connexion mène aux offres du site (`/#offres`), plus aux offres internes ;
   - un bloc `export { … }` en fin de fichier, qui expose les composants et données de démo à Storybook (sans changer le comportement) ;
   - la date de naissance et les règles d'âge à l'inscription, les profils « Je cherche ma voie » (Cap Métier) et « Je veux devenir mentor », et la section « 11 bis. Cap Métier et espace mentor » ;
-  - les comptes réels : props `compte` et `comptesDemo` du composant racine. Elles alimentent `ServeurContext`, qui vaut `null` dans Storybook, où la connexion reste simulée. Ce mode touche :
-    - `ConnexionScreen` : e-mail ou téléphone, appel à l'API, choix d'un compte de démonstration ;
+  - les comptes réels : prop `compte` du composant racine. Elle alimente `ServeurContext`, qui vaut `null` dans Storybook, où la connexion reste simulée. Ce mode touche :
+    - `ConnexionScreen` : e-mail ou téléphone, appel à l'API (sans boutons de démo ; Storybook garde le choix de l'espace) ;
+    - `AdminEntityModule` avec `profilServeur` : chercheurs, prestataires, entreprises et mentors lus et modifiés par `/api/admin/utilisateurs` (`apiAdmin.js`, `lib/serveur/annuaire.mjs`) ;
     - `SignupInfoScreen` : envoi à l'API, erreurs affichées par champ ;
     - `ConfirmationScreen` : textes sans SMS ni e-mail automatiques ;
     - le menu du compte : « Se déconnecter » ;
@@ -200,17 +201,18 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
   - `DATABASE_URL` vide : PGlite (PostgreSQL intégré) dans `.donnees/pglite`, en développement seulement. Les migrations s'y appliquent toutes seules. Un seul processus à la fois : arrêter `npm run dev` avant un script `db:…`, sinon la base locale peut s'abîmer ;
   - en production : Vercel (région `fra1`, `vercel.json`) et Neon (Francfort). Le guide est dans `docs/mise-en-ligne.md`.
     - `DATABASE_URL` est l'adresse « poolée », pour le site. `DATABASE_URL_UNPOOLED` est l'adresse directe, pour les migrations. Les deux sont posées par l'intégration Neon ;
-    - sur Vercel, `npm run vercel-build` lance d'abord `scripts/avant-build.mjs`. En production, ce script vérifie les variables (build arrêté si `NEXT_PUBLIC_COMPTES_DEMO` ou `NEXT_PUBLIC_PUB_EXEMPLE` vaut `true`, ou si `DATABASE_URL` ou `NEXT_PUBLIC_SITE_URL` manque), puis applique les migrations. En prévisualisation, il ne touche à la base que si `MIGRATIONS_AUTO=true` (une branche Neon par prévisualisation), et crée alors aussi les comptes de démo ;
+    - sur Vercel, `npm run vercel-build` lance d'abord `scripts/avant-build.mjs`. En production, ce script vérifie les variables (build arrêté si `DONNEES_DE_TEST` ou `NEXT_PUBLIC_PUB_EXEMPLE` vaut `true`, ou si `DATABASE_URL` ou `NEXT_PUBLIC_SITE_URL` manque), puis applique les migrations. En prévisualisation, il ne touche à la base que si `MIGRATIONS_AUTO=true` (une branche Neon par prévisualisation), et crée alors aussi les comptes de test si `DONNEES_DE_TEST=true` ;
     - les migrations doivent rester compatibles avec la version précédente du code (ajouts plutôt que suppressions) : elles passent avant la fin du build, et revenir à un ancien déploiement ne les défait pas ;
     - `attachDatabasePool` (`@vercel/functions`) libère les connexions entre deux requêtes ; PGlite est exclu des fonctions mises en ligne (`next.config.mjs`).
 - **Fichiers** :
   - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions` et `tentatives_connexion` ;
   - `lib/serveur/db.mjs` : la connexion ;
   - `lib/serveur/comptes.mjs` : la validation de l'inscription, la création de compte et `comptePublic` (ce que le navigateur voit) ;
-  - `lib/serveur/session.js` : `ouvrirSession`, `compteConnecte`, `utilisateurConnecte`, `fermerSession` ;
+  - `lib/serveur/session.js` : `ouvrirSession`, `compteConnecte`, `utilisateurConnecte`, `adminConnecte`, `fermerSession` ;
+  - `lib/serveur/annuaire.mjs` : l'annuaire de l'admin (fiches des comptes, modification, suppression) ;
   - `lib/serveur/http.js` : réponses JSON, refus des autres origines, limite d'essais de connexion ;
   - `lib/serveur/motDePasse.mjs` : scrypt.
-- **Règles partagées** entre le navigateur et le serveur : `lib/comptes.mjs` (profils, âges, téléphone sénégalais au format +221…, mot de passe) et `lib/comptesDemo.mjs` (comptes de démonstration).
+- **Règles partagées** entre le navigateur et le serveur : `lib/comptes.mjs` (profils, âges, téléphone sénégalais au format +221…, mot de passe) et `lib/fixtures/` (comptes et données de test).
 - **Fichiers `.mjs`** : ceux qui sont aussi lus par les scripts Node (`scripts/`). Ils s'importent entre eux par chemin relatif, avec l'extension.
 - **Modifier le schéma** : changer `schema.mjs`, puis lancer `npm run db:generer`. Committer la migration créée dans `drizzle/`.
 - **Nouvelle route protégée** :

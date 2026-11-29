@@ -14,7 +14,7 @@ Comptez environ une heure, hors délai de propagation du domaine.
 À chaque déploiement, Vercel lance `npm run vercel-build`, c'est-à-dire `scripts/avant-build.mjs` puis le build.
 
 - **En production**, le script :
-  - vérifie les réglages, et **arrête la mise en ligne** si l'un d'eux manque ou est dangereux (comptes de démo activés, bannière d'exemple, adresse du site absente…). Le message dit quoi corriger ;
+  - vérifie les réglages, et **arrête la mise en ligne** si l'un d'eux manque ou est dangereux (comptes de test activés, bannière d'exemple, adresse du site absente…). Le message dit quoi corriger ;
   - applique les migrations de la base (`drizzle/`). Vous n'avez rien à lancer à la main.
 - **En prévisualisation** (toute branche autre que `main`), le script ne touche pas à la base, sauf réglage contraire (voir l'étape 3).
 
@@ -39,7 +39,7 @@ Comptez environ une heure, hors délai de propagation du domaine.
 2. **Région** : **Frankfurt** (AWS `eu-central-1`), la même que le site.
 3. Reliez la base au projet pour l'environnement **Production**. Vercel ajoute alors tout seul `DATABASE_URL` et `DATABASE_URL_UNPOOLED` aux variables du projet.
 4. Pour les **prévisualisations**, deux choix :
-   - **recommandé** : activez l'option de Neon qui crée **une branche de base par prévisualisation** (son nom varie selon les versions, par exemple « Create database branch for deployment » › Preview). Ajoutez ensuite `MIGRATIONS_AUTO=true` dans l'environnement Preview (étape 4). Chaque prévisualisation aura sa propre copie de la base, avec les comptes de démo ;
+   - **recommandé** : activez l'option de Neon qui crée **une branche de base par prévisualisation** (son nom varie selon les versions, par exemple « Create database branch for deployment » › Preview). Ajoutez ensuite `MIGRATIONS_AUTO=true` et `DONNEES_DE_TEST=true` dans l'environnement Preview (étape 4). Chaque prévisualisation aura sa propre copie de la base, avec les comptes de test (liste dans le README) ;
    - sinon, ne reliez pas la base aux prévisualisations et laissez `MIGRATIONS_AUTO` vide. Les prévisualisations ne toucheront jamais à la base de production, mais la connexion n'y marchera pas.
 
 > **Ne mettez jamais `MIGRATIONS_AUTO=true` si les prévisualisations utilisent la base de production** : une branche en cours de travail pourrait modifier la vraie base.
@@ -53,7 +53,7 @@ Dans **Settings › Environment Variables**, ajoutez les variables suivantes. Ch
 | `NEXT_PUBLIC_SITE_URL` | `https://liggeey.sn` | `https://liggeey.sn` |
 | `NEXT_PUBLIC_APP_URL` | `/plateforme` | `/plateforme` |
 | `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | posées par Neon | posées par Neon, si la base est reliée |
-| `NEXT_PUBLIC_COMPTES_DEMO` | `false` (obligatoire) | `true` si `MIGRATIONS_AUTO=true`, sinon `false` |
+| `DONNEES_DE_TEST` | ne pas mettre (le build s'arrête sinon) | `true` si `MIGRATIONS_AUTO=true`, sinon vide |
 | `NEXT_PUBLIC_PUB_EXEMPLE` | `false` (obligatoire) | au choix |
 | `NEXT_PUBLIC_DEMO_OFFRES` | `false` : l'accueil affiche « Les premières offres vérifiées arrivent… » | `true` |
 | `FORM_WEBHOOK_URL` | l'adresse du script Google avec sa clé : voir [formulaires-gmail/README.md](formulaires-gmail/README.md) | vide |
@@ -98,7 +98,7 @@ DATABASE_URL="postgresql://…adresse directe…" ADMIN_NOM="Prénom Nom" ADMIN_
 
 - [ ] L'accueil, les tarifs, le contact et les pages légales s'affichent en https sur `liggeey.sn`.
 - [ ] Un formulaire de contact envoyé arrive bien sur votre webhook.
-- [ ] `/plateforme/connexion` : la connexion admin marche, sans les boutons « Compte de démonstration ».
+- [ ] `/plateforme/connexion` : la connexion admin marche, et `admin@test.liggeey.sn` n'existe pas.
 - [ ] `/plateforme/admin/offres` ouvert sans être connecté renvoie vers la connexion.
 - [ ] Une inscription de test (chercheur) marche. Supprimez ensuite ce compte dans la base (Neon › Tables › `utilisateurs`).
 - [ ] Le site se charge correctement sur un vrai téléphone, en 4G.

@@ -88,11 +88,23 @@ Le prototype de l'application est intégré au site, sur `/plateforme`. Les bout
   | --- | --- |
   | `npm run db:generer` | Créer une migration après une modification du schéma |
   | `npm run db:migrer` | Appliquer les migrations (lancé tout seul par le build Vercel en production) |
-  | `npm run db:amorcer` | Créer les comptes de démonstration, un par espace (refusé en production) |
+  | `npm run db:amorcer` | Créer les comptes de test (refusé en production). `-- --reinitialiser` les recrée à neuf |
   | `npm run db:admin` | Créer un compte admin (variables `ADMIN_NOM`, `ADMIN_EMAIL`, `ADMIN_TELEPHONE`, `ADMIN_MOT_DE_PASSE`) |
   | `npm run db:studio` | Explorer la base dans le navigateur |
 
-- **Comptes de démonstration** : `demo-chercheur@liggeey.sn`, `demo-prestataire@`, `demo-entreprise@`, `demo-capmetier@`, `demo-mentor@` et `demo-admin@liggeey.sn`, avec le mot de passe `demo1234`. Avec `NEXT_PUBLIC_COMPTES_DEMO=true`, l'écran de connexion les propose. **Passez cette variable à `false` avant la mise en ligne.**
+- **Comptes de test** (`lib/fixtures/comptes.mjs`, créés par `npm run db:amorcer`). Mot de passe commun : `test1234`. On se connecte par l'e-mail ou par le téléphone :
+
+  | Espace | Personnage | E-mail | Téléphone |
+  | --- | --- | --- | --- |
+  | Chercheur | Absatou Diallo | `absatou.diallo@test.liggeey.sn` | 33 000 00 01 |
+  | Prestataire | Mamadou Ndiaye | `mamadou.ndiaye@test.liggeey.sn` | 33 000 00 02 |
+  | Entreprise | Awa Diallo (Senegal Construction SARL) | `awa.diallo@test.liggeey.sn` | 33 000 00 03 |
+  | Cap Métier | Mame Diarra Sène | `mame.diarra.sene@test.liggeey.sn` | 33 000 00 04 |
+  | Mentor | Cheikh Fall | `cheikh.fall@test.liggeey.sn` | 33 000 00 05 |
+  | Admin | Admin LIGGEEY | `admin@test.liggeey.sn` | 33 000 00 06 |
+
+  S'y ajoute un compte par fiche de l'annuaire de l'admin (chercheurs, prestataires, entreprises, mentors : `lib/fixtures/annuaire.mjs`), par exemple `moussa.diop.chercheur@test.liggeey.sn` ou `thies.electrique@test.liggeey.sn`. L'admin lit et modifie ces fiches dans la base. Les comptes de test n'existent jamais en production : le script le refuse.
+
 
 ## ⚠️ Valeurs provisoires à remplacer avant la mise en ligne
 

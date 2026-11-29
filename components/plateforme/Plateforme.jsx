@@ -15,9 +15,9 @@ const LiggeeyPrototype = dynamic(() => import('./LiggeeyPrototype'), {
 
 /**
  * chemin : segments après /plateforme ; profil : ?profil= de l’inscription. L’adresse suit ensuite chaque écran.
- * compte : compte connecté, lu côté serveur (null si personne) ; comptesDemo : proposer les comptes de démo à la connexion.
+ * compte : compte connecté, lu côté serveur (null si personne).
  */
-export default function Plateforme({ chemin = [], profil = null, compte = null, comptesDemo = false }) {
+export default function Plateforme({ chemin = [], profil = null, compte = null }) {
   useThemeApplique(); // thème clair ou sombre choisi dans l’application (components/app/Theme.jsx)
-  return <LiggeeyPrototype cheminInitial={chemin} profilAdresse={profil} synchroniserAdresse compte={compte} comptesDemo={comptesDemo} />;
+  return <LiggeeyPrototype cheminInitial={chemin} profilAdresse={profil} synchroniserAdresse compte={compte} />;
 }
