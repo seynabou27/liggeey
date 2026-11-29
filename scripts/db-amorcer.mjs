@@ -1,10 +1,11 @@
 /* Données de test (npm run db:amorcer) : les comptes de lib/fixtures/comptes.mjs.
    - les personnages, un par espace (Absatou Diallo, chercheuse ; Awa Diallo, entreprise ; etc.) ;
    - un compte par fiche de l’annuaire de l’admin (chercheurs, prestataires, entreprises, mentors).
+   - les offres et candidatures (lib/fixtures/offres.mjs), créées une seule fois.
    Mot de passe commun : MOT_DE_PASSE_TEST. Les comptes déjà présents sont laissés tels quels.
 
    npm run db:amorcer -- --reinitialiser : supprime puis recrée tous les comptes de test
-   (annule les modifications faites depuis l’admin, comme une suspension).
+   (annule les modifications faites depuis l’admin ou les espaces : suspension, candidatures, offres…).
 
    Refusé en production : ces comptes ont un mot de passe connu de tous.
    Autorisé sur les prévisualisations Vercel (VERCEL_ENV=preview), qui ont leur propre base. */
@@ -13,6 +14,8 @@ import { migrerDb, obtenirDb, fermerDb } from '../lib/serveur/db.mjs';
 import { creerUtilisateur, ErreurDoublon } from '../lib/serveur/comptes.mjs';
 import { utilisateurs } from '../lib/serveur/schema.mjs';
 import { COMPTES_TEST, MOT_DE_PASSE_TEST, DOMAINE_TEST } from '../lib/fixtures/comptes.mjs';
+import { construireOffresTest } from '../lib/fixtures/offres.mjs';
+import { amorcerOffres, supprimerOffresTest } from '../lib/serveur/offres.mjs';
 
 if (process.env.VERCEL_ENV === 'production' || (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview')) {
   console.error('Données de test refusées en production.');
@@ -24,6 +27,8 @@ const reinitialiser = process.argv.includes('--reinitialiser');
 try {
   await migrerDb();
   const db = await obtenirDb();
+
+  if (reinitialiser) await supprimerOffresTest(db);
 
   // Anciens comptes de démonstration (demo-…@liggeey.sn), remplacés par les comptes de test.
   const conditions = [like(utilisateurs.email, 'demo-%@liggeey.sn')];
@@ -49,6 +54,8 @@ try {
     }
   }
   console.log(`\n${crees} compte(s) créé(s) sur ${COMPTES_TEST.length} (personnages ci-dessus, plus l’annuaire de l’admin).`);
+  const o = await amorcerOffres(db, construireOffresTest());
+  console.log(o.offres ? `${o.offres} offres et ${o.candidatures} candidatures créées.` : 'Offres et candidatures de test déjà présentes.');
   console.log(`Mot de passe de tous les comptes de test : ${MOT_DE_PASSE_TEST}`);
 } catch (erreur) {
   console.error('Échec :', erreur);

@@ -55,7 +55,7 @@ Dans **Settings › Environment Variables**, ajoutez les variables suivantes. Ch
 | `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | posées par Neon | posées par Neon, si la base est reliée |
 | `DONNEES_DE_TEST` | ne pas mettre (le build s'arrête sinon) | `true` si `MIGRATIONS_AUTO=true`, sinon vide |
 | `NEXT_PUBLIC_PUB_EXEMPLE` | `false` (obligatoire) | au choix |
-| `NEXT_PUBLIC_DEMO_OFFRES` | `false` : l'accueil affiche « Les premières offres vérifiées arrivent… » | `true` |
+| `NEXT_PUBLIC_DEMO_OFFRES` | `false` : l'accueil affiche les offres actives de la base (ou « Les premières offres vérifiées arrivent… » s'il n'y en a pas) | `true` |
 | `FORM_WEBHOOK_URL` | l'adresse du script Google avec sa clé : voir [formulaires-gmail/README.md](formulaires-gmail/README.md) | vide |
 | `NEXT_PUBLIC_WAVE_PAYMENT_URL`, `NEXT_PUBLIC_OM_PAYMENT_URL` | liens marchands du Job Dating | vide |
 | `APP_API_URL` | vide | vide |

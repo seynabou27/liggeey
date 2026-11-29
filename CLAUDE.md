@@ -183,7 +183,8 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
   - la date de naissance et les règles d'âge à l'inscription, les profils « Je cherche ma voie » (Cap Métier) et « Je veux devenir mentor », et la section « 11 bis. Cap Métier et espace mentor » ;
   - les comptes réels : prop `compte` du composant racine. Elle alimente `ServeurContext`, qui vaut `null` dans Storybook, où la connexion reste simulée. Ce mode touche :
     - `ConnexionScreen` : e-mail ou téléphone, appel à l'API (sans boutons de démo ; Storybook garde le choix de l'espace) ;
-    - `AdminEntityModule` avec `profilServeur` : chercheurs, prestataires, entreprises et mentors lus et modifiés par `/api/admin/utilisateurs` (`apiAdmin.js`, `lib/serveur/annuaire.mjs`) ;
+    - `AdminEntityModule` avec `source` : listes de l'admin lues et modifiées par `/api/admin/…` (`apiAdmin.js`) : utilisateurs (`lib/serveur/annuaire.mjs`), offres et candidatures (`lib/serveur/offres.mjs`) ;
+    - offres et candidatures (étape 2) : le composant racine charge `/api/espace/offres` à la connexion (chercheur, entreprise, admin) et remplace les données de démo du navigateur ; « Chargement… » en attendant. Postuler (`usePostuler`), publier, modifier, sponsoriser ou clôturer une offre (`MesOffresScreen`), changer le statut d'une candidature reçue, et la décision de l'admin (`VerificationOffresAdmin`) passent par l'API ;
     - `SignupInfoScreen` : envoi à l'API, erreurs affichées par champ ;
     - `ConfirmationScreen` : textes sans SMS ni e-mail automatiques ;
     - le menu du compte : « Se déconnecter » ;
@@ -205,11 +206,13 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
     - les migrations doivent rester compatibles avec la version précédente du code (ajouts plutôt que suppressions) : elles passent avant la fin du build, et revenir à un ancien déploiement ne les défait pas ;
     - `attachDatabasePool` (`@vercel/functions`) libère les connexions entre deux requêtes ; PGlite est exclu des fonctions mises en ligne (`next.config.mjs`).
 - **Fichiers** :
-  - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions` et `tentatives_connexion` ;
+  - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions`, `tentatives_connexion`, `offres` et `candidatures` ;
   - `lib/serveur/db.mjs` : la connexion ;
   - `lib/serveur/comptes.mjs` : la validation de l'inscription, la création de compte et `comptePublic` (ce que le navigateur voit) ;
   - `lib/serveur/session.js` : `ouvrirSession`, `compteConnecte`, `utilisateurConnecte`, `adminConnecte`, `fermerSession` ;
   - `lib/serveur/annuaire.mjs` : l'annuaire de l'admin (fiches des comptes, modification, suppression) ;
+  - `lib/serveur/offres.mjs` : offres et candidatures (formes attendues par chaque espace, droits, modifications, données de test) ; règles partagées dans `lib/candidatures.mjs` (statuts, étape vue par le candidat) ;
+  - `lib/serveur/route.js` : enveloppe des routes (origine, compte, profils autorisés, identifiant, erreurs) ;
   - `lib/serveur/http.js` : réponses JSON, refus des autres origines, limite d'essais de connexion ;
   - `lib/serveur/motDePasse.mjs` : scrypt.
 - **Règles partagées** entre le navigateur et le serveur : `lib/comptes.mjs` (profils, âges, téléphone sénégalais au format +221…, mot de passe) et `lib/fixtures/` (comptes et données de test).
@@ -236,8 +239,8 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
 7. **Back-end, par étapes** :
    - ~~socle : comptes, sessions, contrôle d'accès côté serveur~~ (fait) ;
    - mot de passe oublié par SMS ou e-mail ;
-   - offres (création par l'entreprise, vérification par l'admin, vitrine `APP_API_URL`) ;
-   - candidatures ;
+   - ~~comptes de test et annuaire de l'admin~~ (fait, étape 1) ;
+   - ~~offres et candidatures~~ (fait, étape 2) : une seule base pour tous les espaces. Les écrans du chercheur et de l'entreprise sont identiques aux données de démo ; l'admin voit tout ; les compteurs de candidatures donnent le vrai nombre. Le quota de candidatures et d'offres reste géré dans le navigateur jusqu'aux abonnements ;
    - messagerie avec l'équipe ;
    - profils et documents (stockage de fichiers) ;
    - Cap Métier (accord parental, attribution des mentors) ;

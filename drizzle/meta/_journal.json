@@ -8,6 +8,13 @@
       "when": 1792754167259,
       "tag": "0000_socle_comptes",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795990895555,
+      "tag": "0001_offres_candidatures",
+      "breakpoints": true
     }
   ]
 }

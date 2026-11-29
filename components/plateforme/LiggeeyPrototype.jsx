@@ -122,7 +122,8 @@ import { adressePlateforme, lireAdressePlateforme, lireAdresseNavigateur, ECRANS
 import { AGE_MAJORITE, AGE_MIN_CAP_METIER, AGE_MIN_PAR_PROFIL, LIENS_PARENT, normaliserTelephone } from "@/lib/comptes.mjs";
 import { estPersonnage, estCompteTest } from "@/lib/fixtures/comptes.mjs";
 import { CHERCHEURS_ADMIN_INITIAL, PRESTATAIRES_ADMIN_INITIAL, ENTREPRISES_ADMIN_INITIAL, MENTORAT_ADMIN_INITIAL } from "@/lib/fixtures/annuaire.mjs";
-import { apiAnnuaire, apiModifierFiche, apiSupprimerCompte } from "./apiAdmin";
+import { OFFRES_DATA, CANDIDATURES, OFFRES_ENTREPRISE_INITIAL, CANDIDATURES_ENTREPRISE_INITIAL, OFFRES_ADMIN_INITIAL, CANDIDATURES_ADMIN_INITIAL } from "@/lib/fixtures/offres.mjs";
+import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, apiEspaceOffres, apiPostuler, apiCreerOffre, apiModifierOffre, apiStatutCandidature } from "./apiAdmin";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -1757,135 +1758,6 @@ function DashboardScreen({ user, onNavigate, todos }) {
 
 /* ---------- Screen 6 : Offres d’emploi ---------- */
 
-const OFFRES_DATA = [
-  {
-    titre: "Développeur full stack",
-    contrat: "CDI",
-    entreprise: "Ndiambour Télécom",
-    secteur: "Télécommunications",
-    localisation: "Dakar, Plateau",
-    experience: "2-5 ans",
-    publieeLe: "2026-10-13",
-    dateLimite: "15 novembre 2026",
-    description:
-      "Vous serez en charge du développement des applications web de l’entreprise, en utilisant des technologies modernes telles que React, Node.js et MongoDB. Vous travaillerez en équipe pour concevoir des interfaces utilisateur fluides et des backends robustes.",
-    missions: [
-      "Développer de nouvelles fonctionnalités, de l’interface jusqu’à l’API.",
-      "Relire le code de l’équipe et écrire des tests.",
-      "Participer aux choix techniques avec le responsable produit.",
-    ],
-    competences: ["React", "Node.js", "MongoDB"],
-  },
-  {
-    titre: "Chargée de clientèle",
-    contrat: "CDD",
-    entreprise: "Banque de la Petite-Côte",
-    secteur: "Finance et banque",
-    localisation: "Dakar",
-    experience: "1-2 ans",
-    publieeLe: "2026-10-12",
-    dateLimite: "31 octobre 2026",
-    description:
-      "Vous accueillez, conseillez et fidélisez un portefeuille de clients particuliers, en veillant à la qualité de service et à l’atteinte des objectifs commerciaux de l’agence.",
-    missions: [
-      "Accueillir et conseiller les clients de l’agence.",
-      "Présenter les produits adaptés à chaque besoin.",
-      "Suivre votre portefeuille et vos objectifs commerciaux.",
-    ],
-    competences: ["Relation client", "Vente", "Sens du service"],
-  },
-  {
-    titre: "Assistante comptable",
-    contrat: "CDI",
-    entreprise: "Siggil Capital",
-    secteur: "Investissement",
-    localisation: "Dakar",
-    experience: "1-2 ans",
-    publieeLe: "2026-10-09",
-    dateLimite: "10 novembre 2026",
-    description:
-      "Vous assurez la saisie comptable, le suivi des factures fournisseurs/clients et participez à la préparation des clôtures mensuelles sous la supervision du responsable financier.",
-    missions: [
-      "Saisir les écritures comptables courantes.",
-      "Suivre les factures des clients et des fournisseurs.",
-      "Préparer les clôtures mensuelles avec le responsable financier.",
-    ],
-    competences: ["Comptabilité", "Excel", "Rigueur"],
-  },
-  {
-    titre: "Responsable marketing digital",
-    contrat: "CDI",
-    entreprise: "Ndimbal Pay",
-    secteur: "Fintech",
-    localisation: "Dakar",
-    experience: "5-10 ans",
-    publieeLe: "2026-10-07",
-    dateLimite: "7 novembre 2026",
-    description:
-      "Vous définissez et pilotez la stratégie d’acquisition digitale (SEO, SEA, réseaux sociaux) et analysez la performance des campagnes pour optimiser le coût d’acquisition.",
-    missions: [
-      "Construire le plan d’acquisition digitale.",
-      "Piloter les campagnes et le budget associé.",
-      "Mesurer les résultats et proposer des améliorations.",
-    ],
-    competences: ["SEO/SEA", "Réseaux sociaux", "Analytics"],
-  },
-  {
-    titre: "Ingénieur réseau",
-    contrat: "Stage",
-    entreprise: "Kayor Mobile",
-    secteur: "Télécommunications",
-    localisation: "Dakar",
-    experience: "Débutant",
-    publieeLe: "2026-10-05",
-    dateLimite: "30 octobre 2026",
-    description:
-      "Vous participez à la supervision et à l’optimisation de l’infrastructure réseau, sous l’encadrement de l’équipe technique.",
-    missions: [
-      "Surveiller l’état du réseau et signaler les incidents.",
-      "Participer aux interventions de maintenance.",
-      "Documenter les procédures avec l’équipe technique.",
-    ],
-    competences: ["Réseaux", "Supervision", "Dépannage"],
-  },
-  {
-    titre: "Chef de projet IT",
-    contrat: "CDI",
-    entreprise: "Dakar Numérique",
-    secteur: "Consulting IT",
-    localisation: "Dakar",
-    experience: "5-10 ans",
-    publieeLe: "2026-10-01",
-    dateLimite: "1er novembre 2026",
-    description:
-      "Vous pilotez des projets d’intégration IT pour des clients grands comptes, de la phase de cadrage jusqu’à la mise en production.",
-    missions: [
-      "Cadrer les besoins avec le client.",
-      "Planifier le projet et coordonner l’équipe.",
-      "Suivre les délais, le budget et la mise en production.",
-    ],
-    competences: ["Gestion de projet", "Agile", "Relation client"],
-  },
-  {
-    titre: "Community manager",
-    contrat: "CDD",
-    entreprise: "Sandaga Shop",
-    secteur: "E-commerce",
-    localisation: "Dakar",
-    experience: "1-2 ans",
-    publieeLe: "2026-09-28",
-    dateLimite: "28 octobre 2026",
-    description:
-      "Vous animez les réseaux sociaux de la marque, créez du contenu engageant et suivez les indicateurs de performance des publications.",
-    missions: [
-      "Publier et animer les réseaux sociaux de la marque.",
-      "Créer les visuels et les textes des publications.",
-      "Suivre les résultats et répondre à la communauté.",
-    ],
-    competences: ["Réseaux sociaux", "Création de contenu", "Reporting"],
-  },
-];
-
 /* Offres d’emploi (modèle JobStock) : liste en cartes horizontales, filtres, offres sauvegardées,
    et fiche détail en page (en-tête, description, aperçu de l’offre, candidature, offres similaires). */
 
@@ -1896,7 +1768,7 @@ const initialesEntreprise = (nom) => nom.split(/\s+/).map((m) => m[0]).join("").
 function publieeIlYa(iso) {
   if (!iso) return null;
   const j = joursDepuis(iso);
-  if (j === 0) return "Publiée aujourd’hui";
+  if (j <= 0) return "Publiée aujourd’hui";
   if (j === 1) return "Publiée hier";
   return `Publiée il y a ${j} jours`;
 }
@@ -2203,17 +2075,25 @@ function OfferCard({ offre, onOpen, applied, saved, onToggleSave }) {
   );
 }
 
-/* Candidature à une offre : quota du profil, enregistrement dans « Mes candidatures ». */
+/* Candidature à une offre : quota du profil, enregistrement dans « Mes candidatures ».
+   Avec le serveur : la candidature est créée par l’API, et l’entreprise la reçoit. */
 function usePostuler(offre) {
+  const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
   const [candidatures, setCandidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const existing = offre ? candidatures.find((c) => c.poste === offre.titre && c.entreprise === offre.entreprise) : null;
   const restantes = planApi ? planApi.remaining("candidatures") : UNLIMITED;
-  function postuler() {
+  async function postuler() {
     if (!offre || existing) return;
     if (planApi && restantes <= 0) { planApi.requestUpgrade("candidatures"); return; }
+    let candidature = { id: `cand-${Date.now()}`, poste: offre.titre, entreprise: offre.entreprise, ville: offre.localisation.split(",")[0], date: frLongDate(demoNow()), statut: "Candidature reçue", step: 1 };
+    if (serveur && offre.id) {
+      const r = await apiPostuler(offre.id);
+      if (!r.ok) { notify(r.erreur || "Candidature impossible pour le moment.", "info"); return; }
+      candidature = r.candidature;
+    }
     if (planApi) planApi.consume("candidatures");
-    setCandidatures((l) => [{ id: `cand-${Date.now()}`, poste: offre.titre, entreprise: offre.entreprise, ville: offre.localisation.split(",")[0], date: frLongDate(demoNow()), statut: "Candidature reçue", step: 1 }, ...l]);
+    setCandidatures((l) => [candidature, ...l]);
     notify("Candidature envoyée. Retrouvez-la dans « Mes candidatures ».");
   }
   return { existing, restantes, planApi, postuler };
@@ -2369,10 +2249,11 @@ function Row({ label, value }) {
 const PAGE_SIZE = 6;
 const OFFRES_PAR_PAGE = 5;
 
-function OffresScreen({ extraOffres = [], onNavigate }) {
+/* offres : liste venue du serveur (offres actives). Sans serveur : offres de l’entreprise de démo + OFFRES_DATA. */
+function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const [sauvegardees, setSauvegardees] = useStore("offres-sauvegardees", []);
-  const ALL_OFFRES = [...extraOffres, ...OFFRES_DATA];
+  const ALL_OFFRES = offres ?? [...extraOffres, ...OFFRES_DATA];
   const [query, setQuery] = useState("");
   const [secteur, setSecteur] = useState("tous");
   const [contrat, setContrat] = useState("tous");
@@ -2500,22 +2381,6 @@ function OffresScreen({ extraOffres = [], onNavigate }) {
 }
 
 /* ---------- Screen 7 : Mes candidatures ---------- */
-
-const CANDIDATURES = [
-  { id: "cand-sonatel", poste: "Chargée de clientèle", entreprise: "Ndiambour Télécom", ville: "Dakar", date: "28 juillet 2026", statut: "Candidature retenue", step: 4, embauche: true },
-  { poste: "Assistante comptable", entreprise: "Siggil Capital", ville: "Dakar", date: "22 juillet 2026", statut: "Vue par le recruteur", step: 2 },
-  {
-    poste: "Chargée de communication",
-    entreprise: "Eaux des Niayes",
-    ville: "Thiès",
-    date: "15 juillet 2026",
-    statut: "Réponse négative",
-    step: 4,
-    negative: true,
-    motif: "Poste pourvu en interne. Votre profil a été conservé pour de prochaines offres similaires.",
-  },
-  { poste: "Assistante RH", entreprise: "Supermarchés Baol", ville: "Dakar", date: "1er août 2026", statut: "Candidature reçue", step: 1 },
-];
 
 const STEP_LABELS = ["Reçue", "Vue", "Entretien", "Réponse"];
 
@@ -4779,32 +4644,6 @@ function EvaluationsScreen({ onNavigate }) {
 /* Entreprise connectée dans la démo : ses offres passent par la vérification de l’admin. */
 const ENTREPRISE_DEMO_NOM = "Senegal Construction SARL";
 
-const OFFRES_ENTREPRISE_INITIAL = [
-  { id: "off1", titre: "Chef d’équipe électricité", categorie: "BTP", contrat: "CDI", salaire: "350 000 FCFA/mois", localisation: "Dakar, Plateau", statut: "Active", nbCandidatures: 12, experience: "5-10 ans", dateLimite: "30 novembre 2026", description: "Nous recherchons un Chef d’équipe électricité expérimenté pour superviser nos chantiers résidentiels et tertiaires à Dakar. Vous serez garant de la conformité réglementaire (normes NF C 15-100) et animerez une équipe d’électriciens qualifiés.", competences: ["Normes NF C 15-100", "Lecture de plans", "Management d’équipe"], candidats: [
-    { nom: "Moussa Diop", metier: "Électricien bâtiment", date: "15/08", statut: "Nouveau", photo: "/images/plateforme/portraits/moussa-diop.jpg" },
-    { nom: "Fatou Sarr", metier: "Plombière", date: "14/08", statut: "En cours", photo: "/images/plateforme/portraits/fatou-sarr.jpg" },
-    { nom: "Ibrahima Diallo", metier: "Soudeur", date: "12/08", statut: "Retenu", photo: "/images/plateforme/portraits/ibrahima-diallo.jpg" },
-    { nom: "Aminata Ndiaye", metier: "Couturière", date: "10/08", statut: "Rejeté", photo: "/images/plateforme/portraits/aminata-ndiaye.jpg" },
-  ] },
-  { id: "off2", titre: "Technicienne plomberie", categorie: "Plomberie", contrat: "CDD", salaire: "250 000 FCFA/mois", localisation: "Dakar, Médina", statut: "Active", nbCandidatures: 8, experience: "2-5 ans", dateLimite: "15 novembre 2026", description: "Poste de technicienne plomberie pour l’entretien et l’installation de systèmes sanitaires sur nos chantiers.", competences: ["Plomberie sanitaire", "Diagnostic de panne"], candidats: [
-    { nom: "Fatou Mbaye", metier: "Plombière sanitaire", date: "13/08", statut: "Nouveau", photo: "/images/plateforme/portraits/fatou-mbaye.jpg" },
-  ] },
-  { id: "off3", titre: "Soudeur TIG/MIG", categorie: "Industrie", contrat: "CDI", salaire: "300 000 FCFA/mois", localisation: "Thiès", statut: "Active", nbCandidatures: 15, experience: "3-8 ans", dateLimite: "10 décembre 2026", description: "Soudeur qualifié TIG/MIG pour la fabrication et l’assemblage de structures métalliques industrielles.", competences: ["Soudure TIG", "Soudure MIG", "Lecture de plans"], candidats: [
-    { nom: "Ibrahima Diallo", metier: "Soudeur industriel", date: "11/08", statut: "Retenu", photo: "/images/plateforme/portraits/ibrahima-diallo.jpg" },
-    { nom: "Ousmane Diaw", metier: "Soudeur TIG/MIG", date: "09/08", statut: "En cours", photo: "/images/plateforme/portraits/ousmane-diaw.jpg" },
-  ] },
-  { id: "off4", titre: "Carreleur expérimenté", categorie: "BTP", contrat: "CDD", salaire: "280 000 FCFA/mois", localisation: "Dakar, Almadies", statut: "En pause", nbCandidatures: 6, experience: "3-6 ans", dateLimite: "5 novembre 2026", description: "Carreleur expérimenté pour la finition de villas haut standing aux Almadies.", competences: ["Pose de carrelage", "Finitions"], candidats: [
-    { nom: "Mariama Tall", metier: "Carreleuse", date: "07/08", statut: "En cours", photo: "/images/plateforme/portraits/mariama-tall.jpg" },
-  ] },
-  { id: "off5", titre: "Menuisier ébéniste", categorie: "Artisanat", contrat: "CDI", salaire: "300 000 FCFA/mois", localisation: "Saint-Louis", statut: "Clôturée", nbCandidatures: 5, experience: "5+ ans", dateLimite: "1er août 2026", description: "Menuisier ébéniste pour la fabrication de mobilier sur mesure.", competences: ["Menuiserie", "Ébénisterie"], candidats: [
-    { nom: "Ousmane Ba", metier: "Menuisier ébéniste", date: "28/07", statut: "Nouveau", photo: "/images/plateforme/portraits/ousmane-ba.jpg" },
-  ] },
-  { id: "off6", titre: "Peintre bâtiment", categorie: "BTP", contrat: "CDD", salaire: "220 000 FCFA/mois", localisation: "Dakar, Parcelles", statut: "Active", nbCandidatures: 9, experience: "1-3 ans", dateLimite: "20 novembre 2026", description: "Peintre bâtiment pour travaux de finition sur nos chantiers résidentiels.", competences: ["Peinture intérieure/extérieure", "Enduits"], candidats: [
-    { nom: "Abdoulaye Sow", metier: "Peintre bâtiment", date: "18/08", statut: "Nouveau", photo: "/images/plateforme/portraits/abdoulaye-sow.jpg" },
-  ] },
-  { id: "off7", titre: "Aide-électricien (apprenti)", categorie: "BTP", contrat: "CDD", salaire: "120 000 FCFA/mois", localisation: "Dakar, Pikine", statut: "En vérification", soumiseLe: "18 octobre 2026", nbCandidatures: 0, experience: "Débutant accepté", dateLimite: "15 décembre 2026", description: "Nous recherchons un aide-électricien pour accompagner nos chefs d’équipe sur des chantiers résidentiels. Formation assurée sur le terrain, encadrement par un électricien confirmé.", competences: ["Motivation", "Travail en équipe", "Bases en électricité"], candidats: [] },
-];
-
 function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
   const [candidaturesRecues] = useStore("candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
   const actives = offres.filter((o) => o.statut === "Active");
@@ -5135,6 +4974,7 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
   const [selectedId, setSelectedId] = useState(null);
   const [mode, setMode] = useState("view");
 
+  const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
   const offresRestantes = planApi ? planApi.remaining("offres") : UNLIMITED;
   function openCreate() {
@@ -5143,9 +4983,18 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
   }
   // Ouvert depuis le raccourci « Publier une offre » de la barre d’icônes.
   useEffect(() => { if (creer) openCreate(); }, []);
+  /* Avec le serveur : modification enregistrée par l’API ; en cas d’échec, l’offre revient à son état d’avant. */
+  function modifier(id, modif, message, ton) {
+    const avant = offres.find((o) => o.id === id);
+    setOffres((list) => list.map((o) => (o.id === id ? { ...o, ...modif } : o)));
+    if (!serveur) { notify(message, ton); return; }
+    apiModifierOffre(id, modif).then((r) => {
+      if (r.ok) { setOffres((list) => list.map((o) => (o.id === id ? r.offre : o))); notify(message, ton); }
+      else { setOffres((list) => list.map((o) => (o.id === id ? avant : o))); notify(r.erreur || "Modification impossible pour le moment.", "info"); }
+    });
+  }
   function sponsoriser(id) {
-    setOffres((list) => list.map((o) => (o.id === id ? { ...o, sponsorisee: true } : o)));
-    notify("Offre sponsorisée : elle apparaît en tête des résultats pendant 7 jours.");
+    modifier(id, { sponsorisee: true }, "Offre sponsorisée : elle apparaît en tête des résultats pendant 7 jours.");
   }
   const q = sansAccents(query.trim());
   const filtered = offres.filter((o) =>
@@ -5155,8 +5004,14 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
   const pagination = usePaginationListe(filtered);
   const selected = offres.find((o) => o.id === selectedId);
 
-  function saveOffre(values) {
-    if (planApi && !offres.some((o) => o.id === values.id)) planApi.consume("offres");
+  async function saveOffre(values) {
+    const nouvelle = !offres.some((o) => o.id === values.id);
+    if (serveur) {
+      const r = nouvelle ? await apiCreerOffre(values) : await apiModifierOffre(values.id, values);
+      if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+      values = r.offre;
+    }
+    if (planApi && nouvelle) planApi.consume("offres");
     setOffres((list) => {
       const exists = list.some((o) => o.id === values.id);
       return exists ? list.map((o) => (o.id === values.id ? values : o)) : [values, ...list];
@@ -5166,8 +5021,7 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
     notify(values.statut === "En vérification" ? "Offre envoyée à l’équipe LIGGEEY. Elle sera publiée après vérification." : "Offre enregistrée.");
   }
   function cloturer(id) {
-    setOffres((list) => list.map((o) => (o.id === id ? { ...o, statut: "Clôturée" } : o)));
-    notify("Offre clôturée.", "info");
+    modifier(id, { statut: "Clôturée" }, "Offre clôturée.", "info");
   }
 
   if (mode === "create") {
@@ -5247,17 +5101,6 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
 }
 
 /* ---------- Screen 16 : Candidatures & Recrutement (Entreprise) ---------- */
-
-const CANDIDATURES_ENTREPRISE_INITIAL = [
-  { id: "c1", nom: "Moussa Diop", metier: "Électricien bâtiment", localisation: "Dakar", offre: "Chef d’équipe électricité", date: "15 août 2026", statut: "Nouveau", experience: "8 ans d’expérience", telephone: "+221 77 123 45 67", email: "moussa.diop@email.sn", lettre: "Bonjour, je suis très intéressé par votre offre de Chef d’équipe électricité. Fort de mes 8 ans d’expérience sur divers chantiers à Dakar et Thiès, je maîtrise l’installation électrique complète, le câblage industriel et l’encadrement des équipes sur le terrain dans le respect strict des normes NF C 15-100. Motivé et rigoureux, je suis disponible immédiatement.", competences: ["Normes NF C 15-100", "Lecture de plans", "Management d’équipe", "Habilitation B2V"], documents: [{ nom: "CV_Moussa_Diop.pdf", taille: "1,2 Mo" }, { nom: "Certificat_Habilitation.pdf", taille: "850 Ko" }] },
-  { id: "c2", nom: "Fatou Sarr", metier: "Plombière sanitaire", localisation: "Dakar", offre: "Technicienne plomberie", date: "14 août 2026", statut: "En cours", experience: "5 ans d’expérience", telephone: "+221 76 234 56 78", email: "fatou.sarr@email.sn", lettre: "Madame, Monsieur, je souhaite postuler au poste de technicienne plomberie. J’ai travaillé 5 ans sur des chantiers résidentiels et je maîtrise le diagnostic de panne et l’installation sanitaire complète.", competences: ["Plomberie sanitaire", "Diagnostic de panne"], documents: [{ nom: "CV_Fatou_Sarr.pdf", taille: "1,0 Mo" }] },
-  { id: "c3", nom: "Ibrahima Diallo", metier: "Soudeur industriel", localisation: "Dakar", offre: "Soudeur TIG/MIG", date: "12 août 2026", statut: "Retenu", experience: "6 ans d’expérience", telephone: "+221 78 345 67 89", email: "ibrahima.diallo@email.sn", lettre: "Je suis soudeur industriel qualifié TIG et MIG, avec 6 ans d’expérience dans la fabrication de structures métalliques. Je souhaite mettre mon expertise au service de votre équipe.", competences: ["Soudure TIG", "Soudure MIG", "Lecture de plans"], documents: [{ nom: "CV_Ibrahima_Diallo.pdf", taille: "980 Ko" }, { nom: "Certificat_Soudure.pdf", taille: "620 Ko" }] },
-  { id: "c4", nom: "Aminata Ndiaye", metier: "Couturière", localisation: "Dakar", offre: "Responsable atelier couture", date: "10 août 2026", statut: "Rejeté", experience: "10 ans d’expérience", telephone: "+221 77 456 78 90", email: "aminata.ndiaye@email.sn", lettre: "Couturière expérimentée, je gère depuis 10 ans un petit atelier et souhaite rejoindre une structure plus importante pour développer mes compétences en gestion d’équipe.", competences: ["Couture sur mesure", "Gestion d’atelier"], documents: [{ nom: "CV_Aminata_Ndiaye.pdf", taille: "1,1 Mo" }] },
-  { id: "c5", nom: "Ousmane Ba", metier: "Menuisier ébéniste", localisation: "Saint-Louis", offre: "Menuisier ébéniste", date: "9 août 2026", statut: "Nouveau", experience: "12 ans d’expérience", telephone: "+221 76 567 89 01", email: "ousmane.ba@email.sn", lettre: "Menuisier ébéniste depuis 12 ans, spécialisé dans le mobilier sur mesure, je suis disponible pour rejoindre votre atelier à Saint-Louis.", competences: ["Menuiserie", "Ébénisterie"], documents: [{ nom: "CV_Ousmane_Ba.pdf", taille: "900 Ko" }] },
-  { id: "c6", nom: "Mariama Tall", metier: "Carreleur", localisation: "Dakar", offre: "Carreleur expérimenté", date: "8 août 2026", statut: "En cours", experience: "4 ans d’expérience", telephone: "+221 78 678 90 12", email: "mariama.tall@email.sn", lettre: "Carreleuse spécialisée dans les finitions haut de gamme, je souhaite intégrer votre équipe pour vos chantiers résidentiels aux Almadies.", competences: ["Pose de carrelage", "Finitions"], documents: [{ nom: "CV_Mariama_Tall.pdf", taille: "1,0 Mo" }] },
-  { id: "c7", nom: "Abdoulaye Sow", metier: "Peintre bâtiment", localisation: "Dakar", offre: "Peintre bâtiment", date: "7 août 2026", statut: "Nouveau", experience: "3 ans d’expérience", telephone: "+221 77 789 01 23", email: "abdoulaye.sow@email.sn", lettre: "Peintre en bâtiment depuis 3 ans, je maîtrise les enduits et les finitions intérieures/extérieures. Disponible rapidement.", competences: ["Peinture intérieure/extérieure", "Enduits"], documents: [{ nom: "CV_Abdoulaye_Sow.pdf", taille: "870 Ko" }] },
-  { id: "c8", nom: "Aissatou Gueye", metier: "Électricienne", localisation: "Dakar", offre: "Chef d’équipe électricité", date: "6 août 2026", statut: "Retenu", experience: "7 ans d’expérience", telephone: "+221 76 890 12 34", email: "aissatou.gueye@email.sn", lettre: "Électricienne qualifiée avec 7 ans d’expérience en encadrement de chantier, je suis particulièrement intéressée par un poste à responsabilités.", competences: ["Normes NF C 15-100", "Management d’équipe", "Habilitation B2V"], documents: [{ nom: "CV_Aissatou_Gueye.pdf", taille: "1,3 Mo" }] },
-];
 
 function CandidatureEntrepriseRow({ c, onOpen }) {
   const premium = PREMIUM_CANDIDATS.has(c.id);
@@ -5384,6 +5227,7 @@ const LIBELLES_STATUT_CANDIDATURE = { Tous: "Toutes", Nouveau: "Nouvelles", "En 
 
 function CandidaturesEntrepriseScreen() {
   const [candidats, setCandidats] = useStore("candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
+  const serveurCandidats = React.useContext(ServeurContext);
   const [query, setQuery] = useState("");
   const [offreFilter, setOffreFilter] = useState("toutes");
   const [statutFilter, setStatutFilter] = useState("Tous");
@@ -5400,8 +5244,15 @@ function CandidaturesEntrepriseScreen() {
   const selected = candidats.find((c) => c.id === selectedId);
 
   function decide(id, statut) {
+    const avant = candidats.find((c) => c.id === id);
     setCandidats((list) => list.map((c) => (c.id === id ? { ...c, statut } : c)));
-    notify({ Retenu: "Candidature retenue.", "En cours": "Candidature passée en entretien.", Rejeté: "Candidature rejetée." }[statut] || "Candidature mise à jour.", statut === "Rejeté" ? "info" : "success");
+    const message = () => notify({ Retenu: "Candidature retenue.", "En cours": "Candidature passée en entretien.", Rejeté: "Candidature rejetée." }[statut] || "Candidature mise à jour.", statut === "Rejeté" ? "info" : "success");
+    if (!serveurCandidats) { message(); return; }
+    // Avec le serveur : le candidat voit aussitôt la nouvelle étape dans « Mes candidatures ».
+    apiStatutCandidature(id, statut).then((r) => {
+      if (r.ok) message();
+      else { setCandidats((list) => list.map((c) => (c.id === id ? avant : c))); notify(r.erreur || "Modification impossible pour le moment.", "info"); }
+    });
   }
 
   if (selected) {
@@ -5980,11 +5831,12 @@ function AdminInfoCard({ title, rows }) {
   );
 }
 
-/* Liste de l’admin. Avec profilServeur (chercheur, prestataire, entreprise, mentor) et le serveur : les lignes viennent
-   de la base (/api/admin/utilisateurs) et chaque modification y est enregistrée ; en cas d’échec, la ligne revient
-   à son état d’avant. Sans serveur (Storybook) ou sans profilServeur : données locales (initialData). */
-function AdminEntityModule({ title, subtitle, columns, filters, initialData, searchKeys, renderDetail, exportExtra = [], profilServeur = null }) {
-  const viaServeur = !!React.useContext(ServeurContext) && !!profilServeur;
+/* Liste de l’admin. Avec source ({ ressource: "utilisateurs", profil } | { ressource: "offres" } | { ressource: "candidatures" })
+   et le serveur : les lignes viennent de la base (/api/admin/…) et chaque modification y est enregistrée ; en cas d’échec,
+   la ligne revient à son état d’avant. Sans serveur (Storybook) ou sans source : données locales (initialData).
+   Les options d’un filtre peuvent être une fonction des lignes chargées. */
+function AdminEntityModule({ title, subtitle, columns, filters, initialData, searchKeys, renderDetail, exportExtra = [], source = null }) {
+  const viaServeur = !!React.useContext(ServeurContext) && !!source;
   const [data, setData] = useState(viaServeur ? [] : initialData);
   const [chargement, setChargement] = useState(viaServeur);
   const [erreurChargement, setErreurChargement] = useState("");
@@ -5998,20 +5850,20 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
   useEffect(() => {
     if (!viaServeur) return undefined;
     let actif = true;
-    apiAnnuaire(profilServeur).then((r) => {
+    apiListeAdmin(source).then((r) => {
       if (!actif) return;
       if (r.ok) setData(r.lignes);
       else setErreurChargement(r.erreur || "Chargement impossible pour le moment.");
       setChargement(false);
     });
     return () => { actif = false; };
-  }, [viaServeur, profilServeur]);
+  }, [viaServeur, source?.ressource, source?.profil]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function update(id, patch) {
     const avant = data.find((d) => d.id === id);
     setData((list) => list.map((d) => (d.id === id ? { ...d, ...patch } : d)));
     if (!viaServeur) return;
-    apiModifierFiche(id, patch).then((r) => {
+    apiModifierAdmin(source, id, patch).then((r) => {
       if (r.ok) setData((list) => list.map((d) => (d.id === id ? r.ligne : d)));
       else {
         setData((list) => list.map((d) => (d.id === id ? avant : d)));
@@ -6024,7 +5876,7 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
     setData((list) => list.filter((d) => d.id !== id));
     setSelectedId(null);
     if (!viaServeur) return;
-    apiSupprimerCompte(id).then((r) => {
+    apiSupprimerAdmin(source, id).then((r) => {
       if (r.ok) return;
       setData(avant);
       notify(r.erreur || "Suppression impossible pour le moment.", "info");
@@ -6093,7 +5945,7 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
               label={f.label}
               valeur={filterValues[f.key]}
               onChange={(v) => { setFilterValues((fv) => ({ ...fv, [f.key]: v })); setPage(1); }}
-              options={[{ id: "all", label: f.label }, ...f.options.map((o) => ({ id: o, label: o }))]}
+              options={[{ id: "all", label: f.label }, ...(typeof f.options === "function" ? f.options(data) : f.options).map((o) => ({ id: o, label: o }))]}
             />
           ))}
           <ExportAdmin titre={title} colonnes={colonnesExport} lignes={filtered} filtres={filtresActifs} className="ml-auto" />
@@ -6318,7 +6170,7 @@ function ChercheursAdminScreen() {
       title="Chercheurs d’emploi"
       subtitle="Gérez et suivez les profils des chercheurs d’emploi inscrits sur LIGGEEY."
       initialData={CHERCHEURS_ADMIN_INITIAL}
-      profilServeur="chercheur"
+      source={{ ressource: "utilisateurs", profil: "chercheur" }}
       searchKeys={["nom", "metier", "ville"]}
       filters={[
         { key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v },
@@ -6384,7 +6236,7 @@ function PrestatairesAdminScreen() {
       title="Prestataires"
       subtitle="Gérez et suivez les prestataires de services inscrits sur LIGGEEY."
       initialData={PRESTATAIRES_ADMIN_INITIAL}
-      profilServeur="prestataire"
+      source={{ ressource: "utilisateurs", profil: "prestataire" }}
       searchKeys={["nom", "metier", "ville"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "prestataire") === v }]}
       columns={[
@@ -6449,7 +6301,7 @@ function EntreprisesAdminScreen() {
       title="Entreprises"
       subtitle="Gérez et suivez les entreprises et recruteurs inscrits sur LIGGEEY."
       initialData={ENTREPRISES_ADMIN_INITIAL}
-      profilServeur="entreprise"
+      source={{ ressource: "utilisateurs", profil: "entreprise" }}
       searchKeys={["nom", "secteur", "ville"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Sans formule", "Entreprise"], matcher: (r, v) => adminTier(r.nom, "entreprise") === v }]}
       columns={[
@@ -6467,17 +6319,6 @@ function EntreprisesAdminScreen() {
 }
 
 /* ---------- Offres (Admin) ---------- */
-
-const OFFRES_ADMIN_INITIAL = [
-  { id: "oa1", titre: "Chef d’équipe électricité", entreprise: "Senegal Construction SARL", secteur: "BTP et construction", candidatures: 5, date: "15 juillet 2026", statut: "Active", localisation: "Dakar, Plateau", contrat: "CDI", experience: "5+ ans", salaire: "350 000 - 450 000 FCFA/mois", description: "Nous recherchons un Chef d’équipe électricité expérimenté pour superviser nos chantiers de construction résidentiels et tertiaires à Dakar. Vous serez responsable de la gestion d’une équipe d’électriciens, de la planification des travaux et du respect rigoureux des consignes de sécurité sur le terrain.", competences: ["Normes NF C 15-100", "Management d’équipe", "Lecture de plans", "Câblage industriel"], publieeLe: "15 juillet 2026", expireLe: "15 septembre 2026", candidatsRecents: [{ title: "Moussa Diop", sub: "Électricien bâtiment", badge: "En cours" }, { title: "Fatou Sarr", sub: "Plombière sanitaire", badge: "Retenu" }, { title: "Ibrahima Diallo", sub: "Soudeur industriel", badge: "Rejeté" }] },
-  { id: "oa2", titre: "Plombier qualifié", entreprise: "Diallo & Fils", secteur: "Plomberie", candidatures: 8, date: "10 juillet 2026", statut: "Active", localisation: "Saint-Louis", contrat: "CDD", experience: "2-5 ans", salaire: "200 000 - 250 000 FCFA/mois", description: "Poste de plombier qualifié pour l’entretien et l’installation de systèmes sanitaires.", competences: ["Plomberie sanitaire"], publieeLe: "10 juillet 2026", expireLe: "10 septembre 2026", candidatsRecents: [] },
-  { id: "oa3", titre: "Menuisier ébéniste", entreprise: "Ndiaye Menuiserie", secteur: "Menuiserie", candidatures: 12, date: "5 juillet 2026", statut: "Active", localisation: "Kaolack", contrat: "CDI", experience: "5+ ans", salaire: "280 000 - 320 000 FCFA/mois", description: "Fabrication de mobilier sur mesure.", competences: ["Menuiserie", "Ébénisterie"], publieeLe: "5 juillet 2026", expireLe: "5 septembre 2026", candidatsRecents: [] },
-  { id: "oa4", titre: "Technicien maintenance", entreprise: "Dakar Services Pro", secteur: "Multi-services", candidatures: 3, date: "1er juillet 2026", statut: "En vérification", localisation: "Dakar", contrat: "CDI", experience: "3-5 ans", salaire: "250 000 FCFA/mois", description: "Maintenance générale de bâtiments tertiaires.", competences: ["Maintenance générale"], publieeLe: "1er juillet 2026", expireLe: "1er septembre 2026", candidatsRecents: [] },
-  { id: "oa5", titre: "Maçon qualifié", entreprise: "Mbour Construction", secteur: "BTP", candidatures: 15, date: "25 juin 2026", statut: "Active", localisation: "Mbour", contrat: "CDD", experience: "3-8 ans", salaire: "250 000 - 300 000 FCFA/mois", description: "Travaux de maçonnerie générale sur chantiers résidentiels.", competences: ["Maçonnerie", "Fondations"], publieeLe: "25 juin 2026", expireLe: "25 août 2026", candidatsRecents: [] },
-  { id: "oa6", titre: "Électricien chantier", entreprise: "Thiès Électrique", secteur: "Électricité", candidatures: 0, date: "20 juin 2026", statut: "Expirée", localisation: "Thiès", contrat: "CDD", experience: "1-3 ans", salaire: "180 000 FCFA/mois", description: "Installation électrique sur chantier.", competences: ["Électricité de base"], publieeLe: "20 juin 2026", expireLe: "20 août 2026", candidatsRecents: [] },
-  { id: "oa7", titre: "Peintre bâtiment", entreprise: "Rufisque Bâtiment", secteur: "BTP", candidatures: 7, date: "15 juin 2026", statut: "Suspendue", localisation: "Rufisque", contrat: "CDD", experience: "1-3 ans", salaire: "180 000 - 220 000 FCFA/mois", description: "Travaux de peinture sur chantiers résidentiels.", competences: ["Peinture", "Enduits"], publieeLe: "15 juin 2026", expireLe: "15 août 2026", candidatsRecents: [] },
-  { id: "oa8", titre: "Carreleur intérieur", entreprise: "Senegal Construction", secteur: "BTP", candidatures: 4, date: "10 juin 2026", statut: "Active", localisation: "Dakar", contrat: "CDD", experience: "2-4 ans", salaire: "230 000 FCFA/mois", description: "Pose de carrelage sur chantiers résidentiels.", competences: ["Pose de carrelage"], publieeLe: "10 juin 2026", expireLe: "10 août 2026", candidatsRecents: [] },
-];
 
 function OffresAdminDetail(row, { onBack, update, remove }) {
   return (
@@ -6617,14 +6458,22 @@ function OffreAVerifierCard({ offre, entreprise, onDecide }) {
 }
 
 /* Offres créées par les entreprises : vérifiées par l’admin avant d’être visibles des candidats. */
-function VerificationOffresAdmin({ offres, setOffres, entreprise }) {
+/* Offres à vérifier. Avec le serveur : toutes les entreprises (o.entreprise), décision enregistrée par l’API ;
+   onDecision prévient l’écran pour recharger la liste complète. */
+function VerificationOffresAdmin({ offres, setOffres, entreprise, onDecision }) {
+  const serveur = React.useContext(ServeurContext);
   const aVerifier = offres.filter((o) => o.statut === "En vérification");
   const traitees = offres.filter((o) => o.decision);
 
   function decide(o, statut, motif) {
     const le = dateFr(demoNow());
     setOffres((l) => l.map((x) => (x.id === o.id ? { ...x, statut, motifRefus: motif || null, decision: { statut, le, motif: motif || null } } : x)));
-    notify(statut === "Active" ? `Offre « ${o.titre} » validée : elle est maintenant visible des candidats.` : `Offre « ${o.titre} » refusée. L’entreprise est prévenue.`, statut === "Active" ? "success" : "info");
+    const message = () => notify(statut === "Active" ? `Offre « ${o.titre} » validée : elle est maintenant visible des candidats.` : `Offre « ${o.titre} » refusée. L’entreprise est prévenue.`, statut === "Active" ? "success" : "info");
+    if (!serveur) { message(); return; }
+    apiDeciderOffre(o.id, statut, motif).then((r) => {
+      if (r.ok) { setOffres((l) => l.map((x) => (x.id === o.id ? r.offre : x))); message(); onDecision?.(); }
+      else { setOffres((l) => l.map((x) => (x.id === o.id ? o : x))); notify(r.erreur || "Décision impossible pour le moment.", "info"); }
+    });
   }
 
   return (
@@ -6649,14 +6498,14 @@ function VerificationOffresAdmin({ offres, setOffres, entreprise }) {
         {aVerifier.length === 0 && (
           <div className="rounded-lg border border-base bg-surface p-6 text-sm text-secondaire">Aucune offre en attente. Les nouvelles offres des entreprises apparaîtront ici avant leur publication.</div>
         )}
-        {aVerifier.map((o) => <OffreAVerifierCard key={o.id} offre={o} entreprise={entreprise} onDecide={(statut, motif) => decide(o, statut, motif)} />)}
+        {aVerifier.map((o) => <OffreAVerifierCard key={o.id} offre={o} entreprise={o.entreprise || entreprise} onDecide={(statut, motif) => decide(o, statut, motif)} />)}
       </div>
       {traitees.length > 0 && (<>
         <h3 className="mb-2 mt-6 text-sm font-semibold text-principal">Vérifiées récemment</h3>
         <div className="flex flex-col gap-2">
           {traitees.map((o) => (
             <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-base bg-surface px-4 py-3">
-              <span className="text-sm text-principal">{o.titre} · {entreprise}<span className="text-discret"> · le {o.decision.le}{o.decision.motif ? ` · ${o.decision.motif}` : ""}</span></span>
+              <span className="text-sm text-principal">{o.titre} · {o.entreprise || entreprise}<span className="text-discret"> · le {o.decision.le}{o.decision.motif ? ` · ${o.decision.motif}` : ""}</span></span>
               <StatusBadge status={o.decision.statut === "Active" ? "Validé" : "Refusé"} />
             </div>
           ))}
@@ -6667,23 +6516,26 @@ function VerificationOffresAdmin({ offres, setOffres, entreprise }) {
 }
 
 function OffresAdminScreen({ offresEntreprise, setOffresEntreprise }) {
+  const [version, setVersion] = useState(0); // après une décision, la liste complète est rechargée
   return (
     <>
     {/* Phrase d’introduction en tête de page, comme sur les autres écrans, avant le bloc « Offres à vérifier » */}
     <p className="mb-6 text-sm text-secondaire">Gérez toutes les offres d’emploi publiées sur la plateforme LIGGEEY.</p>
-    {offresEntreprise && <VerificationOffresAdmin offres={offresEntreprise} setOffres={setOffresEntreprise} entreprise={ENTREPRISE_DEMO_NOM} />}
+    {offresEntreprise && <VerificationOffresAdmin offres={offresEntreprise} setOffres={setOffresEntreprise} entreprise={ENTREPRISE_DEMO_NOM} onDecision={() => setVersion((v) => v + 1)} />}
     <AdminEntityModule
+      key={version}
       title="Offres d’emploi"
       initialData={OFFRES_ADMIN_INITIAL}
+      source={{ ressource: "offres" }}
       searchKeys={["titre", "entreprise", "secteur"]}
       filters={[
-        { key: "statut", label: "Tous les statuts", options: ["Active", "En vérification", "Expirée", "Suspendue"], matcher: (r, v) => r.statut === v },
-        { key: "secteur", label: "Tous les secteurs", options: Array.from(new Set(OFFRES_ADMIN_INITIAL.map((o) => o.secteur))), matcher: (r, v) => r.secteur === v },
+        { key: "statut", label: "Tous les statuts", options: (lignes) => Array.from(new Set(lignes.map((o) => o.statut))), matcher: (r, v) => r.statut === v },
+        { key: "secteur", label: "Tous les secteurs", options: (lignes) => Array.from(new Set(lignes.map((o) => o.secteur))), matcher: (r, v) => r.secteur === v },
       ]}
       columns={[
         { key: "titre", label: "Offre", flex: 2, render: (r) => <IdentityCell nom={r.titre} sub={r.entreprise} />, exportSub: { label: "Entreprise", key: "entreprise" } },
         { key: "secteur", label: "Secteur", flex: 1 },
-        { key: "candidatures", label: "Candidatures", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.candidatures} candidatures</span> },
+        { key: "candidatures", label: "Candidatures", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.candidatures} candidature{r.candidatures > 1 ? "s" : ""}</span> },
         { key: "date", label: "Date de publication", flex: 1 },
         { key: "statut", label: "Statut", flex: 1, render: (r) => <StatusBadge status={r.statut} /> },
       ]}
@@ -6829,7 +6681,7 @@ function MentoratAdminScreen() {
       title="Mentorat"
       subtitle="Gérez les mentors et relations de mentorat sur LIGGEEY."
       initialData={MENTORAT_ADMIN_INITIAL}
-      profilServeur="mentor"
+      source={{ ressource: "utilisateurs", profil: "mentor" }}
       searchKeys={["nom", "metier", "specialite"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Inactif"], matcher: (r, v) => r.statut === v }]}
       columns={[
@@ -6923,17 +6775,6 @@ function ServicesAdminScreen() {
 
 /* ---------- Candidatures (Admin) — custom detail ---------- */
 
-const CANDIDATURES_ADMIN_INITIAL = [
-  { id: "cda1", nom: "Moussa Diop", metier: "Électricien", offre: "Chef d’équipe électricité", entreprise: "Senegal Construction", date: "15 août 2026", statut: "Nouveau", localisation: "Dakar", experience: "8 ans d’expérience", telephone: "+221 77 123 45 67", email: "moussa.diop@email.sn", lettre: "Je me permets de postuler à votre offre de chef d’équipe en électricité. Fort de mes 8 années d’expérience en électricité de bâtiment, j’ai supervisé plusieurs chantiers d’envergure à Dakar, assurant à la fois le respect des délais et des strictes normes réglementaires. Dynamique et rigoureux, je souhaite mettre mes compétences de meneur d’hommes au service de Senegal Construction.", competences: ["Normes NF C 15-100", "Lecture de plans", "Management d’équipe", "Habilitation B2V"], documents: [{ nom: "CV_Moussa_Diop.pdf" }, { nom: "Certificat_NF_C15.pdf" }] },
-  { id: "cda2", nom: "Fatou Sarr", metier: "Plombière", offre: "Plombier qualifié", entreprise: "Diallo & Fils", date: "14 août 2026", statut: "En cours", localisation: "Thiès", experience: "5 ans d’expérience", telephone: "+221 76 234 56 78", email: "fatou.sarr@email.sn", lettre: "Je souhaite postuler au poste de plombier qualifié. J’ai 5 ans d’expérience en installation et dépannage sanitaire.", competences: ["Plomberie sanitaire"], documents: [{ nom: "CV_Fatou_Sarr.pdf" }] },
-  { id: "cda3", nom: "Ibrahima Diallo", metier: "Soudeur", offre: "Technicien maintenance", entreprise: "Dakar Services Pro", date: "12 août 2026", statut: "Retenu", localisation: "Saint-Louis", experience: "6 ans d’expérience", telephone: "+221 78 345 67 89", email: "ibrahima.diallo@email.sn", lettre: "Soudeur industriel qualifié, je souhaite intégrer votre équipe de maintenance.", competences: ["Soudure TIG", "Soudure MIG"], documents: [{ nom: "CV_Ibrahima_Diallo.pdf" }] },
-  { id: "cda4", nom: "Aminata Ndiaye", metier: "Couturière", offre: "Couturière atelier", entreprise: "Atelier Couture", date: "10 août 2026", statut: "Rejeté", localisation: "Dakar", experience: "10 ans d’expérience", telephone: "+221 77 456 78 90", email: "aminata.ndiaye@email.sn", lettre: "Couturière expérimentée, je gère un atelier depuis 10 ans.", competences: ["Couture sur mesure"], documents: [{ nom: "CV_Aminata_Ndiaye.pdf" }] },
-  { id: "cda5", nom: "Ousmane Ba", metier: "Menuisier", offre: "Menuisier ébéniste", entreprise: "Ndiaye Menuiserie", date: "9 août 2026", statut: "En cours", localisation: "Kaolack", experience: "12 ans d’expérience", telephone: "+221 76 567 89 01", email: "ousmane.ba@email.sn", lettre: "Menuisier ébéniste depuis 12 ans, spécialisé dans le mobilier sur mesure.", competences: ["Menuiserie", "Ébénisterie"], documents: [{ nom: "CV_Ousmane_Ba.pdf" }] },
-  { id: "cda6", nom: "Mariama Tall", metier: "Carreleur", offre: "Carreleur intérieur", entreprise: "Senegal Construction", date: "8 août 2026", statut: "Nouveau", localisation: "Rufisque", experience: "4 ans d’expérience", telephone: "+221 78 678 90 12", email: "mariama.tall@email.sn", lettre: "Carreleuse spécialisée dans les finitions haut de gamme.", competences: ["Pose de carrelage"], documents: [{ nom: "CV_Mariama_Tall.pdf" }] },
-  { id: "cda7", nom: "Abdoulaye Sow", metier: "Peintre", offre: "Peintre bâtiment", entreprise: "Rufisque Bâtiment", date: "7 août 2026", statut: "En cours", localisation: "Ziguinchor", experience: "3 ans d’expérience", telephone: "+221 77 789 01 23", email: "abdoulaye.sow@email.sn", lettre: "Peintre en bâtiment depuis 3 ans, disponible rapidement.", competences: ["Peinture", "Enduits"], documents: [{ nom: "CV_Abdoulaye_Sow.pdf" }] },
-  { id: "cda8", nom: "Aissatou Gueye", metier: "Électricienne", offre: "Électricien chantier", entreprise: "Thiès Électrique", date: "5 août 2026", statut: "Nouveau", localisation: "Mbour", experience: "7 ans d’expérience", telephone: "+221 76 890 12 34", email: "aissatou.gueye@email.sn", lettre: "Électricienne qualifiée avec 7 ans d’expérience en encadrement de chantier.", competences: ["Normes NF C 15-100", "Management d’équipe"], documents: [{ nom: "CV_Aissatou_Gueye.pdf" }] },
-];
-
 function CandidaturesAdminDetail(row, { onBack, update, remove }) {
   return (
     <div>
@@ -6994,6 +6835,7 @@ function CandidaturesAdminScreen() {
       title="Candidatures"
       subtitle="Suivez toutes les candidatures déposées sur la plateforme LIGGEEY."
       initialData={CANDIDATURES_ADMIN_INITIAL}
+      source={{ ressource: "candidatures" }}
       searchKeys={["nom", "offre", "entreprise"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Nouveau", "En cours", "Retenu", "Rejeté"], matcher: (r, v) => r.statut === v }]}
       columns={[
@@ -12086,6 +11928,34 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     }, 300);
     return () => clearTimeout(t);
   }, [screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData]);
+  /* Offres et candidatures de l’espace connecté, lues par l’API (chercheur, entreprise, admin) :
+     elles remplacent les données de démo du navigateur. Les écrans attendent la réponse (« Chargement… »).
+     En cas d’erreur : listes vides et message, jamais les données de démo. */
+  const [offresServeur, setOffresServeur] = useState(null);
+  const [donneesChargees, setDonneesChargees] = useState(null); // id du compte dont les données sont chargées
+  const compteAvecOffres = modeServeur && compteCourant && ["chercheur", "entreprise", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteAvecOffres) return undefined;
+    let actif = true;
+    apiEspaceOffres().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement des offres impossible pour le moment.", "info");
+      const { profil } = compteAvecOffres;
+      if (profil === "chercheur") {
+        setOffresServeur(r.offres || []);
+        setStoreData((d) => ({ ...d, "candidatures-chercheur": r.candidatures || [] }));
+      } else if (profil === "entreprise") {
+        setOffresEntreprise(r.offres || []);
+        setStoreData((d) => ({ ...d, "candidatures-entreprise": r.candidatures || [] }));
+      } else {
+        setOffresEntreprise(r.offres || []);
+      }
+      setDonneesChargees(compteAvecOffres.id);
+    });
+    return () => { actif = false; };
+  }, [compteAvecOffres?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attenteDonnees = !!compteAvecOffres && donneesChargees !== compteAvecOffres.id;
+
   const storeApi = React.useMemo(() => ({
     data: storeData,
     set: (key, v, init) => setStoreData((d) => {
@@ -12237,6 +12107,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   }));
 
   function renderContent() {
+    if (attenteDonnees) return <p className="py-10 text-center text-sm text-secondaire" role="status">Chargement…</p>;
     if (screen === "dashboard" && espace === "chercheur") return <DashboardScreen user={currentUser} onNavigate={navigate} todos={todos} />;
     if (screen === "dashboard" && espace === "prestataire") return <PrestataireDashboardScreen user={currentUser} onNavigate={navigate} todos={todos} />;
     if (screen === "dashboard" && espace === "entreprise") return <EntrepriseDashboardScreen user={currentUser} offres={offresEntreprise} onNavigate={navigate} todos={todos} />;
@@ -12277,7 +12148,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "regularisation" && espace === "prestataire") return <RegularisationScreen steps={regulSteps} setSteps={setRegulSteps} />;
     if (screen === "regularisations" && espace === "admin") return <RegularisationsAdminScreen steps={regulSteps} setSteps={setRegulSteps} />;
     if (screen === "offres" && espace === "entreprise") return <MesOffresScreen key={presetCreer || "liste"} creer={!!presetCreer} offres={offresEntreprise} setOffres={setOffresEntreprise} />;
-    if (screen === "offres") return <OffresScreen extraOffres={offresPubliees} onNavigate={navigate} />;
+    if (screen === "offres") return <OffresScreen extraOffres={offresPubliees} offres={modeServeur ? offresServeur ?? [] : null} onNavigate={navigate} />;
     if (screen === "services") return <ServicesScreen key={presetCreer || "liste"} creer={!!presetCreer} />;
     if (screen === "missions") return <MissionsScreen />;
     if (screen === "candidatures" && espace === "chercheur") return <CandidaturesScreen onNavigate={navigate} />;

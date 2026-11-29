@@ -17,7 +17,7 @@ import BandeNewsletter from '@/components/blocs/BandeNewsletter';
 import BannierePub from '@/components/blocs/BannierePub';
 
 // Offres, prochain Job Dating et bannière publicitaire rafraîchis toutes les heures.
-export const revalidate = 3600;
+export const revalidate = 600; // vitrine des offres : nouvelles offres visibles en 10 minutes au plus
 
 export const metadata = {
   title: { absolute: accueil.meta.titre },
