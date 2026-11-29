@@ -226,7 +226,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
 ## Chantiers ouverts (ordre de priorité suggéré)
 
 1. ~~Aligner les formules du prototype (`PLANS_INITIAL`) sur les tarifs ci-dessus.~~ Fait : Essentiel 1 500 et Premium 3 000 FCFA (chercheur et prestataire), formule unique Entreprise à 40 000 FCFA, paiement mensuel par Wave ou Orange Money. Reste à trancher : la commission des prestataires (retirée, absente du site) et l'accompagnement à la formalisation, inclus dans Premium sur la plateforme mais vendu 5 000 FCFA sur le site.
-2. **Remplacer les vraies entreprises** citées dans les données de démo du prototype (Sonatel, Banque Atlantique, Teranga Capital…) par des noms fictifs.
+2. ~~Remplacer les vraies entreprises citées dans les données de démo du prototype.~~ Fait : noms fictifs vérifiés (Ndiambour Télécom, Siggil Capital, Eaux des Niayes, Énergie du Cap-Vert…). N'ajoutez aucune vraie entreprise dans les données de démo.
 3. **Lire le paramètre `formule`** dans le prototype. Il est envoyé par les boutons d'inscription de la page Tarifs.
 4. **Découper le prototype en modules**, un dossier par espace (chercheur, prestataire, entreprise, admin), sans changer son comportement.
 5. **Optimiser le référencement et l'accessibilité** : audit Lighthouse sur mobile, contrastes, navigation au clavier, données schema.org.

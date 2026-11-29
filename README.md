@@ -108,7 +108,6 @@ Ces valeurs ont été choisies pour avancer. Elles sont fictives, ou déduites d
 - **Chiffre ANSD** (22,9 %) : à revérifier à la source.
 - **Formules du prototype** : `PLANS_INITIAL` n'est pas encore aligné sur les tarifs du site (Essentiel 1 500, Premium 3 000, Entreprise 40 000 FCFA).
 - **Bannière publicitaire d'exemple** : `NEXT_PUBLIC_PUB_EXEMPLE` doit être à `false` (ou absente) en production.
-- **Données de démo du prototype** : elles citent de vraies entreprises (Sonatel, Banque Atlantique, Teranga Capital…). À remplacer par des noms fictifs avant toute démonstration publique.
 
 ## Médias à fournir
 

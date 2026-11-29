@@ -951,7 +951,7 @@ const FIELD_CONFIG = {
     { name: "telephone", label: "Téléphone", placeholder: "+221 77 000 00 00", help: "Exemple de format valide au Sénégal" },
   ],
   entreprise: [
-    { name: "entreprise", label: "Nom de l’entreprise", placeholder: "Ex. : Sonatel SA", help: "Saisissez le nom officiel de votre entreprise" },
+    { name: "entreprise", label: "Nom de l’entreprise", placeholder: "Ex. : Ndiambour Télécom SA", help: "Saisissez le nom officiel de votre entreprise" },
     { name: "responsable", label: "Nom du responsable", placeholder: "Ex. : Amadou Ba", help: "Prénom et nom de la personne en charge des recrutements" },
     { name: "email", label: "Adresse e-mail professionnelle", type: "email", placeholder: "contact@entreprise.sn", help: "Utilisez une adresse e-mail professionnelle" },
     { name: "telephone", label: "Téléphone", placeholder: "+221 33 000 00 00", help: "Numéro de contact de l’entreprise ou du recruteur" },
@@ -1766,7 +1766,7 @@ const OFFRES_DATA = [
   {
     titre: "Développeur full stack",
     contrat: "CDI",
-    entreprise: "Sonatel",
+    entreprise: "Ndiambour Télécom",
     secteur: "Télécommunications",
     localisation: "Dakar, Plateau",
     experience: "2-5 ans",
@@ -1784,7 +1784,7 @@ const OFFRES_DATA = [
   {
     titre: "Chargée de clientèle",
     contrat: "CDD",
-    entreprise: "Banque Atlantique",
+    entreprise: "Banque de la Petite-Côte",
     secteur: "Finance et banque",
     localisation: "Dakar",
     experience: "1-2 ans",
@@ -1802,7 +1802,7 @@ const OFFRES_DATA = [
   {
     titre: "Assistante comptable",
     contrat: "CDI",
-    entreprise: "Teranga Capital",
+    entreprise: "Siggil Capital",
     secteur: "Investissement",
     localisation: "Dakar",
     experience: "1-2 ans",
@@ -1820,7 +1820,7 @@ const OFFRES_DATA = [
   {
     titre: "Responsable marketing digital",
     contrat: "CDI",
-    entreprise: "Wave Mobile",
+    entreprise: "Ndimbal Pay",
     secteur: "Fintech",
     localisation: "Dakar",
     experience: "5-10 ans",
@@ -1838,7 +1838,7 @@ const OFFRES_DATA = [
   {
     titre: "Ingénieur réseau",
     contrat: "Stage",
-    entreprise: "Expresso Sénégal",
+    entreprise: "Kayor Mobile",
     secteur: "Télécommunications",
     localisation: "Dakar",
     experience: "Débutant",
@@ -1856,7 +1856,7 @@ const OFFRES_DATA = [
   {
     titre: "Chef de projet IT",
     contrat: "CDI",
-    entreprise: "Atos Sénégal",
+    entreprise: "Dakar Numérique",
     secteur: "Consulting IT",
     localisation: "Dakar",
     experience: "5-10 ans",
@@ -1874,7 +1874,7 @@ const OFFRES_DATA = [
   {
     titre: "Community manager",
     contrat: "CDD",
-    entreprise: "Jumia Sénégal",
+    entreprise: "Sandaga Shop",
     secteur: "E-commerce",
     localisation: "Dakar",
     experience: "1-2 ans",
@@ -2507,11 +2507,11 @@ function OffresScreen({ extraOffres = [], onNavigate }) {
 /* ---------- Screen 7 : Mes candidatures ---------- */
 
 const CANDIDATURES = [
-  { id: "cand-sonatel", poste: "Chargée de clientèle", entreprise: "Sonatel", ville: "Dakar", date: "28 juillet 2026", statut: "Candidature retenue", step: 4, embauche: true },
-  { poste: "Assistante comptable", entreprise: "Teranga Capital", ville: "Dakar", date: "22 juillet 2026", statut: "Vue par le recruteur", step: 2 },
+  { id: "cand-sonatel", poste: "Chargée de clientèle", entreprise: "Ndiambour Télécom", ville: "Dakar", date: "28 juillet 2026", statut: "Candidature retenue", step: 4, embauche: true },
+  { poste: "Assistante comptable", entreprise: "Siggil Capital", ville: "Dakar", date: "22 juillet 2026", statut: "Vue par le recruteur", step: 2 },
   {
     poste: "Chargée de communication",
-    entreprise: "Kirène",
+    entreprise: "Eaux des Niayes",
     ville: "Thiès",
     date: "15 juillet 2026",
     statut: "Réponse négative",
@@ -2519,7 +2519,7 @@ const CANDIDATURES = [
     negative: true,
     motif: "Poste pourvu en interne. Votre profil a été conservé pour de prochaines offres similaires.",
   },
-  { poste: "Assistante RH", entreprise: "Auchan Sénégal", ville: "Dakar", date: "1er août 2026", statut: "Candidature reçue", step: 1 },
+  { poste: "Assistante RH", entreprise: "Supermarchés Baol", ville: "Dakar", date: "1er août 2026", statut: "Candidature reçue", step: 1 },
 ];
 
 const STEP_LABELS = ["Reçue", "Vue", "Entretien", "Réponse"];
@@ -3125,7 +3125,7 @@ function FormationsScreen({ initialTab, dataset, userName }) {
 
 const MENTORS = [
   { id: "cheikh-fall", nom: "Cheikh Fall", role: "Responsable RH", exp: 12, photo: "/images/plateforme/portraits/cheikh-fall-cadre.jpg", tagline: "Accompagne des jeunes diplômés depuis 8 ans sur la préparation aux entretiens et la construction de parcours.", competences: ["Préparation entretien", "Rédaction CV", "Orientation professionnelle", "Négociation salariale", "Personal branding", "Réseautage", "Gestion du stress", "Prise de parole"], stats: { mentores: 24, note: "4,8/5", anciennete: "3 ans", heures: 156 }, historique: [
-      { date: "30 juillet 2026", note: "Simulation d’entretien pour le poste de Chargée de clientèle chez Sonatel. Point à travailler : structurer les réponses avec la méthode STAR." },
+      { date: "30 juillet 2026", note: "Simulation d’entretien pour le poste de Chargée de clientèle chez Ndiambour Télécom. Point à travailler : structurer les réponses avec la méthode STAR." },
       { date: "18 juillet 2026", note: "Relecture du CV : mise en avant des compétences Excel et suppression des expériences non pertinentes." },
       { date: "2 juillet 2026", note: "Premier échange : définition des secteurs ciblés (banque, télécoms) et du rythme de candidatures." },
     ], documents: [
@@ -3432,7 +3432,7 @@ const PRESTATAIRE_DETAILS = {
   membreDepuis: "Janvier 2024",
   disponibilite: "Lundi – samedi, 8 h – 18 h · urgences 24 h/24",
   langues: [{ l: "Wolof", n: "Langue maternelle" }, { l: "Français", n: "Courant" }],
-  certifications: ["CAP Électricité (2018)", "Formation sécurité électrique Senelec (2020)", "Attestation installation solaire (2023)"],
+  certifications: ["CAP Électricité (2018)", "Formation sécurité électrique Énergie du Cap-Vert (2020)", "Attestation installation solaire (2023)"],
 };
 
 function useCompletionPrestataire() {
@@ -6698,11 +6698,11 @@ function OffresAdminScreen({ offresEntreprise, setOffresEntreprise }) {
 /* ---------- Formations (Admin) ---------- */
 
 const FORMATIONS_ADMIN_INITIAL = [
-  { id: "fa1", nom: "Sécurité électrique", organisme: "CNEAP Dakar", categorie: "Sécurité", inscrits: 45, duree: "40 h", statut: "Active", niveau: "Intermédiaire", tarif: "75 000 FCFA", description: "Cette formation qualifiante est spécifiquement conçue pour sensibiliser et former les électriciens professionnels aux dangers inhérents aux chantiers. Elle couvre l’ensemble des protocoles de sécurité requis en habilitation électrique B2V, ainsi que la gestion des situations d’urgence.", prerequis: ["Expérience électricité", "Habilitation B2V"], enCoursApprentissage: 38, certificatsDelivres: 7, dernieresInscriptions: [{ title: "Moussa Diop", sub: "Inscrit le 12 août 2026", badge: "Apprenant" }, { title: "Fatou Sarr", sub: "Inscrit le 14 août 2026", badge: "Apprenant" }, { title: "Ibrahima Diallo", sub: "Inscrit le 15 août 2026", badge: "Apprenant" }] },
+  { id: "fa1", nom: "Sécurité électrique", organisme: "Institut des métiers de Dakar", categorie: "Sécurité", inscrits: 45, duree: "40 h", statut: "Active", niveau: "Intermédiaire", tarif: "75 000 FCFA", description: "Cette formation qualifiante est spécifiquement conçue pour sensibiliser et former les électriciens professionnels aux dangers inhérents aux chantiers. Elle couvre l’ensemble des protocoles de sécurité requis en habilitation électrique B2V, ainsi que la gestion des situations d’urgence.", prerequis: ["Expérience électricité", "Habilitation B2V"], enCoursApprentissage: 38, certificatsDelivres: 7, dernieresInscriptions: [{ title: "Moussa Diop", sub: "Inscrit le 12 août 2026", badge: "Apprenant" }, { title: "Fatou Sarr", sub: "Inscrit le 14 août 2026", badge: "Apprenant" }, { title: "Ibrahima Diallo", sub: "Inscrit le 15 août 2026", badge: "Apprenant" }] },
   { id: "fa2", nom: "Lecture de plans BTP", organisme: "Institut BTP", categorie: "Technique", inscrits: 32, duree: "24 h", statut: "Active", niveau: "Débutant", tarif: "50 000 FCFA", description: "Apprendre à lire et interpréter des plans de construction BTP.", prerequis: [], enCoursApprentissage: 20, certificatsDelivres: 12, dernieresInscriptions: [] },
-  { id: "fa3", nom: "Normes NF C 15-100", organisme: "CNEAP Dakar", categorie: "Réglementation", inscrits: 28, duree: "16 h", statut: "Active", niveau: "Intermédiaire", tarif: "45 000 FCFA", description: "Maîtriser les normes électriques françaises appliquées au Sénégal.", prerequis: ["Expérience électricité"], enCoursApprentissage: 18, certificatsDelivres: 10, dernieresInscriptions: [] },
+  { id: "fa3", nom: "Normes NF C 15-100", organisme: "Institut des métiers de Dakar", categorie: "Réglementation", inscrits: 28, duree: "16 h", statut: "Active", niveau: "Intermédiaire", tarif: "45 000 FCFA", description: "Maîtriser les normes électriques françaises appliquées au Sénégal.", prerequis: ["Expérience électricité"], enCoursApprentissage: 18, certificatsDelivres: 10, dernieresInscriptions: [] },
   { id: "fa4", nom: "Plomberie sanitaire", organisme: "Centre de formation de Thiès", categorie: "Plomberie", inscrits: 18, duree: "32 h", statut: "Complète", niveau: "Débutant", tarif: "60 000 FCFA", description: "Formation complète en plomberie sanitaire résidentielle.", prerequis: [], enCoursApprentissage: 18, certificatsDelivres: 0, dernieresInscriptions: [] },
-  { id: "fa5", nom: "Soudure TIG-MIG", organisme: "CNEAP Dakar", categorie: "Technique", inscrits: 22, duree: "48 h", statut: "Active", niveau: "Avancé", tarif: "90 000 FCFA", description: "Techniques avancées de soudure TIG et MIG.", prerequis: ["Expérience soudure"], enCoursApprentissage: 15, certificatsDelivres: 7, dernieresInscriptions: [] },
+  { id: "fa5", nom: "Soudure TIG-MIG", organisme: "Institut des métiers de Dakar", categorie: "Technique", inscrits: 22, duree: "48 h", statut: "Active", niveau: "Avancé", tarif: "90 000 FCFA", description: "Techniques avancées de soudure TIG et MIG.", prerequis: ["Expérience soudure"], enCoursApprentissage: 15, certificatsDelivres: 7, dernieresInscriptions: [] },
   { id: "fa6", nom: "Gestion de chantier", organisme: "Institut BTP", categorie: "Management", inscrits: 15, duree: "20 h", statut: "Brouillon", niveau: "Intermédiaire", tarif: "65 000 FCFA", description: "Piloter un chantier de construction de bout en bout.", prerequis: [], enCoursApprentissage: 0, certificatsDelivres: 0, dernieresInscriptions: [] },
   { id: "fa7", nom: "Menuiserie avancée", organisme: "Centre d’artisanat", categorie: "Menuiserie", inscrits: 12, duree: "36 h", statut: "Active", niveau: "Avancé", tarif: "70 000 FCFA", description: "Techniques avancées de menuiserie et ébénisterie.", prerequis: ["Bases menuiserie"], enCoursApprentissage: 10, certificatsDelivres: 2, dernieresInscriptions: [] },
   { id: "fa8", nom: "Peinture décorative", organisme: "Centre d’artisanat", categorie: "Peinture", inscrits: 8, duree: "16 h", statut: "Suspendue", niveau: "Débutant", tarif: "35 000 FCFA", description: "Techniques de peinture décorative et finitions.", prerequis: [], enCoursApprentissage: 0, certificatsDelivres: 0, dernieresInscriptions: [] },
@@ -8147,15 +8147,15 @@ function clientPaiement(espace, user) {
 }
 
 const TRANSACTIONS_INITIAL = [
-  { id: "t1", ref: "LIG-26-10-0418", date: "7 octobre 2026", client: "Sonatel SA", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Orange Money", statut: "Payé" },
+  { id: "t1", ref: "LIG-26-10-0418", date: "7 octobre 2026", client: "Ndiambour Télécom SA", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Orange Money", statut: "Payé" },
   { id: "t2", ref: "LIG-26-10-0417", date: "6 octobre 2026", client: "Fatou Cissé", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Payé" },
   { id: "t3", ref: "LIG-26-10-0415", date: "5 octobre 2026", client: "Moussa Diop", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Payé" },
-  { id: "t4", ref: "LIG-26-10-0411", date: "4 octobre 2026", client: "Kirène", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Échoué" },
+  { id: "t4", ref: "LIG-26-10-0411", date: "4 octobre 2026", client: "Eaux des Niayes", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Échoué" },
   { id: "t11", ref: "LIG-26-10-0410", date: "3 octobre 2026", client: "Senegal Construction SARL", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
   { id: "t5", ref: "LIG-26-10-0409", date: "3 octobre 2026", client: "Ibrahima Diallo", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Orange Money", statut: "Payé" },
   { id: "t6", ref: "LIG-26-10-0402", date: "2 octobre 2026", client: "Aïcha Ndoye", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Orange Money", statut: "Payé" },
   { id: "t12", ref: "LIG-26-10-0398", date: "1er octobre 2026", client: "Absatou Diallo", espace: "chercheur", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Wave", statut: "Payé" },
-  { id: "t7", ref: "LIG-26-10-0397", date: "1er octobre 2026", client: "Teranga Capital", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
+  { id: "t7", ref: "LIG-26-10-0397", date: "1er octobre 2026", client: "Siggil Capital", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
   { id: "t8", ref: "LIG-26-09-0388", date: "29 septembre 2026", client: "Khady Ndiaye", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Remboursé" },
   { id: "t9", ref: "LIG-26-09-0381", date: "27 septembre 2026", client: "Ousmane Fall", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Échoué" },
   { id: "t10", ref: "LIG-26-09-0376", date: "25 septembre 2026", client: "Dakar Bâtiment", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Orange Money", statut: "Payé" },
@@ -8166,9 +8166,9 @@ const TRANSACTIONS_INITIAL = [
 ];
 
 const ABONNES_ADMIN_INITIAL = [
-  { id: "ab1", nom: "Sonatel SA", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "7 mars 2026", prochain: "7 novembre 2026", statut: "Actif" },
-  { id: "ab2", nom: "Teranga Capital", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "1er octobre 2026", prochain: "1er novembre 2026", statut: "Actif" },
-  { id: "ab3", nom: "Kirène", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "4 juin 2026", prochain: "4 octobre 2026", statut: "Échec de paiement" },
+  { id: "ab1", nom: "Ndiambour Télécom SA", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "7 mars 2026", prochain: "7 novembre 2026", statut: "Actif" },
+  { id: "ab2", nom: "Siggil Capital", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "1er octobre 2026", prochain: "1er novembre 2026", statut: "Actif" },
+  { id: "ab3", nom: "Eaux des Niayes", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "4 juin 2026", prochain: "4 octobre 2026", statut: "Échec de paiement" },
   { id: "ab4", nom: "Dakar Bâtiment", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "25 mai 2026", prochain: "25 octobre 2026", statut: "Actif" },
   { id: "ab5", nom: "Fatou Cissé", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "6 juillet 2026", prochain: "6 novembre 2026", statut: "Actif" },
   { id: "ab6", nom: "Ibrahima Diallo", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "3 octobre 2026", prochain: "3 novembre 2026", statut: "Actif" },
@@ -8862,9 +8862,9 @@ const PROFILE_TIER_PERKS = {
 };
 
 const PROFILE_VIEWERS = [
-  { nom: "Sonatel", quand: "Aujourd’hui" },
-  { nom: "Teranga Capital", quand: "Hier" },
-  { nom: "Wave Mobile", quand: "Il y a 3 jours" },
+  { nom: "Ndiambour Télécom", quand: "Aujourd’hui" },
+  { nom: "Siggil Capital", quand: "Hier" },
+  { nom: "Ndimbal Pay", quand: "Il y a 3 jours" },
 ];
 
 function isPremiumPlan(plan) {
@@ -8986,7 +8986,7 @@ function premiumFirst(isPremium) {
    MENTORS : expérience, coachings à venir, historique des coachings
    ===================================================================== */
 
-const MENTOR_EMPLOYEURS = ["Sonatel", "Ecobank Sénégal", "Senelec", "Port Autonome de Dakar", "Teranga Capital", "Wave Mobile", "Kirène", "Orange Digital Center", "Eiffage Sénégal", "Chambre de métiers de Dakar", "CNEAP", "Atelier indépendant"];
+const MENTOR_EMPLOYEURS = ["Ndiambour Télécom", "Banque du Fleuve", "Énergie du Cap-Vert", "Logistique Bel-Air", "Siggil Capital", "Ndimbal Pay", "Eaux des Niayes", "Centre numérique de Pikine", "Bâtisseurs du Sine", "Chambre de métiers de Dakar", "Institut des métiers de Dakar", "Atelier indépendant"];
 
 function hashStr(s) {
   let h = 0;
@@ -9367,7 +9367,7 @@ function jalonStatut(iso, jalon, done) {
 
 const EMBAUCHE_CHERCHEUR = {
   poste: "Chargée de clientèle",
-  entreprise: "Sonatel",
+  entreprise: "Ndiambour Télécom",
   ville: "Dakar",
   contrat: "CDI",
   dateIso: isoFromOffset(-43),
@@ -9411,9 +9411,9 @@ const RECRUES_INITIAL = [
 ];
 
 const PLACEMENTS_AUTRES = [
-  { id: "pl1", nom: "Moussa Diop", entreprise: "Senelec", poste: "Technicien réseau", jour: 120, statut: "Confirmé" },
+  { id: "pl1", nom: "Moussa Diop", entreprise: "Énergie du Cap-Vert", poste: "Technicien réseau", jour: 120, statut: "Confirmé" },
   { id: "pl2", nom: "Modou Faye", entreprise: "Dakar Bâtiment", poste: "Aide-maçon", jour: 38, statut: "À risque" },
-  { id: "pl3", nom: "Awa Ndiaye", entreprise: "Teranga Capital", poste: "Assistante comptable", jour: 74, statut: "En période d’essai" },
+  { id: "pl3", nom: "Awa Ndiaye", entreprise: "Siggil Capital", poste: "Assistante comptable", jour: 74, statut: "En période d’essai" },
 ];
 
 function ProgressBar({ pct, color = COLORS.orange, track = COLORS.softStrong }) {
@@ -11813,7 +11813,7 @@ function CapMetierAdminScreen() {
    ===================================================================== */
 
 // v3 : régularisation facultative (question Oui / Non) ; les sessions de démo plus anciennes repartent de zéro.
-const TEST_STORAGE_KEY = "liggeey-test-v4"; // v4 : harmonisation des libellés et des données de démo (octobre 2026)
+const TEST_STORAGE_KEY = "liggeey-test-v5"; // v5 : entreprises fictives à la place des vraies (novembre 2026)
 const TEST_SCENARIOS_KEY = "liggeey-test-scenarios-v1";
 
 function encodeState(value) {
