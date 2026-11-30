@@ -132,3 +132,27 @@ export const apiRechercherPrestataires = () => appeler('/api/prestataires');
 
 /** Entreprise : proposer une mission. → { ok, mission } */
 export const apiProposerMission = (prestataireId, mission) => appeler('/api/missions', { method: 'POST', corps: { prestataireId, mission } });
+
+/* ---------- Régularisation (étape 5) ---------- */
+
+/** Prestataire : sa régularisation. → { ok, choix, etapes } */
+export const apiRegularisation = () => appeler('/api/espace/regularisation');
+
+/** Prestataire : « oui » (accompagnement) ou « plus-tard ». → { ok, choix, etapes } */
+export const apiChoixRegularisation = (choix) => appeler('/api/espace/regularisation', { method: 'PATCH', corps: { choix } });
+
+/** Prestataire : envoyer une étape (valeur déclarée et justificatif). → { ok, choix, etapes } */
+export async function apiEnvoyerEtape(etape, valeur, fichier) {
+  if (fichier?.size > 4 * 1024 * 1024) return { ok: false, erreur: 'Fichier trop lourd : 4 Mo au plus.' };
+  const f = new FormData();
+  f.append('etape', etape);
+  f.append('valeur', valeur ?? '');
+  if (fichier) f.append('fichier', fichier, fichier.name);
+  try {
+    const r = await fetch('/api/espace/regularisation', { method: 'POST', body: f, credentials: 'same-origin', cache: 'no-store' });
+    const donnees = await r.json().catch(() => ({}));
+    return { ok: r.ok && donnees.ok !== false, ...donnees };
+  } catch {
+    return { ok: false, erreur: HORS_LIGNE };
+  }
+}

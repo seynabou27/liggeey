@@ -126,7 +126,8 @@ import { OFFRES_DATA, CANDIDATURES, OFFRES_ENTREPRISE_INITIAL, CANDIDATURES_ENTR
 import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, apiEspaceOffres, apiPostuler, apiCreerOffre, apiModifierOffre, apiStatutCandidature,
   apiMessagerie, apiEnvoyerMessage, apiMessagesLus, apiRepondreConversation, apiModifierConversation, apiNotifications, apiNotificationsLues,
   apiProfil, apiModifierProfil, apiEnvoyerFichier,
-  apiPrestations, apiCreerService, apiModifierService, apiArchiverService, apiRepondreMission, apiRechercherPrestataires, apiProposerMission } from "./apiAdmin";
+  apiPrestations, apiCreerService, apiModifierService, apiArchiverService, apiRepondreMission, apiRechercherPrestataires, apiProposerMission,
+  apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
   PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
@@ -134,6 +135,7 @@ import {
 } from "@/lib/fixtures/profils.mjs";
 import { SERVICES_INITIAL, MISSIONS_INITIAL, REVIEWS_DATA, PORTFOLIO_REALISATIONS, SERVICES_ADMIN_INITIAL, MISSIONS_ADMIN_INITIAL } from "@/lib/fixtures/prestations.mjs";
 import { PRESTATAIRES_SEARCH, PREMIUM_PRESTATAIRES, PRESTATAIRES_REGULARISES } from "@/lib/fixtures/recherche.mjs";
+import { REGUL_STEPS_INITIAL, REGUL_DEMANDES_AUTRES } from "@/lib/fixtures/regularisation.mjs";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -9969,20 +9971,7 @@ function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues }
    RÉGULARISATION DE L’ACTIVITÉ (prestataires)
    ===================================================================== */
 
-const REGUL_STEPS_INITIAL = [
-  { id: "identite", titre: "Pièce d’identité", obligatoire: true, statut: "Validé", description: "Carte nationale d’identité CEDEAO ou passeport en cours de validité.", ou: "Déjà fournie lors de votre inscription.", document: "CNI_Mamadou_Ndiaye.pdf" },
-  { id: "ninea", titre: "Numéro NINEA", obligatoire: true, statut: "À compléter", champ: "Numéro NINEA", valeur: "", description: "Identifiant unique de votre activité auprès de l’administration fiscale.", ou: "Centre des services fiscaux de votre zone ou guichet unique de l’APIX." },
-  { id: "immatriculation", titre: "Immatriculation de l’activité", obligatoire: true, statut: "À compléter", champ: "Numéro d’immatriculation", valeur: "", description: "Inscription au Registre des métiers pour les artisans, ou au RCCM pour une activité commerciale.", ou: "Chambre de métiers de votre région, ou greffe du tribunal de commerce." },
-  { id: "fiscal", titre: "Régime fiscal", obligatoire: true, statut: "À compléter", choix: ["Contribution globale unique (CGU)", "Régime du réel", "Je ne sais pas encore"], valeur: "", description: "Le régime d’imposition qui s’applique à votre activité, selon votre chiffre d’affaires.", ou: "Centre des services fiscaux ou conseiller LIGGEEY." },
-  { id: "social", titre: "Protection sociale", obligatoire: false, statut: "À compléter", description: "Affiliation à une caisse de retraite ou à une mutuelle de santé pour vous protéger, vous et votre famille.", ou: "IPRES, Caisse de sécurité sociale ou mutuelle de santé de votre commune." },
-  { id: "assurance", titre: "Assurance responsabilité civile professionnelle", obligatoire: false, statut: "À compléter", description: "Couvre les dommages causés chez vos clients pendant une intervention.", ou: "Compagnies d’assurance agréées au Sénégal." },
-];
 
-const REGUL_DEMANDES_AUTRES = [
-  { id: "rd1", prestataire: "Fatou Cissé", metier: "Couturière", etape: "Numéro NINEA", document: "ninea_fatou_cisse.pdf", valeur: "008 765 432", date: "11 octobre 2026", statut: "En vérification" },
-  { id: "rd2", prestataire: "Babacar Gueye", metier: "Peintre", etape: "Immatriculation de l’activité", document: "carte_artisan_bgueye.jpg", valeur: "RM-DKR-2026-0412", date: "10 octobre 2026", statut: "En vérification" },
-  { id: "rd3", prestataire: "Khady Ndiaye", metier: "Esthéticienne", etape: "Régime fiscal", document: "—", valeur: "Contribution globale unique (CGU)", date: "8 octobre 2026", statut: "En vérification" },
-];
 
 /* La régularisation est facultative : le prestataire choisit de la faire (« regul-choix » : "oui"),
    de la remettre à plus tard ("plus-tard"), ou n’a encore rien choisi (null). Envoyer un justificatif
@@ -10003,6 +9992,19 @@ function regulEngage(steps, choix) {
   if (choix === "oui") return true;
   if (choix === "plus-tard") return false;
   return regulCommencee(steps);
+}
+
+/* Choix de régularisation (« regul-choix ») : avec le serveur, enregistré par l’API (rétabli en cas d’échec).
+   Renvoie [choix, définir, définirSansEnregistrer]. */
+function useRegulChoix() {
+  const serveur = React.useContext(ServeurContext);
+  const [choix, setChoix] = useStore("regul-choix", null);
+  function definir(c) {
+    const avant = choix;
+    setChoix(c);
+    if (serveur) apiChoixRegularisation(c).then((r) => { if (!r.ok) { setChoix(avant); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  }
+  return [choix, definir, setChoix];
 }
 
 function regulSummary(steps) {
@@ -10027,7 +10029,8 @@ function RegulBadge({ size = "md" }) {
 function RegulStepCard({ step, index, onChange }) {
   const [open, setOpen] = useState(step.statut === "Refusé" || step.statut === "À compléter");
   const [valeur, setValeur] = useState(step.valeur || "");
-  const [file, setFile] = useState(null);
+  const [file, setFile] = useState(null); // fichier choisi (File)
+  const [envoi, setEnvoi] = useState(false);
   const editable = step.statut === "À compléter" || step.statut === "Refusé";
   const needsValue = step.champ || step.choix;
   const ready = (!needsValue || valeur.trim()) && (file || step.choix);
@@ -10076,14 +10079,14 @@ function RegulStepCard({ step, index, onChange }) {
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-3">
-                <FilePickerButton accept=".pdf,image/*" onPick={(f) => setFile(f.name)} className={FORM.fichier}>
+                <FilePickerButton accept=".pdf,image/*" onPick={(f) => setFile(f)} className={FORM.fichier}>
                   <Upload size={15} aria-hidden="true" /> {file ? "Changer le justificatif" : step.choix ? "Ajouter un justificatif (facultatif)" : "Ajouter le justificatif"}
                 </FilePickerButton>
-                {file && <span className="inline-flex items-center gap-1.5 text-sm text-principal"><FileCheck2 size={15} className="text-statut-succes" aria-hidden="true" /> {file}</span>}
+                {file && <span className="inline-flex items-center gap-1.5 text-sm text-principal"><FileCheck2 size={15} className="text-statut-succes" aria-hidden="true" /> {file.name}</span>}
               </div>
               <div>
-                <App.Bouton disabled={!ready} onClick={() => onChange({ statut: "En vérification", valeur, document: file || "—", envoyeLe: todayFr(), motif: null })}>
-                  Envoyer pour vérification
+                <App.Bouton disabled={!ready || envoi} onClick={async () => { setEnvoi(true); await onChange({ statut: "En vérification", valeur, document: file ? file.name : "—", fichier: file, envoyeLe: todayFr(), motif: null }); setEnvoi(false); }}>
+                  {envoi ? "Envoi en cours…" : "Envoyer pour vérification"}
                 </App.Bouton>
               </div>
             </div>
@@ -10221,7 +10224,7 @@ function RegulQuestionsFrequentes() {
    et mène à l’écran Régularisation. */
 function CarteRegularisationProfil({ onNavigate }) {
   const api = usePlan();
-  const [choix, setChoix] = useStore("regul-choix", null);
+  const [choix, setChoix] = useRegulChoix();
   if (!api || !api.regulSteps) return null;
   const steps = api.regulSteps;
   const { valides, total, complete } = regulSummary(steps);
@@ -10275,9 +10278,24 @@ function CarteRegularisationProfil({ onNavigate }) {
   );
 }
 
+/* Avec le serveur (étape 5) : le choix et l’envoi des étapes (valeur et justificatif) passent par l’API. */
 function RegularisationScreen({ steps, setSteps }) {
+  const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
-  const [choix, setChoix] = useStore("regul-choix", null);
+  const [choix, setChoix, setChoixLocal] = useRegulChoix();
+  async function envoyerEtape(st, patch) {
+    if (serveur) {
+      const r = await apiEnvoyerEtape(st.id, patch.valeur, patch.fichier);
+      if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+      setSteps(r.etapes);
+      setChoixLocal(r.choix);
+    } else {
+      const { fichier, ...reste } = patch;
+      setSteps((l) => l.map((x) => (x.id === st.id ? { ...x, ...reste } : x)));
+      if (choix !== "oui") setChoix("oui");
+    }
+    notify(`« ${st.titre} » envoyé pour vérification.`);
+  }
   const { valides, total, complete } = regulSummary(steps);
   const enVerif = steps.filter((st) => st.statut === "En vérification").length;
   const accompOk = planApi && planApi.can("accompagnementRegularisation");
@@ -10368,7 +10386,7 @@ function RegularisationScreen({ steps, setSteps }) {
         <p className="mb-3 text-sm text-secondaire">Pour chaque étape : le document à obtenir, où le demander, puis l’envoi ici. L’équipe LIGGEEY vérifie chaque document.</p>
         <div className="flex flex-col gap-3">
           {steps.map((st, i) => (
-            <RegulStepCard key={st.id + st.statut} step={st} index={i} onChange={(patch) => { setSteps((l) => l.map((x) => (x.id === st.id ? { ...x, ...patch } : x))); if (choix !== "oui") setChoix("oui"); notify(`« ${st.titre} » envoyé pour vérification.`); }} />
+            <RegulStepCard key={st.id + st.statut} step={st} index={i} onChange={(patch) => envoyerEtape(st, patch)} />
           ))}
         </div>
         {!complete && (
@@ -10399,7 +10417,10 @@ function RegularisationScreen({ steps, setSteps }) {
   );
 }
 
+/* Avec le serveur (étape 5) : toutes les étapes envoyées sont dans « regul-autres » (chargé par le composant racine) ;
+   valider ou refuser passe par l’API et prévient le prestataire. */
 function RegularisationsAdminScreen({ steps, setSteps }) {
+  const serveur = React.useContext(ServeurContext);
   const [others, setOthers] = useStore("regul-autres", REGUL_DEMANDES_AUTRES);
   const [refusing, setRefusing] = useState(null);
   const [motif, setMotif] = useState("");
@@ -10407,8 +10428,12 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
   const demandes = [...demo, ...others.filter((o) => o.statut === "En vérification")];
   const traitees = others.filter((o) => o.statut !== "En vérification");
 
-  function decide(d, statut, m) {
-    if (d.stepId) setSteps((l) => l.map((x) => (x.id === d.stepId ? { ...x, statut, motif: m || null } : x)));
+  async function decide(d, statut, m) {
+    if (serveur) {
+      const r = await apiModifierAdmin({ ressource: "regularisations" }, d.id, { statut, motif: m });
+      if (!r.ok) { notify(r.erreur || "Décision impossible pour le moment.", "info"); return; }
+      setOthers((l) => l.map((x) => (x.id === d.id ? r.ligne : x)));
+    } else if (d.stepId) setSteps((l) => l.map((x) => (x.id === d.stepId ? { ...x, statut, motif: m || null } : x)));
     else setOthers((l) => l.map((x) => (x.id === d.id ? { ...x, statut } : x)));
     setRefusing(null);
     setMotif("");
@@ -10447,7 +10472,7 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
               <div>
                 <p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{d.prestataire} · {d.etape}</p>
                 <p className="text-xs" style={{ color: COLORS.slateLight }}>{d.metier} · envoyé le {d.date}</p>
-                <p className="text-sm mt-1 flex items-center gap-1.5" style={{ color: COLORS.slate }}><FileText size={14} color={COLORS.slateLight} /> {d.document}{d.valeur ? ` · ${d.valeur}` : ""}</p>
+                <p className="text-sm mt-1 flex items-center gap-1.5" style={{ color: COLORS.slate }}><FileText size={14} color={COLORS.slateLight} /> {d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-marque hover:underline">{d.document}</a> : d.document}{d.valeur ? ` · ${d.valeur}` : ""}</p>
               </div>
               {refusing !== d.id && (
                 <div className="flex gap-2 shrink-0">
@@ -11887,7 +11912,7 @@ function decodeState(text) {
   return JSON.parse(text, (k, v) => (v === "__INF__" ? Infinity : v));
 }
 /** Mémoires remplies par le serveur, jamais sauvegardées dans le navigateur en mode serveur. */
-const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire"];
+const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire", "regul-choix", "regul-autres"];
 function loadSnapshot() {
   try {
     const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
@@ -12162,7 +12187,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
       // Avec le serveur, les données qu’il fournit (messages, candidatures, offres) ne restent pas dans le navigateur :
       // elles sont rechargées à chaque connexion, et un téléphone partagé ne garde pas les messages du compte précédent.
       const memoire = modeServeur ? Object.fromEntries(Object.entries(storeData).filter(([k]) => !CLES_SERVEUR.includes(k))) : storeData;
-      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData: memoire });
+      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps: modeServeur ? REGUL_STEPS_INITIAL : regulSteps, storeData: memoire });
     }, 300);
     return () => clearTimeout(t);
   }, [screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData]);
@@ -12249,8 +12274,30 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     const minuteur = setInterval(() => { if (document.visibilityState === "visible") charger(false); }, 60000);
     return () => { actif = false; clearInterval(minuteur); };
   }, [comptePrestataire?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Régularisation (étape 5) : étapes et choix du prestataire ; pour l’admin, toutes les étapes envoyées (« regul-autres »). */
+  const [regulChargee, setRegulChargee] = useState(null);
+  const compteRegul = modeServeur && compteCourant && ["prestataire", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteRegul) return undefined;
+    let actif = true;
+    const admin = compteRegul.profil === "admin";
+    (admin ? apiListeAdmin({ ressource: "regularisations" }) : apiRegularisation()).then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement de la régularisation impossible pour le moment.", "info");
+      if (admin) {
+        setStoreData((d) => ({ ...d, "regul-autres": r.lignes || [] }));
+        setRegulSteps([]);
+      } else {
+        setRegulSteps(r.etapes || []);
+        setStoreData((d) => ({ ...d, "regul-choix": r.choix ?? null }));
+      }
+      setRegulChargee(compteRegul.id);
+    });
+    return () => { actif = false; };
+  }, [compteRegul?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const attenteDonnees = (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id)
-    || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id) || (!!comptePrestataire && prestationsChargees !== comptePrestataire.id);
+    || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id) || (!!comptePrestataire && prestationsChargees !== comptePrestataire.id)
+    || (!!compteRegul && regulChargee !== compteRegul.id);
 
   const storeApi = React.useMemo(() => ({
     data: storeData,

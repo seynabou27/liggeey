@@ -4,7 +4,8 @@
    - les offres et candidatures (lib/fixtures/offres.mjs), créées une seule fois ;
    - les conversations avec l’équipe et les notifications de l’admin (lib/fixtures/messagerie.mjs), créées une seule fois ;
    - les profils des personnages et les documents à vérifier (lib/fixtures/profils.mjs), créés une seule fois ;
-   - les services, missions et avis des prestataires (lib/fixtures/prestations.mjs), créés une seule fois.
+   - les services, missions et avis des prestataires (lib/fixtures/prestations.mjs), créés une seule fois ;
+   - la régularisation (lib/fixtures/regularisation.mjs), créée une seule fois.
    Mot de passe commun : MOT_DE_PASSE_TEST. Les comptes déjà présents sont laissés tels quels.
 
    npm run db:amorcer -- --reinitialiser : supprime puis recrée tous les comptes de test
@@ -25,6 +26,8 @@ import { construireProfilsTest } from '../lib/fixtures/profils.mjs';
 import { amorcerProfils, supprimerProfilsTest } from '../lib/serveur/profils.mjs';
 import { construirePrestationsTest } from '../lib/fixtures/prestations.mjs';
 import { amorcerPrestations, supprimerPrestationsTest } from '../lib/serveur/prestations.mjs';
+import { construireRegularisationTest } from '../lib/fixtures/regularisation.mjs';
+import { amorcerRegularisation, supprimerRegularisationTest } from '../lib/serveur/regularisation.mjs';
 
 if (process.env.VERCEL_ENV === 'production' || (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview')) {
   console.error('Données de test refusées en production.');
@@ -42,6 +45,7 @@ try {
     await supprimerMessagerieTest(db);
     await supprimerProfilsTest(db);
     await supprimerPrestationsTest(db);
+    await supprimerRegularisationTest(db);
   }
 
   // Anciens comptes de démonstration (demo-…@liggeey.sn), remplacés par les comptes de test.
@@ -76,6 +80,8 @@ try {
   console.log(`${pr.profils} profil(s) et ${pr.documents} document(s) de test créés.`);
   const ps = await amorcerPrestations(db, construirePrestationsTest());
   console.log(ps.services ? `${ps.services} services, ${ps.missions} missions et ${ps.avis} avis créés.` : 'Services et missions de test déjà présents.');
+  const rg = await amorcerRegularisation(db, construireRegularisationTest());
+  console.log(rg ? `${rg} étapes de régularisation créées.` : 'Régularisation de test déjà présente.');
   console.log(`Mot de passe de tous les comptes de test : ${MOT_DE_PASSE_TEST}`);
 } catch (erreur) {
   console.error('Échec :', erreur);

@@ -13,7 +13,10 @@ export const POST = route(
   async ({ db, utilisateur, requete }) => {
     const formulaire = await requete.formData().catch(() => null);
     if (!formulaire) return reponse({ ok: false, erreur: 'Requête invalide.' }, 400);
-    return resultat(await enregistrerFichier(db, utilisateur, String(formulaire.get('type') ?? ''), formulaire.get('fichier')));
+    const type = String(formulaire.get('type') ?? '');
+    // Les justificatifs de régularisation passent par /api/espace/regularisation, rattachés à leur étape.
+    if (type === 'regularisation') return reponse({ ok: false, erreur: 'Type de document inconnu.' }, 400);
+    return resultat(await enregistrerFichier(db, utilisateur, type, formulaire.get('fichier')));
   },
   { formulaire: true },
 );
