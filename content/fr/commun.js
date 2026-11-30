@@ -46,12 +46,9 @@ export const commun = {
     bouton: "Je m’abonne",
     succes: "C’est fait ! Vous recevrez notre prochain envoi.",
   },
-  // Écrans de chargement (components/layout/EcranChargement.jsx). Le site affiche le slogan (lib/site.js).
+  // Écrans de chargement (components/layout/EcranChargement.jsx) : aucun texte visible, seulement lu par les lecteurs d’écran.
   chargement: {
     site: {},
-    plateforme: {
-      texte: 'Préparation de votre espace…',
-      lecteur: 'Chargement de la plateforme…',
-    },
+    plateforme: { lecteur: 'Chargement de la plateforme…' },
   },
 };

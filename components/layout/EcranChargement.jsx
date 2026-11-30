@@ -1,10 +1,8 @@
-import { site } from '@/lib/site';
 import { commun } from '@/content/fr/commun';
 
-/* Logo LIGGEEY (public/logo/) découpé pour l’animation : les deux moitiés du monogramme
-   se rejoignent, puis les lettres apparaissent une à une. */
-const MONOGRAMME_GAUCHE = 'M377.581 135.382L82.6807 600.007L122.668 689.674H0V0H316.209L377.581 135.382Z';
-const MONOGRAMME_DROITE = 'M657.888 689.674H278.254L445.47 600.007V135.382L604.317 0H657.888V689.674Z';
+/* Logo officiel (public/logo/) : monogramme orange, lettres blanches, comme sur la connexion de la plateforme. */
+const MONOGRAMME =
+  'M377.581 135.382L82.6807 600.007L122.668 689.674H0V0H316.209L377.581 135.382ZM657.888 689.674H278.254L445.47 600.007V135.382L604.317 0H657.888V689.674Z';
 const LETTRES = [
   "M991.291 571.692V117.982H1046.23V522.954H1257.14V571.692H991.291Z",
   "M1397.15 117.982V571.692H1342.21V117.982H1397.15Z",
@@ -16,7 +14,8 @@ const LETTRES = [
 ];
 
 /**
- * Écran de chargement, plein écran, sur la bande ardoise (bg-sombre).
+ * Écran de chargement, plein écran, sur la bande ardoise (bg-sombre). Sobre : le logo apparaît en fondu,
+ * une fine ligne orange progresse dessous, puis l’écran s’efface. Aucun texte visible.
  * - variante « site » : premier affichage du site, une fois par session (app/layout.jsx, lib/chargement.js).
  *   Purement visuel (aria-hidden) : la page est déjà lisible derrière lui ;
  * - variante « plateforme » : en attendant le prototype et les données du compte (components/plateforme/Plateforme.jsx).
@@ -24,23 +23,20 @@ const LETTRES = [
  * prefers-reduced-motion.
  */
 export default function EcranChargement({ variante = 'site', sortie = false, id }) {
-  const textes = commun.chargement[variante];
+  const { lecteur } = commun.chargement[variante] || {};
   const accessibilite = variante === 'site' ? { 'aria-hidden': true } : { role: 'status', 'aria-live': 'polite' };
   return (
     <div id={id} className={`chargement chargement-${variante}${sortie ? ' chargement-sortie' : ''}`} {...accessibilite}>
-      <div className="chargement-halo" aria-hidden="true" />
       <svg className="chargement-logo" viewBox="0 0 3525 690" fill="none" aria-hidden="true" focusable="false">
-        <path className="chargement-mono chargement-mono-gauche" d={MONOGRAMME_GAUCHE} />
-        <path className="chargement-mono chargement-mono-droite" d={MONOGRAMME_DROITE} />
+        <path className="chargement-monogramme" d={MONOGRAMME} />
         {LETTRES.map((d, i) => (
-          <path key={i} className="chargement-lettre" style={{ '--i': i }} d={d} />
+          <path key={i} className="chargement-lettre" d={d} />
         ))}
       </svg>
-      <p className="chargement-texte">{variante === 'site' ? site.slogan : textes.texte}</p>
       <div className="chargement-barre" aria-hidden="true">
         <span />
       </div>
-      {textes.lecteur && <span className="sr-only">{textes.lecteur}</span>}
+      {lecteur && <span className="sr-only">{lecteur}</span>}
     </div>
   );
 }

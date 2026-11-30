@@ -7,14 +7,14 @@ import EcranChargement from '../layout/EcranChargement';
 
 /* Écran de chargement : visible dès le HTML du serveur, jusqu’à ce que le prototype soit chargé
    et que les données du compte soient arrivées (prop onPret du prototype). Puis un fondu.
-   - DUREE_MIN : le temps de voir le logo se former, même quand tout est déjà en cache ;
+   - DUREE_MIN : évite un simple éclair quand tout est déjà en cache ;
    - APRES_CHARGEMENT : prototype chargé mais données lentes : on laisse la main au prototype,
      qui affiche son propre « Chargement… » ;
    - DUREE_MAX : filet de sécurité, l’écran ne bloque jamais la plateforme. */
-const DUREE_MIN = 1400;
+const DUREE_MIN = 500;
 const APRES_CHARGEMENT = 8000;
 const DUREE_MAX = 20000;
-const FONDU = 400;
+const FONDU = 300;
 
 let surChargement = null; // prévenu quand le code du prototype est arrivé
 

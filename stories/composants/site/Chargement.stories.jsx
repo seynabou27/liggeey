@@ -1,6 +1,6 @@
 import EcranChargement from '../../../components/layout/EcranChargement';
 
-/* Dans Storybook, l'écran reste affiché : on retire le filet de sécurité du site (fondu après 5 s). */
+/* Dans Storybook, l'écran reste affiché : on retire le filet de sécurité du site (fondu après 4 s). */
 const SansFiletDeSecurite = (Story) => (
   <>
     <style>{'.chargement-site{animation:none}'}</style>
@@ -18,7 +18,7 @@ export default {
       story: { inline: false, iframeHeight: 520 },
       description: {
         component:
-          'Écran de chargement plein écran, sur la bande ardoise. Le logo se forme (les deux moitiés du monogramme se rejoignent, puis les lettres apparaissent), puis le halo respire et la barre avance. Variante « site » : premier affichage du site, une fois par session, jamais sur /plateforme (app/layout.jsx, lib/chargement.js), visible de 1,7 à 3 s. Variante « plateforme » : jusqu’à l’arrivée du prototype et des données du compte (components/plateforme/Plateforme.jsx). Immobile si « moins d’animations » est demandé. Textes : content/fr/commun.js (chargement).',
+          'Écran de chargement plein écran, sobre : fond ardoise uni, logo officiel en fondu, fine ligne de progression orange. Aucun texte visible (la plateforme a un texte pour les lecteurs d’écran). Variante « site » : premier affichage du site, une fois par session, jamais sur /plateforme (app/layout.jsx, lib/chargement.js), de 0,7 à 2,5 s. Variante « plateforme » : jusqu’à l’arrivée du prototype et des données du compte (components/plateforme/Plateforme.jsx). Immobile si « moins d’animations » est demandé. Textes : content/fr/commun.js (chargement).',
       },
     },
   },

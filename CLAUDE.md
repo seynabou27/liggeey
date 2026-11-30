@@ -146,9 +146,9 @@ Les formulaires (contact, démo, Job Dating, newsletter) passent par `app/api/fo
 
 Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js` et `app/robots.js`.
 
-**Écrans de chargement** (validés le 30 novembre 2026) : `components/layout/EcranChargement.jsx`, sur la bande ardoise. Le logo se forme (les deux moitiés du monogramme se rejoignent, puis les lettres), le halo respire, une barre orange avance ; animations en CSS (classes `.chargement-…` de `app/globals.css`), immobiles si `prefers-reduced-motion`. Textes dans `commun.chargement`.
-- **site** : posé dans `app/layout.jsx`, dans le HTML du serveur. Le script `SCRIPT_CHARGEMENT` (`lib/chargement.js`) le pilote avec `data-chargement` sur `<html>` : une fois par session (onglet), jamais sur `/plateforme`, de 1,7 à 3 s. Masqué sans JavaScript (`<noscript>`), et retiré par le CSS après 5 s si le script échoue ;
-- **plateforme** : posé par `components/plateforme/Plateforme.jsx`, jusqu’à l’arrivée du prototype et des données du compte (prop `onPret`), 1,4 s au moins ; au plus 8 s après le chargement du prototype (il affiche alors son « Chargement… ») et 20 s en tout ;
+**Écrans de chargement** (30 novembre 2026, version sobre : pas de halo, de slogan ni d’effets) : `components/layout/EcranChargement.jsx`. Fond ardoise uni (`bg-sombre`), logo officiel (monogramme orange, lettres blanches) en fondu, fine ligne de progression orange ; aucun texte visible. Animations en CSS (classes `.chargement-…` de `app/globals.css`), immobiles si `prefers-reduced-motion`. Texte pour lecteurs d’écran dans `commun.chargement`.
+- **site** : posé dans `app/layout.jsx`, dans le HTML du serveur. Le script `SCRIPT_CHARGEMENT` (`lib/chargement.js`) le pilote avec `data-chargement` sur `<html>` : une fois par session (onglet), jamais sur `/plateforme`, de 0,7 à 2,5 s. Masqué sans JavaScript (`<noscript>`), et retiré par le CSS après 4 s si le script échoue ;
+- **plateforme** : posé par `components/plateforme/Plateforme.jsx`, jusqu’à l’arrivée du prototype et des données du compte (prop `onPret`), 0,5 s au moins ; au plus 8 s après le chargement du prototype (il affiche alors son « Chargement… ») et 20 s en tout ;
 - captures : attendre la fin du fondu (3 s environ) ; story « Composants / Site / Écran de chargement ».
 
 **Publicités des marques affiliées** (service à 25 000 FCFA / campagne) : bannières maison, sans régie extérieure (pas d'AdSense : pas de script tiers ni de cookies).
