@@ -5,6 +5,8 @@ import EnTete from '@/components/layout/EnTete';
 import PiedDePage from '@/components/layout/PiedDePage';
 import BoutonWhatsApp from '@/components/layout/BoutonWhatsApp';
 import Cadre from '@/components/layout/Cadre';
+import EcranChargement from '@/components/layout/EcranChargement';
+import { SCRIPT_CHARGEMENT } from '@/lib/chargement';
 import { palettes } from '@/lib/tokens/couleurs.mjs';
 
 // Plus Jakarta Sans (comme le modèle JobStock) est servie depuis le site (pas d’appel à Google au chargement).
@@ -33,6 +35,12 @@ export default function RootLayout({ children }) {
     // data-theme peut être posé avant l’hydratation par le script de thème de /plateforme.
     <html lang="fr" className={jakarta.variable} suppressHydrationWarning>
       <body id="haut" className="font-sans">
+        {/* Écran de chargement du site : une fois par session, jamais sur /plateforme (lib/chargement.js). */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_CHARGEMENT }} />
+        <noscript>
+          <style>{'.chargement-site{display:none}'}</style>
+        </noscript>
+        <EcranChargement variante="site" />
         <a href="#contenu" className="sr-only z-[70] rounded bg-marque px-4 py-3 font-semibold text-sur-marque focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
           Aller au contenu
         </a>

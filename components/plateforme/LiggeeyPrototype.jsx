@@ -12144,7 +12144,7 @@ function ecranDeDepart({ ecranInitial, espaceInitial, profilInitial, cheminIniti
 }
 
 /* compte : compte connecté, lu par le serveur (null si personne). undefined (Storybook) : connexion simulée, sans serveur. */
-export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = null, profilInitial = null, cheminInitial = null, profilAdresse = null, synchroniserAdresse = false, compte = undefined } = {}) {
+export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = null, profilInitial = null, cheminInitial = null, profilAdresse = null, synchroniserAdresse = false, compte = undefined, onPret = null } = {}) {
   const modeServeur = compte !== undefined;
   const [compteCourant, setCompteCourant] = useState(compte ?? null);
   const compteRef = useRef(compteCourant);
@@ -12351,6 +12351,8 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   const attenteDonnees = (!!compteCap && capCharge !== compteCap.id) || (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id)
     || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id) || (!!comptePrestataire && prestationsChargees !== comptePrestataire.id)
     || (!!compteRegul && regulChargee !== compteRegul.id);
+  /* Écran de chargement de /plateforme (Plateforme.jsx) : prévenu quand les données du compte sont arrivées. */
+  useEffect(() => { if (!attenteDonnees) onPret?.(); }, [attenteDonnees]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const storeApi = React.useMemo(() => ({
     data: storeData,

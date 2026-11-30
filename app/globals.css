@@ -192,3 +192,135 @@
   0%, 60% { left: -60%; }
   85%, 100% { left: 130%; }
 }
+
+/* ---------- Écrans de chargement (components/layout/EcranChargement.jsx) ----------
+   Site : premier affichage, une fois par session (lib/chargement.js, attribut data-chargement de <html>).
+   Plateforme : en attendant le prototype et les données (components/plateforme/Plateforme.jsx).
+   Le logo se forme (monogramme qui se rejoint, lettres une à une), puis respire ; barre de progression continue. */
+.chargement {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  overflow: hidden;
+  background: rgb(var(--fond-sombre));
+  color: rgb(var(--texte-sur-sombre));
+  text-align: center;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+.chargement-sortie,
+html[data-chargement='sortie'] .chargement-site {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-chargement='fini'] .chargement-site {
+  display: none;
+}
+/* Filet de sécurité du site : si le script ne tourne pas, l'écran s'efface seul après 5 s. */
+.chargement-site {
+  animation: chargement-secours 0.4s ease 5s forwards;
+}
+.chargement-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(140vw, 760px);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(var(--primaire-500) / 0.16) 0%, rgb(var(--primaire-500) / 0) 62%);
+  transform: translate(-50%, -50%);
+  animation: chargement-halo 3.2s ease-in-out 1.2s infinite;
+  pointer-events: none;
+}
+.chargement-logo {
+  position: relative;
+  width: min(68vw, 260px);
+  height: auto;
+  overflow: visible;
+}
+.chargement-mono {
+  fill: rgb(var(--texte-marque-vif));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.chargement-mono-gauche {
+  animation: chargement-mono-gauche 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.chargement-mono-droite {
+  animation: chargement-mono-droite 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.chargement-lettre {
+  fill: rgb(var(--texte-sur-sombre));
+  transform-box: fill-box;
+  animation: chargement-lettre 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(0.35s + var(--i) * 0.06s);
+}
+.chargement-texte {
+  position: relative;
+  max-width: 22rem;
+  font-size: 15px;
+  line-height: 1.6;
+  color: rgb(var(--texte-sur-sombre-secondaire));
+  animation: chargement-apparition 0.5s ease 0.8s both;
+}
+.chargement-barre {
+  position: relative;
+  width: 7.5rem;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(var(--texte-sur-sombre) / 0.14);
+  animation: chargement-apparition 0.4s ease 0.3s both;
+}
+.chargement-barre span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: rgb(var(--primaire-500));
+  animation: chargement-barre 1.3s ease-in-out infinite;
+}
+/* Moins d'animations demandé : logo déjà formé, immobile ; la barre reste pleine. */
+@media (prefers-reduced-motion: reduce) {
+  .chargement *,
+  .chargement-halo {
+    animation: none !important;
+  }
+  .chargement-barre span {
+    width: 100%;
+  }
+}
+
+@keyframes chargement-mono-gauche {
+  from { opacity: 0; transform: translateX(-60%) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chargement-mono-droite {
+  from { opacity: 0; transform: translateX(60%) rotate(8deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chargement-lettre {
+  from { opacity: 0; transform: translateY(35%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chargement-apparition {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chargement-halo {
+  0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.92); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+}
+@keyframes chargement-barre {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+@keyframes chargement-secours {
+  to { opacity: 0; visibility: hidden; pointer-events: none; }
+}

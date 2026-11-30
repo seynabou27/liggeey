@@ -146,6 +146,11 @@ Les formulaires (contact, démo, Job Dating, newsletter) passent par `app/api/fo
 
 Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js` et `app/robots.js`.
 
+**Écrans de chargement** (validés le 30 novembre 2026) : `components/layout/EcranChargement.jsx`, sur la bande ardoise. Le logo se forme (les deux moitiés du monogramme se rejoignent, puis les lettres), le halo respire, une barre orange avance ; animations en CSS (classes `.chargement-…` de `app/globals.css`), immobiles si `prefers-reduced-motion`. Textes dans `commun.chargement`.
+- **site** : posé dans `app/layout.jsx`, dans le HTML du serveur. Le script `SCRIPT_CHARGEMENT` (`lib/chargement.js`) le pilote avec `data-chargement` sur `<html>` : une fois par session (onglet), jamais sur `/plateforme`, de 1,7 à 3 s. Masqué sans JavaScript (`<noscript>`), et retiré par le CSS après 5 s si le script échoue ;
+- **plateforme** : posé par `components/plateforme/Plateforme.jsx`, jusqu’à l’arrivée du prototype et des données du compte (prop `onPret`), 1,4 s au moins ; au plus 8 s après le chargement du prototype (il affiche alors son « Chargement… ») et 20 s en tout ;
+- captures : attendre la fin du fondu (3 s environ) ; story « Composants / Site / Écran de chargement ».
+
 **Publicités des marques affiliées** (service à 25 000 FCFA / campagne) : bannières maison, sans régie extérieure (pas d'AdSense : pas de script tiers ni de cookies).
 - campagnes dans `content/fr/publicites.js` (annonceur, lien, `alt`, image mobile 640 × 400 et large 2 600 × 500 dans `public/images/publicites/`, emplacements, dates de début et de fin incluses), choix dans `lib/publicites.js` (`choisirCampagne`) ;
 - composant `components/blocs/BannierePub.jsx` (aussi `App.BannierePub`) : mention « Publicité » visible, lien `rel="sponsored"`, pleine largeur comme les cartes voisines, `<picture>` 16:10 sous 768 px et 26:5 au-dessus, place réservée ; sans campagne, il ne rend rien ;
@@ -194,6 +199,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
     - `SignupInfoScreen` : envoi à l'API, erreurs affichées par champ ;
     - `ConfirmationScreen` : textes sans SMS ni e-mail automatiques ;
     - le menu du compte : « Se déconnecter » ;
+    - la prop `onPret` du composant racine, appelée quand les données du compte sont arrivées (fin de l’écran de chargement de `Plateforme.jsx`) ;
     - les règles d'âge, importées de `lib/comptes.mjs` ;
   - les formulaires des espaces, refaits au style des écrans de connexion (`AUTH`) avec des briques communes placées juste après : `FORM` (classes des champs de 48 px, grilles, pastilles de choix, barre d'actions), `Champ` (libellé relié, aide ou erreur), `ListeChamp` (liste déroulante avec flèche), `useFormulaire` (valeurs, erreurs affichées après un premier envoi, attributs `aria-*`), `AlerteFormulaire` et `BoutonDanger`. Tout nouveau formulaire les utilise, avec `App.Carte` et `App.Bouton`.
 - **Messagerie** : chaque profil (chercheur, prestataire, entreprise, Cap Métier, mentor) a un écran « Messages » pour écrire à l'équipe LIGGEEY. L'admin répond depuis Communication › Messagerie : c'est la même conversation (mémoire partagée « conversations » ; données de démo `CONVERSATIONS_INITIAL` dans `lib/fixtures/messagerie.mjs`). Pas de messagerie entre utilisateurs pour l'instant. Les non-lus alimentent les compteurs du menu et les tâches « À faire ».
