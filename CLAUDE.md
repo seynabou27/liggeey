@@ -172,7 +172,8 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
   Le prototype refait le même contrôle quand on utilise Précédent et Suivant. Les offres se consultent sur le site, dans la vitrine de l'accueil et sa fenêtre de détail (`/?offre=…`, `/?secteur=…`), qui invite à se connecter.
 - **Données** :
   - les comptes sont réels (base PostgreSQL, API `app/api/auth/`). Le nom, le rôle et les initiales affichés dans la coquille viennent du compte connecté ;
-  - le reste est encore de démonstration, gardé dans le navigateur (localStorage) : offres, candidatures, messages, abonnements… Les paiements sont simulés. Ces données passeront au serveur domaine par domaine (voir « Chantiers ouverts »).
+  - offres, candidatures (étape 2) et messagerie (étape 3) sont dans la base. Avec le serveur, ces données ne sont jamais gardées dans le navigateur (`CLES_SERVEUR`) ;
+  - le reste est encore de démonstration, gardé dans le navigateur (localStorage) : profils, formations, missions, abonnements… Les paiements sont simulés. Ces données passeront au serveur domaine par domaine (voir « Chantiers ouverts »).
 - **Affichage** : plein écran, sans l'en-tête ni le pied de page du site (`components/layout/Cadre.jsx`). La plateforme n'est pas indexée par Google.
 - **Changements faits au fichier d'origine** (à refaire si une nouvelle version du prototype remplace ce fichier) :
   - la directive `'use client'` et les props `ecranInitial`, `espaceInitial` et `profilInitial` du composant racine ;
@@ -185,12 +186,15 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
     - `ConnexionScreen` : e-mail ou téléphone, appel à l'API (sans boutons de démo ; Storybook garde le choix de l'espace) ;
     - `AdminEntityModule` avec `source` : listes de l'admin lues et modifiées par `/api/admin/…` (`apiAdmin.js`) : utilisateurs (`lib/serveur/annuaire.mjs`), offres et candidatures (`lib/serveur/offres.mjs`) ;
     - offres et candidatures (étape 2) : le composant racine charge `/api/espace/offres` à la connexion (chercheur, entreprise, admin) et remplace les données de démo du navigateur ; « Chargement… » en attendant. Postuler (`usePostuler`), publier, modifier, sponsoriser ou clôturer une offre (`MesOffresScreen`), changer le statut d'une candidature reçue, et la décision de l'admin (`VerificationOffresAdmin`) passent par l'API ;
+    - messagerie et notifications (étape 3) : le composant racine charge `/api/espace/messages` à la connexion (tous les comptes) dans la mémoire « conversations », puis toutes les minutes quand la page est visible. Envoi, lecture et archivage (`MessagesScreen`, `MessagerieTab`) et les notifications de l'admin (`CommunicationScreen`) passent par l'API. Les compteurs du menu et les tâches attendent la fin du chargement ;
     - `SignupInfoScreen` : envoi à l'API, erreurs affichées par champ ;
     - `ConfirmationScreen` : textes sans SMS ni e-mail automatiques ;
     - le menu du compte : « Se déconnecter » ;
     - les règles d'âge, importées de `lib/comptes.mjs` ;
   - les formulaires des espaces, refaits au style des écrans de connexion (`AUTH`) avec des briques communes placées juste après : `FORM` (classes des champs de 48 px, grilles, pastilles de choix, barre d'actions), `Champ` (libellé relié, aide ou erreur), `ListeChamp` (liste déroulante avec flèche), `useFormulaire` (valeurs, erreurs affichées après un premier envoi, attributs `aria-*`), `AlerteFormulaire` et `BoutonDanger`. Tout nouveau formulaire les utilise, avec `App.Carte` et `App.Bouton`.
-- **Messagerie** : chaque profil (chercheur, prestataire, entreprise, Cap Métier, mentor) a un écran « Messages » pour écrire à l'équipe LIGGEEY. L'admin répond depuis Communication › Messagerie : c'est la même conversation (mémoire partagée « conversations », `CONVERSATIONS_INITIAL`). Pas de messagerie entre utilisateurs pour l'instant. Les non-lus alimentent les compteurs du menu et les tâches « À faire ».
+- **Messagerie** : chaque profil (chercheur, prestataire, entreprise, Cap Métier, mentor) a un écran « Messages » pour écrire à l'équipe LIGGEEY. L'admin répond depuis Communication › Messagerie : c'est la même conversation (mémoire partagée « conversations » ; données de démo `CONVERSATIONS_INITIAL` dans `lib/fixtures/messagerie.mjs`). Pas de messagerie entre utilisateurs pour l'instant. Les non-lus alimentent les compteurs du menu et les tâches « À faire ».
+  - avec le serveur : une conversation par compte, créée à son premier message ; 2 000 caractères et 20 messages en 10 minutes au plus ; une conversation archivée par l'admin revient à son prochain message ;
+  - notifications de l'admin (Communication › Notifications) : données de test `NOTIFICATIONS_INITIAL`, plus les vraies : nouvelle inscription, offre à vérifier (nouvelle ou corrigée). « Gérer » et « Tout marquer comme lu » sont enregistrés. Les statistiques et les archives de cet écran restent de démonstration.
 - **Régularisation des prestataires** : facultative. Le prestataire travaille et est payé sans régulariser ; l'écran pose d'abord une question (« Souhaitez-vous qu'on vous accompagne… ? », mémoire `regul-choix`) : Oui → les étapes à suivre ; Non → seulement les informations à savoir (comment ça marche, avec ou sans, questions) et « J'ai changé d'avis ». En cours de route, « Arrêter la régularisation » (avec confirmation) : plus de rappels, étapes validées gardées, documents envoyés toujours vérifiés, et « Reprendre ma régularisation » repart au même point (écran et carte du profil). Les rappels (tâches, compteur du menu, badge « en cours ») ne concernent que ceux qui ont commencé, et la régularisation ne compte plus dans la complétion du profil.
 - **Vérification des offres** : une offre créée par l'entreprise (ou refusée puis corrigée) part « En vérification » et n'est visible des candidats qu'une fois validée par l'admin (écran « Offres », bloc « Offres à vérifier » : points à contrôler, puis « Valider et publier » ou « Refuser » avec un motif, que l'entreprise voit sur son offre).
 - **Dépendances** : `recharts` et `lucide-react` (plus `jspdf` et `jspdf-autotable` pour l'export PDF de l'admin). Si la compilation échoue sur une icône, vérifier son nom dans la version installée de `lucide-react`.
@@ -206,12 +210,13 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
     - les migrations doivent rester compatibles avec la version précédente du code (ajouts plutôt que suppressions) : elles passent avant la fin du build, et revenir à un ancien déploiement ne les défait pas ;
     - `attachDatabasePool` (`@vercel/functions`) libère les connexions entre deux requêtes ; PGlite est exclu des fonctions mises en ligne (`next.config.mjs`).
 - **Fichiers** :
-  - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions`, `tentatives_connexion`, `offres` et `candidatures` ;
+  - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions`, `tentatives_connexion`, `offres`, `candidatures`, `conversations`, `messages` et `notifications_admin` ;
   - `lib/serveur/db.mjs` : la connexion ;
   - `lib/serveur/comptes.mjs` : la validation de l'inscription, la création de compte et `comptePublic` (ce que le navigateur voit) ;
   - `lib/serveur/session.js` : `ouvrirSession`, `compteConnecte`, `utilisateurConnecte`, `adminConnecte`, `fermerSession` ;
   - `lib/serveur/annuaire.mjs` : l'annuaire de l'admin (fiches des comptes, modification, suppression) ;
   - `lib/serveur/offres.mjs` : offres et candidatures (formes attendues par chaque espace, droits, modifications, données de test) ; règles partagées dans `lib/candidatures.mjs` (statuts, étape vue par le candidat) ;
+  - `lib/serveur/messagerie.mjs` : conversations avec l'équipe LIGGEEY, notifications de l'admin (`notifierAdmin`, `notifierInscription`, `notifierOffreAVerifier`), données de test ;
   - `lib/serveur/route.js` : enveloppe des routes (origine, compte, profils autorisés, identifiant, erreurs) ;
   - `lib/serveur/http.js` : réponses JSON, refus des autres origines, limite d'essais de connexion ;
   - `lib/serveur/motDePasse.mjs` : scrypt.
@@ -241,7 +246,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
    - mot de passe oublié par SMS ou e-mail ;
    - ~~comptes de test et annuaire de l'admin~~ (fait, étape 1) ;
    - ~~offres et candidatures~~ (fait, étape 2) : une seule base pour tous les espaces. Les écrans du chercheur et de l'entreprise sont identiques aux données de démo ; l'admin voit tout ; les compteurs de candidatures donnent le vrai nombre. Le quota de candidatures et d'offres reste géré dans le navigateur jusqu'aux abonnements ;
-   - messagerie avec l'équipe ;
+   - ~~messagerie avec l'équipe et notifications de l'admin~~ (fait, étape 3) : écrans identiques aux données de démo ; notifications réelles pour les inscriptions et les offres à vérifier ;
    - profils et documents (stockage de fichiers) ;
    - Cap Métier (accord parental, attribution des mentors) ;
    - paiements Wave et Orange Money ;

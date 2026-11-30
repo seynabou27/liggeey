@@ -1,6 +1,7 @@
 import { obtenirDb } from '@/lib/serveur/db.mjs';
 import { verifierInscription, creerUtilisateur, comptePublic, ErreurDoublon } from '@/lib/serveur/comptes.mjs';
 import { ouvrirSession } from '@/lib/serveur/session';
+import { notifierInscription } from '@/lib/serveur/messagerie.mjs';
 import { reponse, refuserSiAutreOrigine, lireJson } from '@/lib/serveur/http';
 
 /**
@@ -23,6 +24,7 @@ export async function POST(requete) {
     const db = await obtenirDb();
     const utilisateur = await creerUtilisateur(db, donnees);
     await ouvrirSession(utilisateur.id, { souvenir: true, agentUtilisateur: requete.headers.get('user-agent') });
+    await notifierInscription(db, utilisateur);
     // À venir : SMS au parent ou tuteur pour confirmer l’accord (Cap Métier), e-mail de bienvenue.
     return reponse({ ok: true, compte: comptePublic(utilisateur) }, 201);
   } catch (e) {

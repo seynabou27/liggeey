@@ -1,4 +1,5 @@
-/* Appels à l’API (app/api/…) depuis le prototype : annuaire et listes de l’admin, offres et candidatures.
+/* Appels à l’API (app/api/…) depuis le prototype : annuaire et listes de l’admin, offres et candidatures,
+   messagerie et notifications.
    Chaque fonction renvoie { ok, …, erreur? } et ne lève jamais d’exception :
    une coupure réseau (fréquente en 4G) donne un message lisible. */
 
@@ -54,3 +55,27 @@ export const apiModifierOffre = (id, modif) => appeler(`/api/offres/${encodeURIC
 
 /** Entreprise : statut d’une candidature reçue. → { ok, candidature } */
 export const apiStatutCandidature = (id, statut) => appeler(`/api/candidatures/${encodeURIComponent(id)}`, { method: 'PATCH', corps: { statut } });
+
+/* ---------- Messagerie et notifications (étape 3) ---------- */
+
+/** Conversations du compte connecté (profil : la sienne ; admin : toutes). → { ok, conversations } */
+export const apiMessagerie = () => appeler('/api/espace/messages');
+
+/** Profil : message à l’équipe LIGGEEY. → { ok, conversation } */
+export const apiEnvoyerMessage = (texte) => appeler('/api/messages', { method: 'POST', corps: { texte } });
+
+/** Profil : messages de l’équipe lus. → { ok } */
+export const apiMessagesLus = () => appeler('/api/messages', { method: 'PATCH', corps: { lu: true } });
+
+/** Admin : réponse dans une conversation. → { ok, conversation } */
+export const apiRepondreConversation = (id, texte) => appeler(element('conversations', id), { method: 'POST', corps: { texte } });
+
+/** Admin : conversation lue ({ lu: true }) ou archivée ({ archivee: true }). → { ok, conversation } */
+export const apiModifierConversation = (id, modif) => appeler(element('conversations', id), { method: 'PATCH', corps: { modif } });
+
+/** Admin : notifications. → { ok, notifications } */
+export const apiNotifications = () => appeler('/api/admin/notifications');
+
+/** Admin : une notification lue (id), ou toutes (sans id). → { ok } */
+export const apiNotificationsLues = (id) =>
+  id ? appeler(element('notifications', id), { method: 'PATCH', corps: {} }) : appeler('/api/admin/notifications', { method: 'PATCH', corps: { toutes: true } });

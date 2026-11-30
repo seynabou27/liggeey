@@ -123,7 +123,9 @@ import { AGE_MAJORITE, AGE_MIN_CAP_METIER, AGE_MIN_PAR_PROFIL, LIENS_PARENT, nor
 import { estPersonnage, estCompteTest } from "@/lib/fixtures/comptes.mjs";
 import { CHERCHEURS_ADMIN_INITIAL, PRESTATAIRES_ADMIN_INITIAL, ENTREPRISES_ADMIN_INITIAL, MENTORAT_ADMIN_INITIAL } from "@/lib/fixtures/annuaire.mjs";
 import { OFFRES_DATA, CANDIDATURES, OFFRES_ENTREPRISE_INITIAL, CANDIDATURES_ENTREPRISE_INITIAL, OFFRES_ADMIN_INITIAL, CANDIDATURES_ADMIN_INITIAL } from "@/lib/fixtures/offres.mjs";
-import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, apiEspaceOffres, apiPostuler, apiCreerOffre, apiModifierOffre, apiStatutCandidature } from "./apiAdmin";
+import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, apiEspaceOffres, apiPostuler, apiCreerOffre, apiModifierOffre, apiStatutCandidature,
+  apiMessagerie, apiEnvoyerMessage, apiMessagesLus, apiRepondreConversation, apiModifierConversation, apiNotifications, apiNotificationsLues } from "./apiAdmin";
+import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -7126,59 +7128,35 @@ function VerificationCVScreen() {
 /* ---------- Messagerie (Admin et profils) ----------
    Une seule messagerie : chaque profil échange avec l’équipe LIGGEEY, et l’admin répond depuis
    Communication › Messagerie. Les conversations sont partagées (mémoire « conversations »).
+   Données de démo : CONVERSATIONS_INITIAL (lib/fixtures/messagerie.mjs).
    - de : "moi" = l’équipe LIGGEEY (admin), "eux" = le profil ;
    - espace : rattache la conversation au profil connecté de cet espace (démo) ;
-   - nonLu : messages non lus par l’admin ; nonLuProfil : non lus par le profil. */
+   - nonLu : messages non lus par l’admin ; nonLuProfil : non lus par le profil.
+   Avec le serveur (étape 3), le composant racine charge les conversations (/api/espace/messages) dans cette
+   mémoire et les recharge toutes les minutes ; l’envoi, la lecture et l’archivage passent par l’API. */
 
-const CONVERSATIONS_INITIAL = [
-  {
-    id: "c1", nom: "Moustapha Diop", role: "Prestataire · Électricien", nonLu: 2,
-    messages: [
-      { de: "eux", texte: "Bonjour, j’ai envoyé mon diplôme CAP électricité hier. Pouvez-vous me dire si le format convient ?", heure: "09:12" },
-      { de: "moi", texte: "Bonjour Moustapha, nous l’avons bien reçu. Le scan est un peu flou en bas de page.", heure: "09:40" },
-      { de: "eux", texte: "D’accord, je peux le renvoyer en meilleure qualité ce soir.", heure: "10:02" },
-      { de: "eux", texte: "Faut-il aussi l’attestation de stage ?", heure: "10:03" },
-    ],
-  },
-  {
-    id: "c2", espace: "entreprise", nom: "Senegal Construction SARL", role: "Entreprise · BTP", nonLu: 1,
-    messages: [
-      { de: "eux", texte: "Notre offre « Chef de chantier » a été signalée. Pouvons-nous savoir pourquoi ?", heure: "Hier" },
-    ],
-  },
-  {
-    id: "c3", espace: "chercheur", nom: "Absatou Diallo", role: "Chercheuse d’emploi", nonLu: 0, nonLuProfil: 1,
-    messages: [
-      { de: "eux", texte: "Merci pour la mise en relation avec Cheikh Fall, la première séance s’est très bien passée.", heure: "Lun." },
-      { de: "moi", texte: "Avec plaisir Absatou ! N’hésitez pas à revenir vers nous après la simulation d’entretien.", heure: "Lun." },
-    ],
-  },
-  {
-    id: "c6", espace: "prestataire", nom: "Mamadou Ndiaye", role: "Prestataire · Électricien", nonLu: 0, nonLuProfil: 1,
-    messages: [
-      { de: "moi", texte: "Bonjour Mamadou, bienvenue sur LIGGEEY ! Si un jour vous souhaitez régulariser votre activité, nous pouvons vous accompagner : tout est expliqué dans l’écran Régularisation. Ce n’est pas obligatoire.", heure: "Hier" },
-    ],
-  },
-  {
-    id: "c4", nom: "Fatou Sow", role: "Prestataire · Couturière", nonLu: 0,
-    messages: [
-      { de: "moi", texte: "Bonjour Fatou, il reste 3 places pour l’atelier couture de Pikine. Souhaitez-vous animer la seconde session ?", heure: "28 sept." },
-      { de: "eux", texte: "Oui, avec plaisir. Je suis disponible le samedi.", heure: "28 sept." },
-    ],
-  },
-  {
-    id: "c5", nom: "Diallo & Fils", role: "Client · Particulier", nonLu: 0,
-    messages: [
-      { de: "eux", texte: "La mission de plomberie est terminée et réglée. Comment laisser un avis au prestataire ?", heure: "25 sept." },
-      { de: "moi", texte: "Depuis l’onglet Missions, cliquez sur la mission terminée puis sur « Laisser un avis ».", heure: "25 sept." },
-    ],
-  },
-];
+/** Heure d’un message : texte fixe (données de démo) ou calculée depuis sa date (« 09:12 », « Hier », « 3 novembre »). */
+function heureMessage(m) {
+  if (!m) return "";
+  if (m.heure) return m.heure;
+  if (!m.le) return "";
+  const d = new Date(m.le);
+  const maintenant = new Date();
+  if (d.toDateString() === maintenant.toDateString()) return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const hier = new Date(maintenant);
+  hier.setDate(hier.getDate() - 1);
+  if (d.toDateString() === hier.toDateString()) return "Hier";
+  return d.getFullYear() === maintenant.getFullYear() ? `${d.getDate() === 1 ? "1er" : d.getDate()} ${MOIS_LONGS[d.getMonth()]}` : dateFr(d);
+}
+
+/** Message ajouté tout de suite à l’écran, avant la réponse du serveur. */
+const messageImmediat = (de, texte) => ({ de, texte, heure: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) });
 
 function MessagerieTab() {
+  const serveur = React.useContext(ServeurContext);
   const [convs, setConvs] = useStore("conversations", CONVERSATIONS_INITIAL);
   // Sur ordinateur, la première conversation est ouverte d’emblée ; sur mobile, on part de la liste.
-  const [activeId, setActiveId] = useState(() => (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(min-width: 768px)").matches ? CONVERSATIONS_INITIAL[0]?.id ?? null : null));
+  const [activeId, setActiveId] = useState(() => (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(min-width: 768px)").matches ? convs[0]?.id ?? null : null));
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
   const endRef = useRef(null);
@@ -7193,21 +7171,39 @@ function MessagerieTab() {
 
   function open(id) {
     setActiveId(id);
+    const avaitNonLus = (convs.find((c) => c.id === id)?.nonLu || 0) > 0;
     setConvs((list) => list.map((c) => (c.id === id ? { ...c, nonLu: 0 } : c)));
+    if (serveur && avaitNonLus) apiModifierConversation(id, { lu: true });
   }
 
-  function send(contenu) {
+  async function send(contenu) {
     const texte = (contenu ?? draft).trim();
     if (!texte || !active) return;
-    const heure = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    setConvs((list) => list.map((c) => (c.id === active.id ? { ...c, messages: [...c.messages, { de: "moi", texte, heure }], nonLuProfil: (c.nonLuProfil || 0) + 1 } : c)));
+    const id = active.id;
+    setConvs((list) => list.map((c) => (c.id === id ? { ...c, messages: [...c.messages, messageImmediat("moi", texte)], nonLuProfil: (c.nonLuProfil || 0) + 1 } : c)));
     setDraft("");
+    if (!serveur) return;
+    const r = await apiRepondreConversation(id, texte);
+    if (r.ok) { setConvs((list) => list.map((c) => (c.id === id ? r.conversation : c))); return; }
+    setConvs((list) => list.map((c) => (c.id === id ? { ...c, messages: c.messages.slice(0, -1), nonLuProfil: Math.max(0, (c.nonLuProfil || 0) - 1) } : c)));
+    notify(r.erreur || "Message non envoyé. Réessayez dans un instant.", "info");
+    return false;
   }
 
-  function archive() {
-    setConvs((list) => list.filter((c) => c.id !== active.id));
-    notify(`Conversation avec ${active.nom} archivée.`);
+  async function archive() {
+    const conv = active;
+    const index = convs.findIndex((c) => c.id === conv.id);
+    setConvs((list) => list.filter((c) => c.id !== conv.id));
     setActiveId(null);
+    if (serveur) {
+      const r = await apiModifierConversation(conv.id, { archivee: true });
+      if (!r.ok) {
+        setConvs((list) => [...list.slice(0, index), conv, ...list.slice(index)]);
+        notify(r.erreur || "Archivage impossible pour le moment.", "info");
+        return;
+      }
+    }
+    notify(`Conversation avec ${conv.nom} archivée.`);
   }
 
   return (
@@ -7222,7 +7218,7 @@ function MessagerieTab() {
                 key={c.id}
                 nom={c.nom}
                 apercu={last ? (last.de === "moi" ? "Vous : " : "") + last.texte : c.role}
-                heure={last ? last.heure : ""}
+                heure={heureMessage(last)}
                 nonLus={c.nonLu}
                 actif={c.id === activeId}
                 onClick={() => open(c.id)}
@@ -7253,7 +7249,7 @@ function MessagerieTab() {
                 <App.BulleMessage
                   key={i}
                   texte={m.texte}
-                  heure={m.heure}
+                  heure={heureMessage(m)}
                   moi={m.de === "moi"}
                   nom={m.de === "moi" ? "Admin LIGGEEY" : active.nom}
                   montrerAvatar={!suivant || suivant.de !== m.de}
@@ -7278,6 +7274,7 @@ function MessagerieTab() {
 const ROLE_CONVERSATION = { chercheur: "Chercheur d’emploi", prestataire: "Prestataire", entreprise: "Entreprise", jeune: "Cap Métier", mentor: "Mentor" };
 
 function MessagesScreen({ espace, user }) {
+  const serveur = React.useContext(ServeurContext);
   const [convs, setConvs] = useStore("conversations", CONVERSATIONS_INITIAL);
   const conv = convs.find((c) => c.espace === espace);
   const messages = conv?.messages || [];
@@ -7285,21 +7282,30 @@ function MessagesScreen({ espace, user }) {
   const nonLus = conv?.nonLuProfil || 0;
 
   useEffect(() => {
-    if (nonLus > 0) setConvs((l) => l.map((c) => (c.espace === espace ? { ...c, nonLuProfil: 0 } : c)));
-  }, [nonLus]);
+    if (nonLus === 0) return;
+    setConvs((l) => l.map((c) => (c.espace === espace ? { ...c, nonLuProfil: 0 } : c)));
+    if (serveur) apiMessagesLus();
+  }, [nonLus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (endRef.current && endRef.current.scrollIntoView) endRef.current.scrollIntoView({ block: "end" });
   }, [messages.length]);
 
-  function envoyer(texte) {
+  async function envoyer(texte) {
     const t = texte.trim();
     if (!t) return;
-    const msg = { de: "eux", texte: t, heure: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) };
+    const avant = convs;
+    const msg = messageImmediat("eux", t);
     setConvs((l) =>
       l.some((c) => c.espace === espace)
         ? l.map((c) => (c.espace === espace ? { ...c, messages: [...c.messages, msg], nonLu: (c.nonLu || 0) + 1 } : c))
         : [{ id: `conv-${espace}`, espace, nom: espace === "entreprise" ? user.role : user.name, role: ROLE_CONVERSATION[espace], nonLu: 1, nonLuProfil: 0, messages: [msg] }, ...l]
     );
+    if (!serveur) return;
+    const r = await apiEnvoyerMessage(t);
+    if (r.ok) { setConvs((l) => [r.conversation, ...l.filter((c) => c.espace !== espace)]); return; }
+    setConvs(avant);
+    notify(r.erreur || "Message non envoyé. Réessayez dans un instant.", "info");
+    return false;
   }
 
   return (
@@ -7322,7 +7328,7 @@ function MessagesScreen({ espace, user }) {
                 <App.BulleMessage
                   key={i}
                   texte={m.texte}
-                  heure={m.heure}
+                  heure={heureMessage(m)}
                   moi={m.de === "eux"}
                   nom={m.de === "eux" ? user.name : "Équipe LIGGEEY"}
                   photo={m.de === "eux" ? undefined : "/logo/monogramme-orange.svg"}
@@ -7692,18 +7698,50 @@ function PlanningScreen() {
 
 /* ---------- Centre de communication (Admin) ---------- */
 
-const NOTIFICATIONS_INITIAL = [
-  { id: "n1", titre: "Nouveau profil en attente de vérification", badge: "Utilisateurs", description: "Moustapha Diop a soumis un document d’électricien CAP.", temps: "Il y a 5 min", lu: false, icon: UserPlus, target: "verifications" },
-  { id: "n2", titre: "Signalement reçu – Offre #2847", badge: "Système", description: "Offre signalée pour motif d’informations suspicieuses par un utilisateur.", temps: "Il y a 2 heures", lu: false, icon: AlertCircle, target: "offres" },
-  { id: "n3", titre: "Formation complétée par 15 participants", badge: "Système", description: "La formation « Électricité Pro » s’est achevée avec succès.", temps: "Il y a 4 heures", lu: true, icon: CheckCircle2, target: "formations" },
-  { id: "n4", titre: "Mission #M-2024-0892 terminée", badge: "Système", description: "Diallo & Fils a marqué le travail de plomberie comme payé.", temps: "Hier", lu: true, icon: CheckCircle2, target: "missions" },
-  { id: "n5", titre: "3 nouveaux avis à modérer", badge: "Utilisateurs", description: "Les avis d’utilisateurs sur les prestataires de Pikine attendent approbation.", temps: "Hier", lu: true, icon: AlertCircle, target: "prestataires" },
-];
+/* Notifications de l’admin. Données de démo : NOTIFICATIONS_INITIAL (lib/fixtures/messagerie.mjs).
+   Avec le serveur (étape 3), elles sont lues par l’API : données de test, plus les vraies
+   (nouvelle inscription, offre à vérifier). « Gérer » et « Tout marquer comme lu » sont enregistrés. */
+const ICONES_NOTIFICATION = { UserPlus, AlertCircle, CheckCircle2, Briefcase, Building2, Compass, Heart };
+
+/** Moment d’une notification : texte fixe (données de démo) ou calculé depuis sa date. */
+function tempsNotification(n) {
+  if (n.temps) return n.temps;
+  const d = new Date(n.le);
+  const minutes = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (minutes < 1) return "À l’instant";
+  if (minutes < 60) return `Il y a ${minutes} min`;
+  const heures = Math.floor(minutes / 60);
+  if (heures < 24) return `Il y a ${heures} heure${heures > 1 ? "s" : ""}`;
+  const hier = new Date();
+  hier.setDate(hier.getDate() - 1);
+  return d.toDateString() === hier.toDateString() ? "Hier" : dateFr(d);
+}
 
 function CommunicationScreen({ onNavigate, ongletInitial }) {
+  const serveur = React.useContext(ServeurContext);
   const [mainTab, setMainTab] = useState(ongletInitial || "Notifications");
   const [subTab, setSubTab] = useState("Toutes");
-  const [notifs, setNotifs] = useState(NOTIFICATIONS_INITIAL);
+  const [notifsServeur, setNotifs] = useState(serveur ? null : NOTIFICATIONS_INITIAL); // null : en cours de chargement
+  const notifs = notifsServeur || [];
+  useEffect(() => {
+    if (!serveur) return undefined;
+    let actif = true;
+    apiNotifications().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement des notifications impossible pour le moment.", "info");
+      setNotifs(r.notifications || []);
+    });
+    return () => { actif = false; };
+  }, [serveur]);
+
+  function toutMarquerLu() {
+    setNotifs((list) => (list || []).map((n) => ({ ...n, lu: true })));
+    if (serveur) apiNotificationsLues();
+  }
+  function gerer(n) {
+    if (serveur && !n.lu) apiNotificationsLues(n.id);
+    onNavigate(n.target);
+  }
 
   const nonLues = notifs.filter((n) => !n.lu).length;
   const filtered = notifs.filter((n) => {
@@ -7734,13 +7772,14 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => setNotifs((list) => list.map((n) => ({ ...n, lu: true })))} className="rounded px-3 py-1.5 text-xs font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>
+              <button type="button" onClick={toutMarquerLu} className="rounded px-3 py-1.5 text-xs font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>
                 Tout marquer comme lu
               </button>
             </div>
 
+            {notifsServeur === null && <p className="py-6 text-center text-sm text-secondaire" role="status">Chargement…</p>}
             {filtered.map((n) => {
-              const Icon = n.icon;
+              const Icon = ICONES_NOTIFICATION[n.icone] || Bell;
               return (
                 <div key={n.id} className="rounded-lg border p-4 mb-3 flex items-start gap-3" style={{ borderColor: COLORS.border, background: n.lu ? COLORS.surface : COLORS.orangeSubtle }}>
                   {!n.lu && <span className="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style={{ background: COLORS.orange }} />}
@@ -7753,8 +7792,8 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
                     <p className="text-sm" style={{ color: COLORS.slateLight }}>{n.description}</p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-xs mb-1" style={{ color: COLORS.slateLight }}>{n.temps}</p>
-                    <button type="button" onClick={() => onNavigate(n.target)} className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>Gérer</button>
+                    <p className="text-xs mb-1" style={{ color: COLORS.slateLight }}>{tempsNotification(n)}</p>
+                    <button type="button" onClick={() => gerer(n)} className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>Gérer</button>
                   </div>
                 </div>
               );
@@ -11653,6 +11692,8 @@ function encodeState(value) {
 function decodeState(text) {
   return JSON.parse(text, (k, v) => (v === "__INF__" ? Infinity : v));
 }
+/** Mémoires remplies par le serveur, jamais sauvegardées dans le navigateur en mode serveur. */
+const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise"];
 function loadSnapshot() {
   try {
     const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
@@ -11924,7 +11965,10 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   /* Sauvegarde automatique de la session de test dans le navigateur */
   useEffect(() => {
     const t = setTimeout(() => {
-      saveSnapshot({ screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData });
+      // Avec le serveur, les données qu’il fournit (messages, candidatures, offres) ne restent pas dans le navigateur :
+      // elles sont rechargées à chaque connexion, et un téléphone partagé ne garde pas les messages du compte précédent.
+      const memoire = modeServeur ? Object.fromEntries(Object.entries(storeData).filter(([k]) => !CLES_SERVEUR.includes(k))) : storeData;
+      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData: memoire });
     }, 300);
     return () => clearTimeout(t);
   }, [screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData]);
@@ -11954,7 +11998,27 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     });
     return () => { actif = false; };
   }, [compteAvecOffres?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const attenteDonnees = !!compteAvecOffres && donneesChargees !== compteAvecOffres.id;
+  /* Messagerie avec l’équipe LIGGEEY (étape 3), pour tous les comptes : conversations lues par l’API dans la
+     mémoire « conversations » (compteurs du menu, tâches « À faire », écrans Messages et Communication).
+     Rechargées toutes les minutes quand la page est visible, pour voir arriver les réponses. */
+  const [messagerieChargee, setMessagerieChargee] = useState(null); // id du compte dont la messagerie est chargée
+  const compteMessagerie = modeServeur && compteCourant ? compteCourant : null;
+  useEffect(() => {
+    if (!compteMessagerie) return undefined;
+    let actif = true;
+    const charger = (premiere) => apiMessagerie().then((r) => {
+      if (!actif) return;
+      if (r.ok || premiere) setStoreData((d) => ({ ...d, conversations: r.conversations || [] }));
+      if (premiere) {
+        if (!r.ok) notify(r.erreur || "Chargement des messages impossible pour le moment.", "info");
+        setMessagerieChargee(compteMessagerie.id);
+      }
+    });
+    charger(true);
+    const minuteur = setInterval(() => { if (document.visibilityState === "visible") charger(false); }, 60000);
+    return () => { actif = false; clearInterval(minuteur); };
+  }, [compteMessagerie?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attenteDonnees = (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id);
 
   const storeApi = React.useMemo(() => ({
     data: storeData,
@@ -12182,8 +12246,8 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
           onNavigate={navigate}
           user={currentUser}
           breadcrumb={breadcrumb}
-          badges={BADGES[espace]}
-          todos={todos}
+          badges={attenteDonnees ? {} : BADGES[espace]}
+          todos={attenteDonnees ? [] : todos}
         >
           {renderContent()}
           {upgrade && <UpgradeModal reasonKey={upgrade} onClose={() => setUpgrade(null)} onNavigate={navigate} />}
