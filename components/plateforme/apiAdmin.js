@@ -156,3 +156,23 @@ export async function apiEnvoyerEtape(etape, valeur, fichier) {
     return { ok: false, erreur: HORS_LIGNE };
   }
 }
+
+/* ---------- Cap Métier et mentorat (étape 6) ---------- */
+
+/** Cap Métier de l’espace connecté (jeune, mentor, admin). */
+export const apiCap = () => appeler('/api/espace/cap');
+
+/** Parcours d’un jeune (selon le rôle). → { ok, jeune, gouts, ateliers } */
+export const apiModifierJeune = (cle, modif) => appeler(`/api/cap/jeunes/${encodeURIComponent(cle)}`, { method: 'PATCH', corps: { modif } });
+
+/** Séance : demander (jeune) ou programmer (mentor). → { ok, seance } */
+export const apiCreerSeance = (seance) => appeler('/api/cap/seances', { method: 'POST', corps: seance });
+
+/** Séance : accepter, refuser ou annuler. → { ok, seance } */
+export const apiStatutSeance = (id, statut) => appeler(`/api/cap/seances/${encodeURIComponent(id)}`, { method: 'PATCH', corps: { statut } });
+
+/** Mentor : compte rendu. → { ok, note } */
+export const apiAjouterNote = (mentoreId, note) => appeler('/api/cap/notes', { method: 'POST', corps: { mentoreId, note } });
+
+/** Mentor : accepter de nouveaux mentorés. → { ok, disponible } */
+export const apiDisponibiliteMentor = (disponible) => appeler('/api/espace/cap', { method: 'PATCH', corps: { disponible } });

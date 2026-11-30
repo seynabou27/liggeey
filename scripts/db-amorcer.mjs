@@ -5,7 +5,8 @@
    - les conversations avec l’équipe et les notifications de l’admin (lib/fixtures/messagerie.mjs), créées une seule fois ;
    - les profils des personnages et les documents à vérifier (lib/fixtures/profils.mjs), créés une seule fois ;
    - les services, missions et avis des prestataires (lib/fixtures/prestations.mjs), créés une seule fois ;
-   - la régularisation (lib/fixtures/regularisation.mjs), créée une seule fois.
+   - la régularisation (lib/fixtures/regularisation.mjs), créée une seule fois ;
+   - Cap Métier et mentorat (lib/fixtures/cap.mjs), créés une seule fois.
    Mot de passe commun : MOT_DE_PASSE_TEST. Les comptes déjà présents sont laissés tels quels.
 
    npm run db:amorcer -- --reinitialiser : supprime puis recrée tous les comptes de test
@@ -28,6 +29,8 @@ import { construirePrestationsTest } from '../lib/fixtures/prestations.mjs';
 import { amorcerPrestations, supprimerPrestationsTest } from '../lib/serveur/prestations.mjs';
 import { construireRegularisationTest } from '../lib/fixtures/regularisation.mjs';
 import { amorcerRegularisation, supprimerRegularisationTest } from '../lib/serveur/regularisation.mjs';
+import { construireCapTest, JEUNES_CAP_INITIAL, SEANCES_INITIAL } from '../lib/fixtures/cap.mjs';
+import { amorcerCap, supprimerCapTest } from '../lib/serveur/cap.mjs';
 
 if (process.env.VERCEL_ENV === 'production' || (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview')) {
   console.error('Données de test refusées en production.');
@@ -46,11 +49,13 @@ try {
     await supprimerProfilsTest(db);
     await supprimerPrestationsTest(db);
     await supprimerRegularisationTest(db);
+    await supprimerCapTest(db, { clesJeunes: JEUNES_CAP_INITIAL.map((j) => j.id), clesMentores: SEANCES_INITIAL.map((x) => x.mentoreId) });
   }
 
   // Anciens comptes de démonstration (demo-…@liggeey.sn), remplacés par les comptes de test.
   const conditions = [like(utilisateurs.email, 'demo-%@liggeey.sn')];
-  if (reinitialiser) conditions.push(like(utilisateurs.email, `%@${DOMAINE_TEST}`));
+  // Comptes de test : e-mail @test.liggeey.sn, ou numéro de la plage fictive +221 33 000 … (jeunes sans e-mail).
+  if (reinitialiser) conditions.push(like(utilisateurs.email, `%@${DOMAINE_TEST}`), like(utilisateurs.telephone, '+22133000%'));
   const supprimes = await db.delete(utilisateurs).where(or(...conditions)).returning({ id: utilisateurs.id });
   if (supprimes.length) console.log(`  ${supprimes.length} compte(s) supprimé(s) avant création`);
 
@@ -82,6 +87,8 @@ try {
   console.log(ps.services ? `${ps.services} services, ${ps.missions} missions et ${ps.avis} avis créés.` : 'Services et missions de test déjà présents.');
   const rg = await amorcerRegularisation(db, construireRegularisationTest());
   console.log(rg ? `${rg} étapes de régularisation créées.` : 'Régularisation de test déjà présente.');
+  const cap = await amorcerCap(db, construireCapTest());
+  console.log(cap.jeunes ? `${cap.jeunes} jeunes Cap Métier, ${cap.seances} séances et ${cap.notes} comptes rendus créés.` : 'Cap Métier de test déjà présent.');
   console.log(`Mot de passe de tous les comptes de test : ${MOT_DE_PASSE_TEST}`);
 } catch (erreur) {
   console.error('Échec :', erreur);

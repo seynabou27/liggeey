@@ -127,7 +127,8 @@ import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, ap
   apiMessagerie, apiEnvoyerMessage, apiMessagesLus, apiRepondreConversation, apiModifierConversation, apiNotifications, apiNotificationsLues,
   apiProfil, apiModifierProfil, apiEnvoyerFichier,
   apiPrestations, apiCreerService, apiModifierService, apiArchiverService, apiRepondreMission, apiRechercherPrestataires, apiProposerMission,
-  apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape } from "./apiAdmin";
+  apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
+  apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
   PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
@@ -136,6 +137,8 @@ import {
 import { SERVICES_INITIAL, MISSIONS_INITIAL, REVIEWS_DATA, PORTFOLIO_REALISATIONS, SERVICES_ADMIN_INITIAL, MISSIONS_ADMIN_INITIAL } from "@/lib/fixtures/prestations.mjs";
 import { PRESTATAIRES_SEARCH, PREMIUM_PRESTATAIRES, PRESTATAIRES_REGULARISES } from "@/lib/fixtures/recherche.mjs";
 import { REGUL_STEPS_INITIAL, REGUL_DEMANDES_AUTRES } from "@/lib/fixtures/regularisation.mjs";
+import { MENTORS, JEUNES_CAP_INITIAL, NOTES_MENTORAT_INITIAL, SEANCES_INITIAL } from "@/lib/fixtures/cap.mjs";
+import { ETAPES_CAP, ATELIERS_CAP, FORMATS_SEANCE, FORMATS_SEANCE_MINEUR, HEURES_SEANCE } from "@/lib/cap.mjs";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -3023,28 +3026,6 @@ function FormationsScreen({ initialTab, dataset, userName }) {
 
 /* ---------- Screen 9 : Mentors ---------- */
 
-const MENTORS = [
-  { id: "cheikh-fall", nom: "Cheikh Fall", role: "Responsable RH", exp: 12, photo: "/images/plateforme/portraits/cheikh-fall-cadre.jpg", tagline: "Accompagne des jeunes diplômés depuis 8 ans sur la préparation aux entretiens et la construction de parcours.", competences: ["Préparation entretien", "Rédaction CV", "Orientation professionnelle", "Négociation salariale", "Personal branding", "Réseautage", "Gestion du stress", "Prise de parole"], stats: { mentores: 24, note: "4,8/5", anciennete: "3 ans", heures: 156 }, historique: [
-      { date: "30 juillet 2026", note: "Simulation d’entretien pour le poste de Chargée de clientèle chez Ndiambour Télécom. Point à travailler : structurer les réponses avec la méthode STAR." },
-      { date: "18 juillet 2026", note: "Relecture du CV : mise en avant des compétences Excel et suppression des expériences non pertinentes." },
-      { date: "2 juillet 2026", note: "Premier échange : définition des secteurs ciblés (banque, télécoms) et du rythme de candidatures." },
-    ], documents: [
-      { nom: "Guide de préparation aux entretiens.pdf", meta: "PDF · 15 mars 2026" },
-      { nom: "Template CV professionnel.docx", meta: "DOCX · 2 avril 2026" },
-      { nom: "Liste des entreprises qui recrutent.xlsx", meta: "XLSX · 20 juin 2026" },
-    ], prochainRdv: "Jeudi 11 août 2026 · 15 h – 16 h" },
-  { id: "aminata-ndiaye", nom: "Aminata Ndiaye", role: "Directrice marketing", exp: 15, photo: "/images/plateforme/portraits/aminata-ndiaye-cadre.jpg" },
-  { id: "moussa-diop", nom: "Moussa Diop", role: "Ingénieur logiciel", exp: 10, photo: "/images/plateforme/portraits/moussa-diop-cadre.jpg" },
-  { id: "fatou-sarr", nom: "Fatou Sarr", role: "Consultante finance", exp: 18, photo: "/images/plateforme/portraits/fatou-sarr-cadre.jpg" },
-  { id: "ousmane-ba", nom: "Ousmane Ba", role: "Chef de projet", exp: 8, photo: "/images/plateforme/portraits/ousmane-ba-cadre.jpg" },
-  { id: "mariama-sow", nom: "Mariama Sow", role: "Avocate d’affaires", exp: 14, photo: "/images/plateforme/portraits/mariama-sow-cadre.jpg" },
-  { id: "ibrahima-diallo", nom: "Ibrahima Diallo", role: "Architecte", exp: 20, photo: "/images/plateforme/portraits/ibrahima-diallo-cadre.jpg" },
-  { id: "aissatou-dia", nom: "Aissatou Dia", role: "Data scientist", exp: 7, photo: "/images/plateforme/portraits/aissatou-dia-cadre.jpg" },
-  { id: "papa-seck", nom: "Papa Seck", role: "Entrepreneur", exp: 16, photo: "/images/plateforme/portraits/papa-seck-cadre.jpg" },
-  { id: "khady-toure", nom: "Khady Touré", role: "Journaliste", exp: 11, photo: "/images/plateforme/portraits/khady-toure-cadre.jpg" },
-  { id: "babacar-niang", nom: "Babacar Niang", role: "Médecin", exp: 22, photo: "/images/plateforme/portraits/babacar-niang-cadre.jpg" },
-  { id: "ndeye-mbaye", nom: "Ndèye Mbaye", role: "Comptable", exp: 9, photo: "/images/plateforme/portraits/ndeye-mbaye-cadre.jpg" },
-];
 
 function initials(name) {
   return name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
@@ -10587,26 +10568,8 @@ function InfoField({ label, value }) {
 const MENTOR_CONNECTE = MENTORS[0]; // Cheikh Fall : le mentor de l’espace mentor de démo
 const JEUNE_CONNECTE_ID = "mame-diarra-sene"; // la jeune de l’espace Cap Métier de démo
 
-const ETAPES_CAP = [
-  { id: "bilan", label: "Bilan d’orientation", texte: "Ce que vous aimez, vos forces, vos contraintes." },
-  { id: "piste", label: "Choix d’une piste métier", texte: "Un ou deux métiers à explorer." },
-  { id: "decouverte", label: "Découverte et formation", texte: "Ateliers, rencontres avec des professionnels, bases du métier." },
-  { id: "apprentissage", label: "Apprentissage ou stage", texte: "Apprendre auprès d’un professionnel, possible dès 15 ans." },
-  { id: "projet", label: "Projet prêt", texte: "Vers l’emploi ou une activité à son compte, à partir de 18 ans." },
-];
 
-const FORMATS_SEANCE = ["Visio", "Téléphone", "Au bureau de Dakar", "En groupe, au bureau de Dakar"];
-const FORMATS_SEANCE_MINEUR = ["Au bureau de Dakar", "En groupe, au bureau de Dakar"];
-const HEURES_SEANCE = ["10 h", "14 h", "16 h", "18 h"];
 
-const JEUNES_CAP_INITIAL = [
-  { id: "mame-diarra-sene", nom: "Mame Diarra Sène", naissance: "2010-03-12", ville: "Pikine", telephone: "+221 77 000 11 22", parent: { nom: "Ndèye Sène", lien: "Mère", telephone: "+221 77 000 12 34", accord: "Confirmé" }, etape: 2, piste: "Couture et stylisme", mentorId: "cheikh-fall", souhait: "", inscription: "2 septembre 2026", objectifs: ["Choisir entre la couture et la coiffure", "Trouver un atelier d’apprentissage à Pikine"] },
-  { id: "serigne-mbaye", nom: "Serigne Mbaye", naissance: "2004-01-15", ville: "Dakar, Médina", telephone: "+221 78 000 22 33", parent: null, etape: 3, piste: "Électricité bâtiment", mentorId: "cheikh-fall", souhait: "", inscription: "10 juin 2026", objectifs: ["Terminer l’apprentissage chez un électricien de la Médina", "Préparer un CV pour les entreprises du BTP"] },
-  { id: "ousmane-diatta", nom: "Ousmane Diatta", naissance: "2007-06-02", ville: "Ziguinchor", telephone: "+221 76 000 33 44", parent: null, etape: 1, piste: "Mécanique auto et moto", mentorId: null, souhait: "Un professionnel de la mécanique ou du froid", inscription: "28 septembre 2026", objectifs: [] },
-  { id: "fatoumata-kane", nom: "Fatoumata Kane", naissance: "2009-11-20", ville: "Thiès", telephone: "+221 77 000 44 55", parent: { nom: "Abdou Kane", lien: "Père", telephone: "+221 77 000 45 67", accord: "En attente" }, etape: 0, piste: "", mentorId: null, souhait: "Quelqu’un qui travaille dans la santé", inscription: "12 octobre 2026", objectifs: [] },
-  { id: "lamine-badji", nom: "Lamine Badji", naissance: "2008-02-28", ville: "Kaolack", telephone: "+221 70 000 55 66", parent: null, etape: 0, piste: "", mentorId: null, souhait: "Quelqu’un qui connaît l’agriculture", inscription: "8 octobre 2026", objectifs: [] },
-  { id: "aicha-faye", nom: "Aïcha Faye", naissance: "2006-09-05", ville: "Rufisque", telephone: "+221 76 000 66 77", parent: null, etape: 4, piste: "Cuisine et pâtisserie", mentorId: "aminata-ndiaye", souhait: "", inscription: "3 mars 2026", objectifs: ["Ouvrir l’espace chercheur d’emploi", "Postuler dans les pâtisseries de Rufisque et de Dakar"] },
-];
 
 /* Chercheurs d’emploi suivis par le mentor connecté (en plus des jeunes Cap Métier) */
 const MENTORES_CHERCHEURS = [
@@ -10614,28 +10577,8 @@ const MENTORES_CHERCHEURS = [
   { id: "pape-ndiaye", nom: "Pape Ndiaye", parcours: "Jeune diplômé en comptabilité", ville: "Dakar, Grand Yoff", objectif: "Trouver un premier poste d’assistant comptable", depuis: "15 septembre 2026", candidatures: [{ poste: "Assistant comptable", entreprise: "Cabinet Diop & Associés", date: "5 octobre 2026", statut: "Vue par le recruteur" }] },
 ];
 
-const NOTES_MENTORAT_INITIAL = {
-  "absatou-diallo": MENTORS[0].historique,
-  "mame-diarra-sene": [
-    { date: "3 octobre 2026", note: "Atelier découverte couture, en groupe : très motivée, à l’aise avec la machine. Prochaine étape : rencontrer une couturière de Pikine qui prend des apprentis." },
-    { date: "19 septembre 2026", note: "Bilan d’orientation au bureau, avec sa mère : intérêt pour la couture et la coiffure. Elle veut continuer les cours du soir." },
-  ],
-  "serigne-mbaye": [{ date: "6 octobre 2026", note: "Point d’étape : l’apprentissage se passe bien. Il note chaque chantier pour préparer son CV." }],
-};
 
-const SEANCES_INITIAL = [
-  { id: "se1", mentoreId: "absatou-diallo", date: "2026-10-16", heure: "16 h", format: "Visio", statut: "Confirmée" }, // même créneau que le « prochain coaching » vu par Absatou (nextSlots)
-  { id: "se2", mentoreId: "mame-diarra-sene", date: "2026-10-17", heure: "10 h", format: "En groupe, au bureau de Dakar", statut: "Confirmée" },
-  { id: "se3", mentoreId: "serigne-mbaye", date: "2026-10-20", heure: "18 h", format: "Visio", statut: "Demandée", message: "Je voudrais qu’on travaille mon CV ensemble." },
-  { id: "se4", mentoreId: "pape-ndiaye", date: "2026-10-22", heure: "16 h", format: "Téléphone", statut: "Demandée", message: "Préparer mon entretien au cabinet Diop & Associés." },
-];
 
-const ATELIERS_CAP = [
-  { id: "at-couture", titre: "Découvrir la couture", lieu: "Bureau LIGGEEY, Dakar", date: "2026-10-24", heure: "10 h – 12 h", places: 12, texte: "Prendre en main une machine à coudre et réaliser une première pièce simple." },
-  { id: "at-numerique", titre: "Les métiers du numérique", lieu: "En ligne", date: "2026-10-28", heure: "16 h – 17 h", places: 30, texte: "Graphisme, réseaux sociaux, maintenance informatique : qui fait quoi, et comment s’y former ?" },
-  { id: "at-cuisine", titre: "Cuisine et pâtisserie", lieu: "Bureau LIGGEEY, Dakar", date: "2026-11-07", heure: "10 h – 12 h", places: 10, texte: "Rencontrer une pâtissière et découvrir le travail en cuisine." },
-  { id: "at-electricite", titre: "Électricité : le métier et la sécurité", lieu: "Bureau LIGGEEY, Dakar", date: "2026-11-14", heure: "10 h – 12 h", places: 12, texte: "Comprendre le métier, ses risques et les règles de sécurité.", noteMineur: "Avant 18 ans : démonstration seulement, sans manipulation." },
-];
 
 const GOUTS_ORIENTATION = [
   { id: "mains", label: "Travailler avec mes mains" },
@@ -10755,11 +10698,47 @@ function NoteMineur({ children }) {
   );
 }
 
+/* Avec le serveur (étape 6), le composant racine charge /api/espace/cap : « cap-moi » (le jeune connecté),
+   « cap-mentor-moi » (le mentor connecté), « cap-mentors » (les vrais mentors, en plus de ceux de démo).
+   Chaque modification passe par l’API ; en cas d’échec, l’écran revient à l’état précédent. */
 function useJeuneConnecte() {
+  const serveur = React.useContext(ServeurContext);
   const [jeunes, setJeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
-  const moi = jeunes.find((j) => j.id === JEUNE_CONNECTE_ID) || jeunes[0];
-  const majMoi = (patch) => setJeunes((l) => l.map((j) => (j.id === moi.id ? { ...j, ...(typeof patch === "function" ? patch(j) : patch) } : j)));
+  const [moiId] = useStore("cap-moi", JEUNE_CONNECTE_ID);
+  const moi = jeunes.find((j) => j.id === moiId) || jeunes[0];
+  const majMoi = (patch) => {
+    const p = typeof patch === "function" ? patch(moi) : patch;
+    setJeunes((l) => l.map((j) => (j.id === moi.id ? { ...j, ...p } : j)));
+    if (serveur) apiModifierJeune(moi.id, p).then((r) => { if (!r.ok) { setJeunes((l) => l.map((j) => (j.id === moi.id ? moi : j))); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  };
   return { moi, majMoi, jeunes };
+}
+
+/** Mentors de démo (MENTORS), plus les vrais mentors avec le serveur. */
+function useMentors() {
+  const [autres] = useStore("cap-mentors", []);
+  return autres.length ? [...MENTORS, ...autres.filter((a) => !MENTORS.some((m) => m.id === a.id))] : MENTORS;
+}
+const mentorParId = (liste, id) => (id ? liste.find((m) => m.id === id) : undefined);
+
+/** Mentor connecté : celui de démo (Cheikh Fall), ou le vrai compte avec le serveur. */
+function useMentorConnecte() {
+  const [moi] = useStore("cap-mentor-moi", null);
+  return (moi && (MENTORS.find((m) => m.id === moi.id) || moi)) || MENTOR_CONNECTE;
+}
+
+/* Enregistre une liste du jeune (goûts, ateliers) dans son parcours, avec retour en arrière si l’API refuse. */
+function useListeJeune(cle, initial, champ) {
+  const serveur = React.useContext(ServeurContext);
+  const { moi } = useJeuneConnecte();
+  const [valeur, setValeur] = useStore(cle, initial);
+  const definir = (fn) => {
+    const avant = valeur;
+    const apres = typeof fn === "function" ? fn(valeur) : fn;
+    setValeur(apres);
+    if (serveur) apiModifierJeune(moi.id, { [champ]: apres }).then((r) => { if (!r.ok) { setValeur(avant); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  };
+  return [valeur, definir];
 }
 
 /* ---------- Cap Métier (jeune) : mon parcours ---------- */
@@ -10767,7 +10746,7 @@ function useJeuneConnecte() {
 function CapParcoursScreen({ onNavigate, todos }) {
   const { moi } = useJeuneConnecte();
   const [seances] = useStore("mentorat-seances", SEANCES_INITIAL);
-  const mentor = MENTORS.find((m) => m.id === moi.mentorId);
+  const mentor = mentorParId(useMentors(), moi.mentorId);
   const prochaine = seances.filter((s) => s.mentoreId === moi.id && s.statut === "Confirmée").sort(parDate)[0];
   const mineur = estMineur(moi);
   const progression = Math.round((moi.etape / (ETAPES_CAP.length - 1)) * 100);
@@ -10838,7 +10817,7 @@ function CapParcoursScreen({ onNavigate, todos }) {
 
 function CapOrientationScreen({ onNavigate }) {
   const { moi, majMoi } = useJeuneConnecte();
-  const [gouts, setGouts] = useStore("cap-orientation", ["mains", "creer"]);
+  const [gouts, setGouts] = useListeJeune("cap-orientation", ["mains", "creer"], "gouts");
   const mineur = estMineur(moi);
   const pistes = PISTES_METIER.map((p) => ({ ...p, score: p.gouts.filter((g) => gouts.includes(g)).length }))
     .filter((p) => p.score > 0)
@@ -10914,7 +10893,7 @@ function CapOrientationScreen({ onNavigate }) {
 
 function CapAteliersScreen() {
   const { moi } = useJeuneConnecte();
-  const [inscrits, setInscrits] = useStore("cap-ateliers", ["at-couture"]);
+  const [inscrits, setInscrits] = useListeJeune("cap-ateliers", ["at-couture"], "ateliers");
   const [vue, setVue] = useState("tous");
   const [query, setQuery] = useState("");
   const mineur = estMineur(moi);
@@ -11077,11 +11056,12 @@ function ListeSeances({ seances, jeunes, avecNom = false, actions }) {
 }
 
 function CapMentorScreen() {
+  const serveur = React.useContext(ServeurContext);
   const { moi, majMoi } = useJeuneConnecte();
   const [seances, setSeances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const [notes] = useStore("mentorat-notes", NOTES_MENTORAT_INITIAL);
   const [souhait, setSouhait] = useState(moi.souhait || "");
-  const mentor = MENTORS.find((m) => m.id === moi.mentorId);
+  const mentor = mentorParId(useMentors(), moi.mentorId);
   const mineur = estMineur(moi);
   const mesSeances = seances.filter((s) => s.mentoreId === moi.id && ["Confirmée", "Demandée"].includes(s.statut)).sort(parDate);
   const mesNotes = notes[moi.id] || [];
@@ -11127,8 +11107,13 @@ function CapMentorScreen() {
             <DemandeSeanceForm
               mineur={mineur}
               onEnvoyer={(s) => {
-                setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: moi.id, statut: "Demandée", ...s }]);
-                notify(mineur ? `Demande envoyée à ${mentor.nom}. Votre parent ou tuteur est prévenu par SMS.` : `Demande envoyée à ${mentor.nom}.`);
+                const avertir = () => notify(mineur ? `Demande envoyée à ${mentor.nom}. Votre parent ou tuteur est prévenu par SMS.` : `Demande envoyée à ${mentor.nom}.`);
+                if (!serveur) { setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: moi.id, statut: "Demandée", ...s }]); avertir(); return; }
+                apiCreerSeance({ ...s, mentoreId: moi.id }).then((r) => {
+                  if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+                  setSeances((l) => [...l, r.seance]);
+                  avertir();
+                });
               }}
             />
           </App.Carte>
@@ -11179,7 +11164,7 @@ function CapProfilScreen({ onNavigate = () => {} }) {
   const age = ageAu(moi.naissance);
   const mineur = age < AGE_MAJORITE;
   const naissance = dateFr(new Date(`${moi.naissance}T12:00:00`));
-  const mentor = MENTORS.find((m) => m.id === moi.mentorId);
+  const mentor = mentorParId(useMentors(), moi.mentorId);
   const mesAteliers = ATELIERS_CAP.filter((a) => inscrits.includes(a.id));
   const mesSeances = seances.filter((s) => s.mentoreId === moi.id && ["Confirmée", "Demandée"].includes(s.statut));
   const mesNotes = notes[moi.id] || [];
@@ -11297,6 +11282,7 @@ function CapProfilScreen({ onNavigate = () => {} }) {
 /* ---------- Espace mentor : tableau de bord ---------- */
 
 function MentorDashboardScreen({ onNavigate, todos }) {
+  const MENTOR_CONNECTE = useMentorConnecte();
   const [jeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
   const [seances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const mentores = mentoresDe(MENTOR_CONNECTE.id, jeunes);
@@ -11368,13 +11354,24 @@ function MentoreDetail({ mentore, onBack }) {
   const prenom = mentore.nom.split(" ")[0];
   const sesNotes = notes[mentore.id] || [];
   const sesSeances = seances.filter((s) => s.mentoreId === mentore.id).sort(parDate);
-  const majJeune = (patch) => setJeunes((l) => l.map((j) => (j.id === mentore.id ? { ...j, ...patch } : j)));
+  const serveur = React.useContext(ServeurContext);
+  const majJeune = (patch) => {
+    const avant = jeune;
+    setJeunes((l) => l.map((j) => (j.id === mentore.id ? { ...j, ...patch } : j)));
+    if (serveur) apiModifierJeune(mentore.id, patch).then((r) => { if (!r.ok) { setJeunes((l) => l.map((j) => (j.id === mentore.id ? avant : j))); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  };
   const ville = mentore.mineur ? "Masquée" : (jeune || mentore.chercheur).ville;
   const depuis = jeune ? jeune.inscription : mentore.chercheur.depuis;
 
-  function ajouterNote() {
+  async function ajouterNote() {
     if (!brouillon.trim()) return;
-    setNotes((n) => ({ ...n, [mentore.id]: [{ date: dateDuJourLongue(), note: brouillon.trim() }, ...(n[mentore.id] || [])] }));
+    let note = { date: dateDuJourLongue(), note: brouillon.trim() };
+    if (serveur) {
+      const r = await apiAjouterNote(mentore.id, brouillon.trim());
+      if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+      note = r.note;
+    }
+    setNotes((n) => ({ ...n, [mentore.id]: [note, ...(n[mentore.id] || [])] }));
     setBrouillon("");
     notify(`Compte rendu enregistré. ${prenom} peut le lire dans son espace.`);
   }
@@ -11491,6 +11488,7 @@ function MentoreDetail({ mentore, onBack }) {
 }
 
 function MentoresScreen({ initialId }) {
+  const MENTOR_CONNECTE = useMentorConnecte();
   const [jeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
   const mentores = mentoresDe(MENTOR_CONNECTE.id, jeunes);
   const [selectedId, setSelectedId] = useState(initialId || null);
@@ -11567,6 +11565,7 @@ function MentoresScreen({ initialId }) {
 /* ---------- Espace mentor : séances ---------- */
 
 function SeancesMentorScreen() {
+  const MENTOR_CONNECTE = useMentorConnecte();
   const [jeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
   const [seances, setSeances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const mentores = mentoresDe(MENTOR_CONNECTE.id, jeunes);
@@ -11577,7 +11576,12 @@ function SeancesMentorScreen() {
   const [onglet, setOnglet] = useState(demandes.length ? "demandes" : "avenir");
   const [pourId, setPourId] = useState(mentores[0]?.id || "");
   const pour = mentores.find((m) => m.id === pourId);
-  const statut = (id, s) => setSeances((l) => l.map((x) => (x.id === id ? { ...x, statut: s } : x)));
+  const serveur = React.useContext(ServeurContext);
+  const statut = (id, s) => {
+    const avant = seances.find((x) => x.id === id);
+    setSeances((l) => l.map((x) => (x.id === id ? { ...x, statut: s } : x)));
+    if (serveur) apiStatutSeance(id, s).then((r) => { if (!r.ok) { setSeances((l) => l.map((x) => (x.id === id ? avant : x))); notify(r.erreur || "Modification impossible pour le moment.", "info"); } });
+  };
   const liste = onglet === "demandes" ? demandes : aVenir;
   const pagination = usePaginationListe(liste);
 
@@ -11651,8 +11655,13 @@ function SeancesMentorScreen() {
                 avecMessage={false}
                 libelle="Programmer la séance"
                 onEnvoyer={(s) => {
-                  setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: pour.id, statut: "Confirmée", ...s }]);
-                  notify(pour.mineur ? `Séance programmée. ${pour.nom.split(" ")[0]} et son parent ou tuteur sont prévenus.` : `Séance programmée. ${pour.nom.split(" ")[0]} est prévenu.`);
+                  const avertir = () => notify(pour.mineur ? `Séance programmée. ${pour.nom.split(" ")[0]} et son parent ou tuteur sont prévenus.` : `Séance programmée. ${pour.nom.split(" ")[0]} est prévenu.`);
+                  if (!serveur) { setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: pour.id, statut: "Confirmée", ...s }]); avertir(); return; }
+                  apiCreerSeance({ ...s, mentoreId: pour.id }).then((r) => {
+                    if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+                    setSeances((l) => [...l, r.seance]);
+                    avertir();
+                  });
                 }}
               />
             )}
@@ -11666,7 +11675,13 @@ function SeancesMentorScreen() {
 /* ---------- Espace mentor : mon profil ---------- */
 
 function MentorProfilScreen({ onNavigate = () => {} }) {
-  const [disponible, setDisponible] = useStore("mentor-disponible", true);
+  const MENTOR_CONNECTE = useMentorConnecte();
+  const serveur = React.useContext(ServeurContext);
+  const [disponible, setDisponibleLocal] = useStore("mentor-disponible", true);
+  const setDisponible = (v) => {
+    setDisponibleLocal(v);
+    if (serveur) apiDisponibiliteMentor(v).then((r) => { if (!r.ok) { setDisponibleLocal(!v); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  };
   const [jeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
   const [seances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const [notes] = useStore("mentorat-notes", NOTES_MENTORAT_INITIAL);
@@ -11750,6 +11765,7 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
 /* ---------- Admin : Cap Métier (attribution des mentors, accords parentaux) ---------- */
 
 function CapMetierAdminDetail({ jeune, onBack, maj }) {
+  const MENTORS = useMentors();
   const [mentorId, setMentorId] = useState(jeune.mentorId || "");
   const age = ageAu(jeune.naissance);
   const mineur = age < AGE_MAJORITE;
@@ -11824,13 +11840,26 @@ function CapMetierAdminDetail({ jeune, onBack, maj }) {
 }
 
 function CapMetierAdminScreen() {
+  const serveur = React.useContext(ServeurContext);
+  const MENTORS = useMentors();
   const [jeunes, setJeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
+  /* Avec le serveur : attribution du mentor et accord parental enregistrés (le jeune et le mentor sont prévenus). */
+  function majJeune(id, patch) {
+    const avant = jeunes.find((j) => j.id === id);
+    setJeunes((l) => l.map((j) => (j.id === id ? { ...j, ...patch } : j)));
+    if (!serveur) return;
+    const modif = { ...("mentorId" in patch ? { mentorId: patch.mentorId } : {}), ...(patch.parent?.accord === "Confirmé" ? { parentAccord: "Confirmé" } : {}) };
+    apiModifierJeune(id, modif).then((r) => {
+      if (r.ok) setJeunes((l) => l.map((j) => (j.id === id ? r.jeune : j)));
+      else { setJeunes((l) => l.map((j) => (j.id === id ? avant : j))); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); }
+    });
+  }
   const [filtre, setFiltre] = useState("tous");
   const [selectedId, setSelectedId] = useState(null);
   const selected = jeunes.find((j) => j.id === selectedId);
 
   if (selected) {
-    return <CapMetierAdminDetail key={selected.id} jeune={selected} onBack={() => setSelectedId(null)} maj={(patch) => setJeunes((l) => l.map((j) => (j.id === selected.id ? { ...j, ...patch } : j)))} />;
+    return <CapMetierAdminDetail key={selected.id} jeune={selected} onBack={() => setSelectedId(null)} maj={(patch) => majJeune(selected.id, patch)} />;
   }
 
   const FILTRES = {
@@ -11912,7 +11941,8 @@ function decodeState(text) {
   return JSON.parse(text, (k, v) => (v === "__INF__" ? Infinity : v));
 }
 /** Mémoires remplies par le serveur, jamais sauvegardées dans le navigateur en mode serveur. */
-const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire", "regul-choix", "regul-autres"];
+const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire", "regul-choix", "regul-autres",
+  "cap-jeunes", "mentorat-seances", "mentorat-notes", "cap-moi", "cap-orientation", "cap-ateliers", "cap-mentor-moi", "mentor-disponible", "cap-mentors"];
 function loadSnapshot() {
   try {
     const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
@@ -12295,7 +12325,30 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     });
     return () => { actif = false; };
   }, [compteRegul?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const attenteDonnees = (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id)
+  /* Cap Métier et mentorat (étape 6) : jeune, mentor et admin. */
+  const [capCharge, setCapCharge] = useState(null);
+  const compteCap = modeServeur && compteCourant && ["jeune", "mentor", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteCap) return undefined;
+    let actif = true;
+    apiCap().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement de Cap Métier impossible pour le moment.", "info");
+      const p = compteCap.profil;
+      setStoreData((d) => ({
+        ...d,
+        "cap-jeunes": r.jeunes || [],
+        "mentorat-seances": r.seances || [],
+        "mentorat-notes": r.notes || {},
+        "cap-mentors": r.mentors || [],
+        ...(p === "jeune" ? { "cap-moi": r.moi ?? null, "cap-orientation": r.gouts || [], "cap-ateliers": r.ateliers || [] } : {}),
+        ...(p === "mentor" ? { "cap-mentor-moi": r.mentorMoi ?? null, "mentor-disponible": r.disponible !== false } : {}),
+      }));
+      setCapCharge(compteCap.id);
+    });
+    return () => { actif = false; };
+  }, [compteCap?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attenteDonnees = (!!compteCap && capCharge !== compteCap.id) || (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id)
     || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id) || (!!comptePrestataire && prestationsChargees !== comptePrestataire.id)
     || (!!compteRegul && regulChargee !== compteRegul.id);
 
@@ -12383,10 +12436,13 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   /* Cap Métier et mentorat */
   const jeunesCap = readStore(storeData, "cap-jeunes", JEUNES_CAP_INITIAL);
   const seancesMentorat = readStore(storeData, "mentorat-seances", SEANCES_INITIAL);
-  const jeuneConnecte = jeunesCap.find((j) => j.id === JEUNE_CONNECTE_ID);
-  const mentorJeune = MENTORS.find((m) => m.id === jeuneConnecte?.mentorId);
-  const seanceJeune = seancesMentorat.filter((s) => s.mentoreId === JEUNE_CONNECTE_ID && s.statut === "Confirmée").sort(parDate)[0];
-  const idsMentores = new Set(mentoresDe(MENTOR_CONNECTE.id, jeunesCap).map((m) => m.id));
+  const jeuneMoiId = readStore(storeData, "cap-moi", JEUNE_CONNECTE_ID);
+  const mentorMoiId = readStore(storeData, "cap-mentor-moi", null)?.id ?? MENTOR_CONNECTE.id;
+  const tousMentors = [...MENTORS, ...readStore(storeData, "cap-mentors", [])];
+  const jeuneConnecte = jeunesCap.find((j) => j.id === jeuneMoiId);
+  const mentorJeune = mentorParId(tousMentors, jeuneConnecte?.mentorId);
+  const seanceJeune = seancesMentorat.filter((s) => s.mentoreId === jeuneMoiId && s.statut === "Confirmée").sort(parDate)[0];
+  const idsMentores = new Set(mentoresDe(mentorMoiId, jeunesCap).map((m) => m.id));
   const seancesMentor = seancesMentorat.filter((s) => idsMentores.has(s.mentoreId));
   const demandesSeance = seancesMentor.filter((s) => s.statut === "Demandée").length;
   const seanceMentor = seancesMentor.filter((s) => s.statut === "Confirmée").sort(parDate)[0];
