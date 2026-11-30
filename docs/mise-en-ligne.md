@@ -58,6 +58,9 @@ Dans **Settings › Environment Variables**, ajoutez les variables suivantes. Ch
 | `NEXT_PUBLIC_DEMO_OFFRES` | `false` : l'accueil affiche les offres actives de la base (ou « Les premières offres vérifiées arrivent… » s'il n'y en a pas) | `true` |
 | `FORM_WEBHOOK_URL` | l'adresse du script Google avec sa clé : voir [formulaires-gmail/README.md](formulaires-gmail/README.md) | vide |
 | `NEXT_PUBLIC_WAVE_PAYMENT_URL`, `NEXT_PUBLIC_OM_PAYMENT_URL` | liens marchands du Job Dating | vide |
+| `PAYTECH_API_KEY`, `PAYTECH_API_SECRET` | clés de l'espace marchand PayTech (paiement des formules) | clés de test, ou vide |
+| `PAYTECH_ENV` | `prod` (compte validé par PayTech) | `test` |
+| `PAIEMENTS_SIMULES` | ne pas mettre (le build s'arrête sinon) | `true` pour tester le parcours sans PayTech |
 | `APP_API_URL` | vide | vide |
 | `MIGRATIONS_AUTO` | ne pas mettre | `true` seulement avec une branche Neon par prévisualisation |
 
@@ -65,6 +68,22 @@ Dans **Settings › Environment Variables**, ajoutez les variables suivantes. Ch
 
 - Les variables qui commencent par `NEXT_PUBLIC_` sont figées au moment du build. Après en avoir changé une, relancez un déploiement : Deployments › ⋯ › **Redeploy**.
 - Sans `FORM_WEBHOOK_URL`, les demandes de contact et de démo ne sont écrites que dans les journaux de Vercel. Le build l'accepte, mais vous risquez de les manquer.
+
+### Paiement des formules (PayTech)
+
+Les formules Essentiel, Premium et Entreprise se paient par Wave ou Orange Money, via l'agrégateur sénégalais PayTech (un seul contrat pour les deux).
+
+1. Créez un compte marchand sur https://paytech.sn, puis copiez la clé API et la clé secrète (Paramètres › API) dans `PAYTECH_API_KEY` et `PAYTECH_API_SECRET`.
+2. Testez d'abord avec `PAYTECH_ENV=test` : PayTech débite alors 100 à 150 FCFA, quel que soit le prix de la formule.
+3. Pour passer en `prod`, PayTech demande l'activation du compte (e-mail à contact@paytech.sn, objet « Activation Compte PayTech », avec NINEA, pièce d'identité, registre du commerce, statuts, justificatif de domicile et téléphone).
+4. Rien à déclarer chez PayTech pour les adresses : chaque demande de paiement donne l'adresse de notification (`https://liggeey.sn/api/paiements/notification`) et la page de retour (« Abonnement »).
+
+À savoir :
+
+- la formule s'active à la réception de la notification de PayTech, vérifiée par sa signature (HMAC) ; la page de retour seule ne suffit pas ;
+- pas de prélèvement automatique avec Wave et Orange Money : trois jours avant la fin du mois payé, la personne reçoit un message dans « Messages » ; sans nouveau paiement, elle revient à l'Essentiel (offert pendant le pilote) ou, pour une entreprise, à « sans formule » ;
+- « Rembourser », dans l'écran « Abonnements » de l'admin, demande le remboursement à PayTech ;
+- sans clés PayTech en production, le paiement affiche « Le paiement en ligne n'est pas encore ouvert » et renvoie vers WhatsApp.
 
 ## 5. Déployer
 
@@ -101,6 +120,7 @@ DATABASE_URL="postgresql://…adresse directe…" ADMIN_NOM="Prénom Nom" ADMIN_
 - [ ] `/plateforme/connexion` : la connexion admin marche, et `admin@test.liggeey.sn` n'existe pas.
 - [ ] `/plateforme/admin/offres` ouvert sans être connecté renvoie vers la connexion.
 - [ ] Une inscription de test (chercheur) marche. Supprimez ensuite ce compte dans la base (Neon › Tables › `utilisateurs`).
+- [ ] Avec `PAYTECH_ENV=test`, un passage à Premium débite 100 à 150 FCFA, puis la formule s'active et un reçu arrive dans « Messages ». Remboursez-le depuis l'admin.
 - [ ] Le site se charge correctement sur un vrai téléphone, en 4G.
 
 ## Au quotidien

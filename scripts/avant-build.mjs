@@ -30,6 +30,12 @@ if (env === 'production') {
     erreurs.push('DONNEES_DE_TEST doit être vide : les comptes de test (mot de passe connu de tous) n’existent pas en production.');
   }
   if (vrai('NEXT_PUBLIC_PUB_EXEMPLE')) erreurs.push('NEXT_PUBLIC_PUB_EXEMPLE doit être à false : la bannière d’exemple est réservée aux tests.');
+  if (vrai('PAIEMENTS_SIMULES')) erreurs.push('PAIEMENTS_SIMULES doit être vide : en production, les abonnements se paient pour de vrai (PayTech).');
+  if (!process.env.PAYTECH_API_KEY || !process.env.PAYTECH_API_SECRET) {
+    avertissements.push('PAYTECH_API_KEY / PAYTECH_API_SECRET vides : le paiement des formules est fermé (message « pas encore ouvert »).');
+  } else if (process.env.PAYTECH_ENV !== 'prod') {
+    avertissements.push('PAYTECH_ENV n’est pas « prod » : PayTech débite 100 à 150 FCFA par paiement, quel que soit le prix de la formule.');
+  }
   if (!process.env.FORM_WEBHOOK_URL) {
     avertissements.push('FORM_WEBHOOK_URL vide : les demandes (contact, démo, Job Dating, newsletter) ne seront écrites que dans les journaux de Vercel.');
   }

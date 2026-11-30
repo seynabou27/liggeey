@@ -12,6 +12,9 @@
    - comptes réels (prop compte, ServeurContext) : connexion, inscription et déconnexion par l’API app/api/auth/…
      (components/plateforme/apiComptes.js) ; annuaire de l’admin par app/api/admin/… (apiAdmin.js).
      Sans la prop compte (Storybook), tout reste simulé.
+   - étape 7 : abonnements et paiements (PayTech, buildPlanApi avec serveur), suivi post-embauche (actionsSuivi,
+     refSuivi), coachings avec les mentors (coachingsFusionnes, onAction) ; constantes déplacées dans lib/abonnements.mjs,
+     lib/suivi.mjs et lib/fixtures/ (abonnements.mjs, suivi.mjs).
    Monté par components/plateforme/Plateforme.jsx sur /plateforme. */
 
 /* =====================================================================
@@ -128,7 +131,9 @@ import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, ap
   apiProfil, apiModifierProfil, apiEnvoyerFichier,
   apiPrestations, apiCreerService, apiModifierService, apiArchiverService, apiRepondreMission, apiRechercherPrestataires, apiProposerMission,
   apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
-  apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor } from "./apiAdmin";
+  apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor,
+  apiAbonnement, apiResilier, apiPayer, apiPaiement, apiAbonnementsAdmin, apiModifierAbonne, apiModifierTransaction, apiEnregistrerFormules,
+  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
   PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
@@ -139,6 +144,10 @@ import { PRESTATAIRES_SEARCH, PREMIUM_PRESTATAIRES, PRESTATAIRES_REGULARISES } f
 import { REGUL_STEPS_INITIAL, REGUL_DEMANDES_AUTRES } from "@/lib/fixtures/regularisation.mjs";
 import { MENTORS, JEUNES_CAP_INITIAL, NOTES_MENTORAT_INITIAL, SEANCES_INITIAL } from "@/lib/fixtures/cap.mjs";
 import { ETAPES_CAP, ATELIERS_CAP, FORMATS_SEANCE, FORMATS_SEANCE_MINEUR, HEURES_SEANCE } from "@/lib/cap.mjs";
+import { FORMULES_PAR_DEFAUT, FORMULE_SANS, formulesDepuisJson, formulesVersJson, numeroMobile } from "@/lib/abonnements.mjs";
+import { SUBS_INITIAL, USAGE_INITIAL, TRANSACTIONS_INITIAL, ABONNES_ADMIN_INITIAL, REVENUS_MOIS } from "@/lib/fixtures/abonnements.mjs";
+import { JALONS, DUREE_ESSAI, OBJECTIFS_INTEGRATION, CHECKIN_QUESTIONS, HUMEURS, TYPES_SIGNALEMENT, TYPES_SIGNALEMENT_ENTREPRISE } from "@/lib/suivi.mjs";
+import { EMBAUCHE_CHERCHEUR, SUIVI_CHERCHEUR_INITIAL, SIGNALEMENTS_INITIAL, RECRUES_INITIAL, PLACEMENTS_AUTRES } from "@/lib/fixtures/suivi.mjs";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -1514,9 +1523,9 @@ function EncartFormule({ onNavigate }) {
       <span className="mx-auto mb-3 inline-flex h-11 w-11 items-center justify-center rounded-full bg-marque text-sur-marque" aria-hidden="true">
         <Crown size={20} />
       </span>
-      <p className="text-sm font-semibold text-sur-sombre">Formule {currentPlan.nom}</p>
+      <p className="text-sm font-semibold text-sur-sombre">{planApi.sansFormule ? currentPlan.nom : `Formule ${currentPlan.nom}`}</p>
       <p className="mb-3 mt-1 text-xs text-sur-sombre-secondaire">
-        {upgradeTo ? `Passez ${upgradeTo.nom} pour être vu en priorité par les recruteurs.` : "Toutes les fonctions sont ouvertes."}
+        {planApi.sansFormule ? `Passez à la formule ${upgradeTo?.nom} pour publier sans limite.` : upgradeTo ? `Passez ${upgradeTo.nom} pour être vu en priorité par les recruteurs.` : "Toutes les fonctions sont ouvertes."}
       </p>
       <App.Bouton petit pleineLargeur variante={upgradeTo ? "principal" : "clair"} onClick={() => onNavigate("abonnement")}>
         {upgradeTo ? `Passer ${upgradeTo.nom}` : "Gérer ma formule"}
@@ -3156,15 +3165,33 @@ function MentorsScreen({ initialMentorId, dataset }) {
   const [coachings, setCoachings] = useStore(`coachings-${estPrestataire ? "p" : "c"}`, {});
   const [page, setPage] = useState(1);
   const ouvrir = (m) => { setSelected(m); window.scrollTo(0, 0); };
+  const serveur = React.useContext(ServeurContext);
+  const planApi = usePlan();
 
   if (selected) {
     const current = coachings[selected.id] || defaultCoachings(selected);
+    /* Avec le serveur : chaque action passe par l’API (formule Premium pour réserver), puis les coachings
+       sont recalculés à partir de la réponse (coachingsFusionnes). */
+    const onAction = serveur
+      ? async (action) => {
+          const r = await apiCoaching({ mentorId: selected.id, mentorNom: selected.nom, ...action });
+          if (!r.ok) {
+            if (r.raison && planApi) planApi.requestUpgrade(r.raison);
+            else notify(r.erreur || "Action impossible pour le moment.", "info");
+            return false;
+          }
+          setCoachings(coachingsDepuisServeur(BASE, r.coachings));
+          return true;
+        }
+      : null;
     return (
       <MentorDetail
         key={selected.id}
         mentor={selected}
         coachings={current}
         onUpdate={(fn) => setCoachings((c) => ({ ...c, [selected.id]: fn(c[selected.id] || defaultCoachings(selected)) }))}
+        onAction={onAction}
+        depuis={serveur?.compte && !estPersonnage(serveur.compte.email) ? new Date() : demoNow()}
         onBack={() => setSelected(null)}
       />
     );
@@ -8134,19 +8161,8 @@ function todayFr(offsetMonths = 0) {
   return dateFr(d);
 }
 
-const PLANS_INITIAL = {
-  chercheur: [
-    { id: "essentiel", nom: "Essentiel", prixMensuel: 1500, description: "Les fonctionnalités essentielles pour démarrer votre recherche.", limits: { candidatures: 5 }, features: {}, avantages: ["Profil complet et badge « Profil vérifié »", "Offres vérifiées", "5 candidatures par mois", "Suivi des candidatures", "Formations gratuites avec certificat"] },
-    { id: "premium", nom: "Premium", prixMensuel: 3000, recommande: true, description: "Pour aller plus loin : fonctionnalités avancées, mentorat, certaines formations.", limits: { candidatures: UNLIMITED }, features: { formationsPremium: true, mentorat: true, miseEnAvant: true }, avantages: ["Tout le Pack Essentiel", "Candidatures illimitées", "Profil mis en avant auprès des recruteurs", "Sessions de mentorat collectives", "Formations premium incluses", "Voir qui a consulté votre profil"] },
-  ],
-  prestataire: [
-    { id: "essentiel", nom: "Essentiel", prixMensuel: 1500, description: "Les fonctionnalités essentielles pour proposer vos services.", limits: { services: 10 }, features: {}, avantages: ["Profil complet et badge « Profil vérifié »", "Jusqu’à 10 services publiés", "Formations gratuites avec certificat", "Guide de formalisation en ligne"] },
-    { id: "premium", nom: "Premium", prixMensuel: 3000, recommande: true, description: "Pour aller plus loin : fonctionnalités avancées, mentorat, certaines formations.", limits: { services: UNLIMITED }, features: { formationsPremium: true, mentorat: true, contreOffre: true, badgePro: true, accompagnementRegularisation: true }, avantages: ["Tout le Pack Essentiel", "Services illimités", "Profil prioritaire et badge Premium", "Contre-propositions de tarif aux clients", "Sessions de mentorat collectives", "Formations premium incluses"] },
-  ],
-  entreprise: [
-    { id: "premium", nom: "Entreprise", prixMensuel: 40000, description: "Publication d’offres, sélection et short-list des profils par LIGGEEY.", limits: { offres: UNLIMITED }, features: { coordonnees: true, contactPrestataires: true, sponsoring: true }, avantages: ["Offres illimitées", "Sélection et short-list des profils par LIGGEEY", "Coordonnées et CV des candidats", "Contact direct et missions aux prestataires", "Offres sponsorisées en tête de liste"] },
-  ],
-};
+// Formules : lib/abonnements.mjs (FORMULES_PAR_DEFAUT), partagées avec le serveur.
+const PLANS_INITIAL = FORMULES_PAR_DEFAUT;
 
 const ESPACE_LABELS = { chercheur: "Chercheur d’emploi", prestataire: "Prestataire", entreprise: "Entreprise" };
 
@@ -8171,17 +8187,8 @@ const UPGRADE_REASONS = {
 
 const PREMIUM_FORMATIONS = new Set(["devweb", "excel", "leadership", "entrepreneuriat", "peinture-moderne", "soudure-tech", "solaire-pv"]);
 
-const SUBS_INITIAL = {
-  chercheur: { planId: "essentiel", cycle: "mensuel", moyen: "Wave", depuis: "1er septembre 2026", prochain: "1er novembre 2026" },
-  prestataire: { planId: "essentiel", cycle: "mensuel", moyen: "Orange Money", depuis: "15 août 2026", prochain: "15 octobre 2026" },
-  entreprise: { planId: "premium", cycle: "mensuel", moyen: "Wave", depuis: "3 septembre 2026", prochain: "3 novembre 2026" },
-};
 
-const USAGE_INITIAL = {
-  chercheur: { candidatures: 3 },
-  prestataire: { services: 9 },
-  entreprise: { offres: 0 },
-};
+// Abonnements de démonstration (SUBS_INITIAL, USAGE_INITIAL, TRANSACTIONS_INITIAL, ABONNES_ADMIN_INITIAL, REVENUS_MOIS) : lib/fixtures/abonnements.mjs.
 
 const PAYMENT_METHODS = [
   { id: "wave", nom: "Wave", couleur: "#1DC8F2", type: "mobile" },
@@ -8193,59 +8200,19 @@ function clientPaiement(espace, user) {
   return espace === "entreprise" ? user.role : user.name;
 }
 
-const TRANSACTIONS_INITIAL = [
-  { id: "t1", ref: "LIG-26-10-0418", date: "7 octobre 2026", client: "Ndiambour Télécom", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Orange Money", statut: "Payé" },
-  { id: "t2", ref: "LIG-26-10-0417", date: "6 octobre 2026", client: "Fatou Cissé", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Payé" },
-  { id: "t3", ref: "LIG-26-10-0415", date: "5 octobre 2026", client: "Moussa Diop", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Payé" },
-  { id: "t4", ref: "LIG-26-10-0411", date: "4 octobre 2026", client: "Eaux des Niayes", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Échoué" },
-  { id: "t11", ref: "LIG-26-10-0410", date: "3 octobre 2026", client: "Senegal Construction SARL", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
-  { id: "t5", ref: "LIG-26-10-0409", date: "3 octobre 2026", client: "Ibrahima Diallo", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Orange Money", statut: "Payé" },
-  { id: "t6", ref: "LIG-26-10-0402", date: "2 octobre 2026", client: "Aïcha Ndoye", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Orange Money", statut: "Payé" },
-  { id: "t12", ref: "LIG-26-10-0398", date: "1er octobre 2026", client: "Absatou Diallo", espace: "chercheur", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Wave", statut: "Payé" },
-  { id: "t7", ref: "LIG-26-10-0397", date: "1er octobre 2026", client: "Siggil Capital", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
-  { id: "t8", ref: "LIG-26-09-0388", date: "29 septembre 2026", client: "Khady Ndiaye", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Remboursé" },
-  { id: "t9", ref: "LIG-26-09-0381", date: "27 septembre 2026", client: "Ousmane Fall", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Échoué" },
-  { id: "t10", ref: "LIG-26-09-0376", date: "25 septembre 2026", client: "Dakar Bâtiment", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Orange Money", statut: "Payé" },
-  { id: "t13", ref: "LIG-26-09-0367", date: "15 septembre 2026", client: "Mamadou Ndiaye", espace: "prestataire", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Orange Money", statut: "Payé" },
-  { id: "t14", ref: "LIG-26-09-0352", date: "3 septembre 2026", client: "Senegal Construction SARL", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
-  { id: "t15", ref: "LIG-26-09-0348", date: "1er septembre 2026", client: "Absatou Diallo", espace: "chercheur", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Wave", statut: "Payé" },
-  { id: "t16", ref: "LIG-26-08-0331", date: "15 août 2026", client: "Mamadou Ndiaye", espace: "prestataire", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Orange Money", statut: "Payé" },
-];
 
-const ABONNES_ADMIN_INITIAL = [
-  { id: "ab1", nom: "Ndiambour Télécom", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "7 mars 2026", prochain: "7 novembre 2026", statut: "Actif" },
-  { id: "ab2", nom: "Siggil Capital", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "1er octobre 2026", prochain: "1er novembre 2026", statut: "Actif" },
-  { id: "ab3", nom: "Eaux des Niayes", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "4 juin 2026", prochain: "4 octobre 2026", statut: "Échec de paiement" },
-  { id: "ab4", nom: "Dakar Bâtiment", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "25 mai 2026", prochain: "25 octobre 2026", statut: "Actif" },
-  { id: "ab5", nom: "Fatou Cissé", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "6 juillet 2026", prochain: "6 novembre 2026", statut: "Actif" },
-  { id: "ab6", nom: "Ibrahima Diallo", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "3 octobre 2026", prochain: "3 novembre 2026", statut: "Actif" },
-  { id: "ab7", nom: "Khady Ndiaye", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "29 août 2026", prochain: "—", statut: "Suspendu" },
-  { id: "ab8", nom: "Moussa Diop", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "5 octobre 2026", prochain: "5 novembre 2026", statut: "Actif" },
-  { id: "ab9", nom: "Aïcha Ndoye", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "2 août 2026", prochain: "2 novembre 2026", statut: "Actif" },
-  { id: "ab10", nom: "Ousmane Fall", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "27 juillet 2026", prochain: "27 septembre 2026", statut: "Échec de paiement" },
-  // Comptes de démonstration (même formule que dans leur espace, voir SUBS_INITIAL)
-  { id: "ab11", nom: "Senegal Construction SARL", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "3 septembre 2026", prochain: "3 novembre 2026", statut: "Actif" },
-  { id: "ab12", nom: "Mamadou Ndiaye", espace: "prestataire", offre: "Essentiel", cycle: "Mensuel", montant: 1500, depuis: "15 août 2026", prochain: "15 octobre 2026", statut: "Actif" },
-  { id: "ab13", nom: "Absatou Diallo", espace: "chercheur", offre: "Essentiel", cycle: "Mensuel", montant: 1500, depuis: "1er septembre 2026", prochain: "1er novembre 2026", statut: "Actif" },
-];
 
-/* Revenus mensuels des abonnements. Le mois en cours reprend le revenu mensuel récurrent
-   calculé sur les abonnés actifs, pour que le graphique et la carte affichent le même montant. */
-const REVENUS_MOIS = [
-  { mois: "Mai", montant: 92000 },
-  { mois: "Juin", montant: 107000 },
-  { mois: "Juil.", montant: 121500 },
-  { mois: "Août", montant: 138000 },
-  { mois: "Sept.", montant: 156500 },
-  { mois: "Oct.", montant: 175000 },
-];
 
 /* ----- API exposée à tous les écrans via le contexte ----- */
 
-function buildPlanApi({ espace, user, plans, setPlans, subs, setSubs, usage, setUsage, transactions, setTransactions, setUpgrade, setPayment }) {
+/* Avec le serveur (serveur : vrai) : formule, quotas et paiements viennent de l’API (/api/espace/abonnement) ;
+   appliquer(r) range sa réponse dans l’état, recharger() la relit. Une entreprise sans abonnement est
+   « sans formule » (planId « sans », FORMULE_SANS, hors de la liste des formules à choisir). */
+function buildPlanApi({ espace, user, plans, setPlans, subs, setSubs, usage, setUsage, transactions, setTransactions, setUpgrade, setPayment, serveur = false, appliquer = null, recharger = null }) {
   const espacePlans = plans[espace] || [];
   const sub = subs[espace];
-  const plan = espacePlans.find((p) => p.id === sub?.planId) || espacePlans[0] || null;
+  const sansFormule = sub?.planId === FORMULE_SANS.id;
+  const plan = sansFormule ? FORMULE_SANS : espacePlans.find((p) => p.id === sub?.planId) || espacePlans[0] || null;
   const espaceUsage = usage[espace] || {};
 
   const api = {
@@ -8258,6 +8225,10 @@ function buildPlanApi({ espace, user, plans, setPlans, subs, setSubs, usage, set
     sub,
     transactions,
     setTransactions,
+    serveur,
+    sansFormule,
+    appliquer: appliquer || (() => {}),
+    recharger: recharger || (() => {}),
     isAdmin: espace === "admin",
     can: (feature) => espace === "admin" || !!plan?.features?.[feature],
     limitOf: (key) => (plan?.limits?.[key] ?? UNLIMITED),
@@ -8281,10 +8252,14 @@ function buildPlanApi({ espace, user, plans, setPlans, subs, setSubs, usage, set
       setTransactions((t) => [{ id: `t${Date.now()}`, ref, date: todayFr(), client: clientPaiement(espace, user), espace, offre: target.nom, cycle: "Mensuel", montant, moyen, statut: "Payé" }, ...t]);
       return { ref, montant, prochain: todayFr(1) };
     },
-    downgrade: () => {
+    downgrade: async () => {
       const base = espacePlans[0];
       if (!base || base.id === plan?.id) return;
-      setSubs((s) => ({ ...s, [espace]: { ...s[espace], planId: base.id, cycle: "mensuel" } }));
+      if (serveur) {
+        const r = await apiResilier();
+        if (!r.ok) { notify(r.erreur || "Résiliation impossible pour le moment.", "info"); return; }
+        api.appliquer(r);
+      } else setSubs((s) => ({ ...s, [espace]: { ...s[espace], planId: base.id, cycle: "mensuel" } }));
       notify(`Vous êtes revenu(e) à la formule ${base.nom}.`, "info");
     },
   };
@@ -8391,18 +8366,47 @@ function UpgradeModal({ reasonKey, onClose, onNavigate }) {
 
 /* ----- Paiement (simulé) ----- */
 
-function PaymentModal({ planId, initialCycle, onClose }) {
+/* Avec le serveur : demande à l’API (prix du serveur). Avec PayTech, la personne part sur la page de paiement
+   et revient sur « Abonnement » (refRetour : la fenêtre reprend à l’attente) ; en simulation, la confirmation
+   arrive en deux secondes. La fenêtre interroge l’API jusqu’au paiement confirmé ou échoué. */
+function PaymentModal({ planId, initialCycle, onClose, refRetour = null, moyenInitial = "wave", telephoneInitial = "77 123 45 67" }) {
   const api = usePlan();
   const target = api.espacePlans.find((p) => p.id === planId);
   const cycle = "mensuel";
-  const [method, setMethod] = useState("wave");
-  const [phone, setPhone] = useState("77 123 45 67");
+  const [method, setMethod] = useState(moyenInitial);
+  const [phone, setPhone] = useState(telephoneInitial);
   const [touched, setTouched] = useState(false);
-  const [step, setStep] = useState("form"); // form | pending | done
+  const [step, setStep] = useState(refRetour ? "pending" : "form"); // form | pending | done
   const [receipt, setReceipt] = useState(null);
   const timer = useRef(null);
+  const actif = useRef(true);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    actif.current = true;
+    return () => { actif.current = false; clearTimeout(timer.current); };
+  }, []);
+  useEffect(() => { if (refRetour) suivre(refRetour, 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Interroge l’état du paiement toutes les 1,5 s, 3 minutes au plus. */
+  function suivre(ref, essai) {
+    timer.current = setTimeout(async () => {
+      const r = await apiPaiement(ref);
+      if (!actif.current) return;
+      const p = r.paiement;
+      if (p?.statut === "Payé") {
+        setReceipt({ ref: p.ref, montant: p.montant, prochain: p.prochain });
+        setStep("done");
+        notify(`Profil ${target.nom} activé.`);
+        api.recharger();
+      } else if (p && p.statut !== "En attente") {
+        setStep("form");
+        notify("Le paiement n’a pas abouti. Aucun montant n’a été débité : vous pouvez réessayer.", "info");
+      } else if (essai >= 120) {
+        setStep("form");
+        notify("Paiement non confirmé pour le moment. S’il a été débité, votre formule s’activera dès sa confirmation.", "info");
+      } else suivre(ref, essai + 1);
+    }, 1500);
+  }
   if (!target) return null;
 
   const m = PAYMENT_METHODS.find((x) => x.id === method);
@@ -8411,10 +8415,18 @@ function PaymentModal({ planId, initialCycle, onClose }) {
   const phoneValid = /^7[05678]\d{7}$/.test(digits);
   const valid = phoneValid;
 
-  function pay() {
+  async function pay() {
     setTouched(true);
     if (!valid) return;
     setStep("pending");
+    if (api.serveur) {
+      const r = await apiPayer({ formule: target.id, moyen: method, telephone: digits });
+      if (!actif.current) return;
+      if (!r.ok) { setStep("form"); notify(r.erreur || "Paiement impossible pour le moment.", "info"); return; }
+      if (r.redirection) { window.location.assign(r.redirection); return; }
+      suivre(r.paiement.ref, 0);
+      return;
+    }
     timer.current = setTimeout(() => {
       const r = api.subscribe(target.id, cycle, m.nom);
       setReceipt(r);
@@ -8527,7 +8539,8 @@ function AbonnementScreen() {
   const api = usePlan();
   const { plan, sub, espacePlans } = api;
   const [confirmDowngrade, setConfirmDowngrade] = useState(false);
-  const history = api.transactions.filter((t) => t.espace === api.espace && t.client === clientPaiement(api.espace, api.user));
+  // Avec le serveur, les transactions reçues sont déjà celles du compte.
+  const history = api.serveur ? api.transactions : api.transactions.filter((t) => t.espace === api.espace && t.client === clientPaiement(api.espace, api.user));
   const base = espacePlans[0];
   const canDowngrade = espacePlans.length > 1 && plan.id !== base.id;
   const limitKeys = Object.keys(plan.limits);
@@ -8540,10 +8553,10 @@ function AbonnementScreen() {
         <div>
           <p className="text-sm mb-1" style={{ color: COLORS.onDarkMuted }}>Formule actuelle</p>
           <p className="text-2xl font-semibold text-sur-sombre flex items-center gap-2">
-            {plan.nom} {plan.id !== "essentiel" && <Crown size={20} color={COLORS.orange} />}
+            {plan.nom} {plan.id !== "essentiel" && !api.sansFormule && <Crown size={20} color={COLORS.orange} />}
           </p>
           <p className="text-sm mt-1" style={{ color: COLORS.orangeOnDark }}>
-            {`${fcfa(plan.prixMensuel)} / mois${sub.prochain ? ` · renouvellement le ${sub.prochain}` : ""}`}
+            {api.sansFormule ? "Aucun abonnement en cours" : `${fcfa(plan.prixMensuel)} / mois${sub.prochain ? ` · renouvellement le ${sub.prochain}` : ""}`}
           </p>
           {canDowngrade && (
             <button type="button" onClick={() => setConfirmDowngrade(true)} className="text-xs font-semibold mt-4 underline" style={{ color: COLORS.onDarkMuted }}>
@@ -8566,7 +8579,7 @@ function AbonnementScreen() {
       <div className={`grid grid-cols-1 ${espacePlans.length === 3 ? "lg:grid-cols-3" : "md:grid-cols-2"} gap-4 mb-10`}>
         {espacePlans.map((p) => {
           const isCurrent = p.id === plan.id;
-          const isBase = p.id === base.id;
+          const isBase = !api.sansFormule && p.id === base.id;
           let cta;
           if (isCurrent) cta = { label: "Formule actuelle", disabled: true };
           else if (isBase) cta = { label: `Revenir à ${p.nom}`, onClick: () => setConfirmDowngrade(true), secondary: true };
@@ -8659,10 +8672,13 @@ function AbonnementScreen() {
 
 /* ----- Écran admin « Abonnements » ----- */
 
+/* Avec le serveur : abonnés (mémoire « abonnes-admin »), transactions et formules lus par l’API ;
+   suspendre, relancer, rembourser et enregistrer les tarifs passent par l’API (l’abonné est prévenu par la messagerie). */
 function AbonnementsAdminScreen() {
   const api = usePlan();
+  const serveur = React.useContext(ServeurContext);
   const [tab, setTab] = useState("abonnes");
-  const [abonnes, setAbonnes] = useState(ABONNES_ADMIN_INITIAL);
+  const [abonnes, setAbonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   const [query, setQuery] = useState("");
   const [espaceFilter, setEspaceFilter] = useState("tous");
   const [draft, setDraft] = useState(api.plans);
@@ -8810,8 +8826,16 @@ function AbonnementsAdminScreen() {
                     <td className="px-4 py-3">{a.prochain}</td>
                     <td className="px-4 py-3"><StatusBadge status={a.statut} /></td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {a.statut === "Échec de paiement" && <button type="button" onClick={() => notify(`Relance de paiement envoyée à ${a.nom}.`)} className="text-xs font-semibold mr-3" style={{ color: COLORS.orangeText }}>Relancer</button>}
-                      <button type="button" onClick={() => { setAbonnes((l) => l.map((x) => (x.id === a.id ? { ...x, statut: x.statut === "Suspendu" ? "Actif" : "Suspendu" } : x))); notify(a.statut === "Suspendu" ? `Abonnement de ${a.nom} réactivé.` : `Abonnement de ${a.nom} suspendu.`, "info"); }} className="text-xs font-semibold" style={{ color: a.statut === "Suspendu" ? COLORS.success : COLORS.danger }}>
+                      {a.statut === "Échec de paiement" && <button type="button" onClick={async () => { if (serveur) { const r = await apiModifierAbonne(a.id, { relancer: true }); if (!r.ok) { notify(r.erreur || "Relance impossible pour le moment.", "info"); return; } } notify(`Relance de paiement envoyée à ${a.nom}.`); }} className="text-xs font-semibold mr-3" style={{ color: COLORS.orangeText }}>Relancer</button>}
+                      <button type="button" onClick={async () => {
+                        const statut = a.statut === "Suspendu" ? "Actif" : "Suspendu";
+                        if (serveur) {
+                          const r = await apiModifierAbonne(a.id, { statut });
+                          if (!r.ok) { notify(r.erreur || "Modification impossible pour le moment.", "info"); return; }
+                          setAbonnes((l) => l.map((x) => (x.id === a.id ? r.abonne : x)));
+                        } else setAbonnes((l) => l.map((x) => (x.id === a.id ? { ...x, statut } : x)));
+                        notify(a.statut === "Suspendu" ? `Abonnement de ${a.nom} réactivé.` : `Abonnement de ${a.nom} suspendu.`, "info");
+                      }} className="text-xs font-semibold" style={{ color: a.statut === "Suspendu" ? COLORS.success : COLORS.danger }}>
                         {a.statut === "Suspendu" ? "Réactiver" : "Suspendre"}
                       </button>
                     </td>
@@ -8826,8 +8850,15 @@ function AbonnementsAdminScreen() {
                     <td className="px-4 py-3">{t.moyen}</td>
                     <td className="px-4 py-3"><StatusBadge status={t.statut} /></td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {t.statut === "Payé" && <button type="button" onClick={() => { api.setTransactions((l) => l.map((x) => (x.id === t.id ? { ...x, statut: "Remboursé" } : x))); notify(`Transaction ${t.ref} remboursée.`, "info"); }} className="text-xs font-semibold" style={{ color: COLORS.danger }}>Rembourser</button>}
-                      {t.statut === "Échoué" && <button type="button" onClick={() => notify(`Relance de paiement envoyée à ${t.client}.`)} className="text-xs font-semibold" style={{ color: COLORS.orangeText }}>Relancer</button>}
+                      {t.statut === "Payé" && <button type="button" onClick={async () => {
+                        if (serveur) {
+                          const r = await apiModifierTransaction(t.id, { rembourser: true });
+                          if (!r.ok) { notify(r.erreur || "Remboursement impossible pour le moment.", "info"); return; }
+                        }
+                        api.setTransactions((l) => l.map((x) => (x.id === t.id ? { ...x, statut: "Remboursé" } : x)));
+                        notify(`Transaction ${t.ref} remboursée.`, "info");
+                      }} className="text-xs font-semibold" style={{ color: COLORS.danger }}>Rembourser</button>}
+                      {t.statut === "Échoué" && <button type="button" onClick={async () => { if (serveur) { const r = await apiModifierTransaction(t.id, { relancer: true }); if (!r.ok) { notify(r.erreur || "Relance impossible pour le moment.", "info"); return; } } notify(`Relance de paiement envoyée à ${t.client}.`); }} className="text-xs font-semibold" style={{ color: COLORS.orangeText }}>Relancer</button>}
                     </td>
                   </tr>
                 ))}
@@ -8873,7 +8904,16 @@ function AbonnementsAdminScreen() {
           </div>
           <div className="flex justify-end gap-2 mt-5">
             <button type="button" disabled={!dirty} onClick={() => setDraft(api.plans)} className="rounded px-5 py-2.5 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate, opacity: dirty ? 1 : 0.5 }}>Annuler les modifications</button>
-            <button type="button" disabled={!dirty} onClick={() => { api.setPlans(draft); notify("Tarifs et quotas enregistrés."); }} className="rounded px-5 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange, opacity: dirty ? 1 : 0.5 }}>Enregistrer les tarifs</button>
+            <button type="button" disabled={!dirty} onClick={async () => {
+              if (serveur) {
+                const r = await apiEnregistrerFormules(formulesVersJson(draft));
+                if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+                const enregistrees = formulesDepuisJson(r.formules);
+                api.setPlans(enregistrees);
+                setDraft(enregistrees);
+              } else api.setPlans(draft);
+              notify("Tarifs et quotas enregistrés.");
+            }} className="rounded px-5 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange, opacity: dirty ? 1 : 0.5 }}>Enregistrer les tarifs</button>
           </div>
         </div>
       )}
@@ -8915,7 +8955,7 @@ const PROFILE_VIEWERS = [
 ];
 
 function isPremiumPlan(plan) {
-  return !!plan && plan.id !== "essentiel";
+  return !!plan && plan.id !== "essentiel" && plan.id !== FORMULE_SANS.id;
 }
 
 function TierBadge({ premium, label, size = "md" }) {
@@ -8957,7 +8997,7 @@ function ProfileTierCard() {
         </div>
         {!premium && premiumPlan && (
           <button type="button" onClick={() => api.startPayment(premiumPlan.id, "mensuel")} className="rounded px-4 py-2 text-sm font-semibold text-sur-marque inline-flex items-center gap-1.5" style={{ background: COLORS.orange }}>
-            <Crown size={14} /> Passer à la formule Premium · {fcfa(premiumPlan.prixMensuel)}/mois
+            <Crown size={14} /> Passer à la formule {premiumPlan.nom} · {fcfa(premiumPlan.prixMensuel)}/mois
           </button>
         )}
       </div>
@@ -9072,9 +9112,33 @@ function defaultCoachings(m) {
   return { upcoming, history };
 }
 
-function nextSlots(n = 6) {
+/* Coachings enregistrés par le serveur : changements par mentor ({ ajouts, annules, deplaces, notes }),
+   appliqués aux séances de démonstration du mentor (defaultCoachings). */
+function coachingsFusionnes(m, ch = {}) {
+  const base = defaultCoachings(m);
+  const annules = new Set(ch.annules || []);
+  const deplaces = ch.deplaces || {};
+  const notes = ch.notes || {};
+  const avenir = [...base.upcoming, ...(ch.ajouts || []).map(({ id, date, theme, format }) => ({ id, date, theme, format }))]
+    .filter((u) => !annules.has(u.id))
+    .map((u) => (deplaces[u.id] ? { ...u, date: deplaces[u.id] } : u));
+  return { upcoming: avenir, history: base.history.map((h) => (notes[h.id] ? { ...h, note: notes[h.id] } : h)) };
+}
+
+/** { [mentorId]: { upcoming, history } } pour les mentors qui ont des changements. */
+function coachingsDepuisServeur(mentors, changements = {}) {
+  return Object.fromEntries(
+    Object.entries(changements)
+      .map(([id, ch]) => [id, mentors.find((m) => m.id === id)])
+      .filter(([, m]) => m)
+      .map(([id, m]) => [id, coachingsFusionnes(m, changements[id])]),
+  );
+}
+
+/* Créneaux proposés : à partir de la date de démo, ou de la date du jour pour un vrai compte (depuis). */
+function nextSlots(n = 6, depuis = demoNow()) {
   const out = [];
-  const d = demoNow();
+  const d = new Date(depuis.getTime());
   d.setHours(0, 0, 0, 0);
   while (out.length < n) {
     d.setDate(d.getDate() + 1);
@@ -9090,8 +9154,8 @@ function nextSlots(n = 6) {
   return out;
 }
 
-function BookingPanel({ profile, title, submitLabel, onConfirm, onCancel }) {
-  const slots = React.useMemo(() => nextSlots(6), []);
+function BookingPanel({ profile, title, submitLabel, onConfirm, onCancel, depuis }) {
+  const slots = React.useMemo(() => nextSlots(6, depuis), []); // eslint-disable-line react-hooks/exhaustive-deps
   const f = useFormulaire({ slot: null, theme: profile.themes[0], format: profile.formats[0], message: "" }, (v) => ({
     slot: !v.slot && "Choisissez un créneau.",
   }));
@@ -9144,7 +9208,7 @@ function BookingPanel({ profile, title, submitLabel, onConfirm, onCancel }) {
   );
 }
 
-function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
+function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, depuis = demoNow() }) {
   const planApi = usePlan();
   const profile = React.useMemo(() => mentorProfile(mentor), [mentor]);
   const [tab, setTab] = useState(coachings.upcoming.length ? "avenir" : "profil");
@@ -9159,19 +9223,28 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
     const go = () => { setTab("avenir"); setBooking({ mode: "new" }); };
     if (planApi) planApi.gate("mentorat", go); else go();
   }
-  function confirmBooking(v) {
+  async function confirmBooking(v) {
     if (booking.mode === "move") {
-      onUpdate((c) => ({ ...c, upcoming: c.upcoming.map((u) => (u.id === booking.id ? { ...u, date: v.date } : u)) }));
+      if (onAction) { if (!(await onAction({ action: "reprogrammer", id: booking.id, date: v.date }))) return; }
+      else onUpdate((c) => ({ ...c, upcoming: c.upcoming.map((u) => (u.id === booking.id ? { ...u, date: v.date } : u)) }));
       notify(`Séance reprogrammée : ${v.date}.`);
     } else {
-      onUpdate((c) => ({ ...c, upcoming: [...c.upcoming, { id: `u${Date.now()}`, date: v.date, theme: v.theme, format: v.format }] }));
+      if (onAction) { if (!(await onAction({ action: "reserver", date: v.date, theme: v.theme, format: v.format, message: v.message }))) return; }
+      else onUpdate((c) => ({ ...c, upcoming: [...c.upcoming, { id: `u${Date.now()}`, date: v.date, theme: v.theme, format: v.format }] }));
       notify(`Demande de coaching envoyée à ${mentor.nom}.`);
     }
     setBooking(null);
   }
-  function rate(id, n) {
-    onUpdate((c) => ({ ...c, history: c.history.map((h) => (h.id === id ? { ...h, note: n } : h)) }));
+  async function rate(id, n) {
+    if (onAction) { if (!(await onAction({ action: "noter", id, note: n }))) return; }
+    else onUpdate((c) => ({ ...c, history: c.history.map((h) => (h.id === id ? { ...h, note: n } : h)) }));
     notify("Merci pour votre évaluation.");
+  }
+  async function annuler(id) {
+    if (onAction) { if (!(await onAction({ action: "annuler", id }))) return; }
+    else onUpdate((c) => ({ ...c, upcoming: c.upcoming.filter((x) => x.id !== id) }));
+    setToCancel(null);
+    notify("Séance annulée. Le mentor a été prévenu.", "info");
   }
 
   const tabs = [
@@ -9257,6 +9330,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
           {booking && (
             <BookingPanel
               profile={profile}
+              depuis={depuis}
               title={booking.mode === "move" ? "Choisir un nouveau créneau" : `Réserver un coaching avec ${prenom}`}
               submitLabel={booking.mode === "move" ? "Reprogrammer" : "Envoyer la demande"}
               onConfirm={confirmBooking}
@@ -9286,7 +9360,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
                 {toCancel === u.id ? (
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm" style={{ color: COLORS.slate }}>Annuler cette séance ?</span>
-                    <button type="button" onClick={() => { onUpdate((c) => ({ ...c, upcoming: c.upcoming.filter((x) => x.id !== u.id) })); setToCancel(null); notify("Séance annulée. Le mentor a été prévenu.", "info"); }} className="rounded px-3 py-1.5 text-sm font-semibold border" style={{ borderColor: COLORS.danger, color: COLORS.danger }}>Oui, annuler</button>
+                    <button type="button" onClick={() => annuler(u.id)} className="rounded px-3 py-1.5 text-sm font-semibold border" style={{ borderColor: COLORS.danger, color: COLORS.danger }}>Oui, annuler</button>
                     <button type="button" onClick={() => setToCancel(null)} className="rounded px-3 py-1.5 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Non</button>
                   </div>
                 ) : (
@@ -9380,11 +9454,6 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
    ===================================================================== */
 
 const JOUR_MS = 86400000;
-function isoFromOffset(n) {
-  const d = demoNow();
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 function jalonDate(iso, jours) {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + jours);
@@ -9393,73 +9462,25 @@ function jalonDate(iso, jours) {
 function frLongDate(d) {
   return dateFr(d);
 }
-function joursDepuis(iso) {
-  return Math.max(0, Math.floor((DEMO_TODAY.getTime() - new Date(`${iso}T00:00:00`).getTime()) / JOUR_MS));
+
+// Jalons, objectifs, questions et types de signalement : lib/suivi.mjs ; données de démo : lib/fixtures/suivi.mjs.
+
+/* Jour de référence du suivi : la date de démo pour les données de démonstration, la date du jour pour
+   une vraie embauche (le serveur envoie demo: false). */
+function refSuivi(x) {
+  if (x?.demo !== false) return demoNow();
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+function joursDepuis(iso, ref = demoNow()) {
+  return Math.max(0, Math.floor((ref.getTime() - new Date(`${iso}T00:00:00`).getTime()) / JOUR_MS));
 }
 
-const JALONS = [
-  { id: "j7", jour: 7, label: "Point de la première semaine" },
-  { id: "j30", jour: 30, label: "Bilan du premier mois" },
-  { id: "j60", jour: 60, label: "Point à mi-parcours" },
-  { id: "j90", jour: 90, label: "Fin de la période d’essai" },
-];
-const DUREE_ESSAI = 90;
-
-function jalonStatut(iso, jalon, done) {
+function jalonStatut(iso, jalon, done, ref = demoNow()) {
   if (done) return "Fait";
-  return jalonDate(iso, jalon.jour) <= demoNow() ? "À compléter" : "À venir";
+  return jalonDate(iso, jalon.jour) <= ref ? "À compléter" : "À venir";
 }
-
-const EMBAUCHE_CHERCHEUR = {
-  poste: "Chargée de clientèle",
-  entreprise: "Ndiambour Télécom",
-  ville: "Dakar",
-  contrat: "CDI",
-  dateIso: isoFromOffset(-43),
-  manager: "Ndèye Fall, responsable du service client",
-  referent: { nom: "Khadija Sy", role: "Conseillère insertion LIGGEEY", telephone: "+221 77 500 12 34" },
-};
-
-const OBJECTIFS_INTEGRATION = [
-  { id: "o1", label: "Signer le contrat et remettre les documents administratifs" },
-  { id: "o2", label: "Suivre la formation d’accueil sur les outils clients" },
-  { id: "o3", label: "Traiter ses premiers dossiers en autonomie" },
-  { id: "o4", label: "Faire un point objectifs avec son manager" },
-  { id: "o5", label: "Valider la période d’essai" },
-];
-
-const CHECKIN_QUESTIONS = [
-  { id: "missions", label: "Vos missions correspondent-elles à l’offre ?" },
-  { id: "formation", label: "Avez-vous été formé(e) ou accompagné(e) à votre arrivée ?" },
-  { id: "salaire", label: "Votre salaire est-il versé à temps ?" },
-  { id: "integration", label: "Vous sentez-vous bien intégré(e) dans l’équipe ?" },
-];
-const HUMEURS = ["Très difficile", "Difficile", "Correct", "Bien", "Très bien"];
-const TYPES_SIGNALEMENT = ["Retard ou absence de salaire", "Missions différentes de l’offre", "Conditions de travail", "Conflit avec la hiérarchie ou l’équipe", "Contrat non remis", "Autre"];
-
-const SUIVI_CHERCHEUR_INITIAL = {
-  reponses: {
-    j7: { humeur: 4, reponses: { missions: "Oui", formation: "Oui", salaire: "Oui", integration: "Oui" }, commentaire: "Très bon accueil de l’équipe. Beaucoup à apprendre sur les outils internes." },
-  },
-  objectifs: { o1: true, o2: true },
-};
-
-const SIGNALEMENTS_INITIAL = [
-  { id: "s1", date: "9 octobre 2026", auteur: "Modou Faye", espace: "chercheur", concerne: "Dakar Bâtiment · Aide-maçon", type: "Retard ou absence de salaire", description: "Le salaire de septembre n’a toujours pas été versé.", statut: "Ouvert" },
-  { id: "s2", date: "2 octobre 2026", auteur: "Thiès Électrique", espace: "entreprise", concerne: "Alioune Ndiaye · Électricien", type: "Absences répétées", description: "Trois absences non justifiées depuis la prise de poste.", statut: "Traité" },
-];
-
-const RECRUES_INITIAL = [
-  { id: "r1", nom: "Ibrahima Diallo", poste: "Soudeur TIG/MIG", contrat: "CDD 12 mois", dateIso: isoFromOffset(-57), statut: "En période d’essai", ressenti: 4, evaluations: { j7: { competences: 4, integration: 4, ponctualite: 5, commentaire: "Bonne prise en main des postes de soudure." }, j30: { competences: 4, integration: 4, ponctualite: 4, commentaire: "Autonome sur les travaux courants." } } },
-  { id: "r2", nom: "Aissatou Gueye", poste: "Chef d’équipe électricité", contrat: "CDI", dateIso: isoFromOffset(-35), statut: "À risque", ressenti: 2, evaluations: { j7: { competences: 5, integration: 2, ponctualite: 4, commentaire: "A du mal à s’imposer auprès de l’équipe déjà en place." } } },
-  { id: "r3", nom: "Khadim Sarr", poste: "Maçon coffreur", contrat: "CDI", dateIso: isoFromOffset(-150), statut: "Confirmé", ressenti: 5, evaluations: { j7: { competences: 4, integration: 5, ponctualite: 5, commentaire: "Très bon départ." }, j30: { competences: 4, integration: 5, ponctualite: 5, commentaire: "Fiable." }, j60: { competences: 5, integration: 5, ponctualite: 5, commentaire: "Prend des initiatives." }, j90: { competences: 5, integration: 5, ponctualite: 5, commentaire: "Embauche confirmée." } } },
-];
-
-const PLACEMENTS_AUTRES = [
-  { id: "pl1", nom: "Moussa Diop", entreprise: "Énergie du Cap-Vert", poste: "Technicien réseau", jour: 120, statut: "Confirmé" },
-  { id: "pl2", nom: "Modou Faye", entreprise: "Dakar Bâtiment", poste: "Aide-maçon", jour: 38, statut: "À risque" },
-  { id: "pl3", nom: "Awa Ndiaye", entreprise: "Siggil Capital", poste: "Assistante comptable", jour: 74, statut: "En période d’essai" },
-];
 
 function ProgressBar({ pct, color = COLORS.orange, track = COLORS.softStrong }) {
   return (
@@ -9561,21 +9582,41 @@ function SignalementForm({ types, onSubmit, onCancel, intro }) {
   );
 }
 
-function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
-  const e = EMBAUCHE_CHERCHEUR;
+/* Recrue. Avec le serveur : embauche du compte (null si aucune), auteur = nom du compte, actions = appels à l’API
+   (point de suivi, objectif, signalement, référente) ; sans serveur (Storybook) : données de démo. */
+function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal, embauche = EMBAUCHE_CHERCHEUR, auteur = "Absatou Diallo", actions = null }) {
+  const e = embauche;
   const [openJalon, setOpenJalon] = useState(null);
   const [signalOpen, setSignalOpen] = useState(false);
-  const jour = joursDepuis(e.dateIso);
+  if (!e) {
+    return (
+      <App.Carte>
+        <App.EtatVide
+          icone={HeartHandshake}
+          titre="Pas encore d’embauche à suivre"
+          texte="Quand une entreprise retiendra votre candidature, LIGGEEY vous accompagnera ici pendant vos 90 premiers jours : points de suivi, objectifs et référente."
+        />
+      </App.Carte>
+    );
+  }
+  const ref = refSuivi(e);
+  const jour = joursDepuis(e.dateIso, ref);
   const finEssai = jalonDate(e.dateIso, DUREE_ESSAI);
   const objectifsFaits = OBJECTIFS_INTEGRATION.filter((o) => suivi.objectifs[o.id]).length;
-  const mesSignalements = signalements.filter((s) => s.espace === "chercheur" && s.auteur === "Absatou Diallo");
+  const mesSignalements = signalements.filter((s) => s.espace === "chercheur" && s.auteur === auteur);
 
-  function submitCheckin(jalon, data) {
-    setSuivi((s) => ({ ...s, reponses: { ...s.reponses, [jalon.id]: data } }));
+  async function submitCheckin(jalon, data) {
+    let alerte = data.humeur <= 2 || Object.values(data.reponses).includes("Non");
+    if (actions) {
+      const r = await actions.repondre(jalon, data);
+      if (!r) return;
+      alerte = r.alerte;
+    } else {
+      setSuivi((s) => ({ ...s, reponses: { ...s.reponses, [jalon.id]: data } }));
+      if (alerte) onSignal({ espace: "chercheur", auteur, concerne: `${e.entreprise} · ${e.poste}`, type: `Alerte du point « ${jalon.label} »`, description: data.commentaire || "Réponses négatives au questionnaire de suivi." });
+    }
     setOpenJalon(null);
-    const alerte = data.humeur <= 2 || Object.values(data.reponses).includes("Non");
     if (alerte) {
-      onSignal({ espace: "chercheur", auteur: "Absatou Diallo", concerne: `${e.entreprise} · ${e.poste}`, type: `Alerte du point « ${jalon.label} »`, description: data.commentaire || "Réponses négatives au questionnaire de suivi." });
       notify(`Merci. ${e.referent.nom} a été prévenue et vous recontactera sous 48 h.`, "info");
     } else {
       notify("Point de suivi envoyé. Merci !");
@@ -9590,7 +9631,7 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
         <div className="flex items-start justify-between flex-wrap gap-4 mb-5">
           <div>
             <p className="text-xl font-semibold text-sur-sombre">{e.poste} · {e.entreprise}</p>
-            <p className="text-sm" style={{ color: COLORS.onDarkMuted }}>{e.contrat} · {e.ville} · Responsable : {e.manager}</p>
+            <p className="text-sm" style={{ color: COLORS.onDarkMuted }}>{[e.contrat, e.ville, e.manager && `Responsable : ${e.manager}`].filter(Boolean).join(" · ")}</p>
           </div>
           <span className="text-xs font-semibold px-3 py-1 rounded-full" style={{ background: COLORS.darkLine, color: COLORS.brandPale }}>En poste depuis {jour} jours</span>
         </div>
@@ -9607,7 +9648,7 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
           <ol>
             {JALONS.map((j, i) => {
               const done = suivi.reponses[j.id];
-              const statut = jalonStatut(e.dateIso, j, done);
+              const statut = jalonStatut(e.dateIso, j, done, ref);
               return (
                 <li key={j.id} className="flex gap-3 pb-5 last:pb-0">
                   <div className="flex flex-col items-center">
@@ -9652,8 +9693,8 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
               </div>
             </div>
             <div className="flex gap-2 flex-wrap">
-              <button type="button" onClick={() => notify(`Appel vers ${e.referent.telephone}…`)} className="rounded px-3 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.border, color: COLORS.slate }}><Phone size={14} /> Appeler</button>
-              <button type="button" onClick={() => notify(`Demande de rendez-vous envoyée à ${e.referent.nom}.`)} className="rounded px-3 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.border, color: COLORS.slate }}><Calendar size={14} /> Prendre rendez-vous</button>
+              <button type="button" onClick={() => (actions ? actions.appeler(e.referent) : notify(`Appel vers ${e.referent.telephone}…`))} className="rounded px-3 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.border, color: COLORS.slate }}><Phone size={14} /> Appeler</button>
+              <button type="button" onClick={async () => { if (!actions || (await actions.rendezVous())) notify(`Demande de rendez-vous envoyée à ${e.referent.nom}.`); }} className="rounded px-3 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.border, color: COLORS.slate }}><Calendar size={14} /> Prendre rendez-vous</button>
             </div>
           </div>
 
@@ -9665,7 +9706,7 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
             <div className="mb-3"><ProgressBar pct={(objectifsFaits / OBJECTIFS_INTEGRATION.length) * 100} color={COLORS.success} /></div>
             {OBJECTIFS_INTEGRATION.map((o) => (
               <label key={o.id} className="flex items-start gap-2.5 py-1.5 cursor-pointer">
-                <input type="checkbox" className="mt-0.5 accent-primaire-500" checked={!!suivi.objectifs[o.id]} onChange={(ev) => setSuivi((s) => ({ ...s, objectifs: { ...s.objectifs, [o.id]: ev.target.checked } }))} />
+                <input type="checkbox" className="mt-0.5 accent-primaire-500" checked={!!suivi.objectifs[o.id]} onChange={(ev) => (actions ? actions.objectif(o.id, ev.target.checked) : setSuivi((s) => ({ ...s, objectifs: { ...s.objectifs, [o.id]: ev.target.checked } })))} />
                 <span className="text-sm" style={{ color: suivi.objectifs[o.id] ? COLORS.slateLight : COLORS.slate, textDecoration: suivi.objectifs[o.id] ? "line-through" : "none" }}>{o.label}</span>
               </label>
             ))}
@@ -9685,7 +9726,12 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
           <SignalementForm
             types={TYPES_SIGNALEMENT}
             onCancel={() => setSignalOpen(false)}
-            onSubmit={(v) => { onSignal({ espace: "chercheur", auteur: "Absatou Diallo", concerne: `${e.entreprise} · ${e.poste}`, ...v }); setSignalOpen(false); notify("Signalement envoyé à votre référente."); }}
+            onSubmit={async (v) => {
+              if (actions) { if (!(await actions.signaler(v))) return; }
+              else onSignal({ espace: "chercheur", auteur, concerne: `${e.entreprise} · ${e.poste}`, ...v });
+              setSignalOpen(false);
+              notify("Signalement envoyé à votre référente.");
+            }}
           />
         )}
         {mesSignalements.length > 0 && (
@@ -9735,10 +9781,11 @@ function EvaluationRecrueForm({ onSubmit, onCancel }) {
   );
 }
 
-function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
+function RecrueDetail({ r, onUpdate, onSignal, onBack, actions = null }) {
   const [openJalon, setOpenJalon] = useState(null);
   const [signalOpen, setSignalOpen] = useState(false);
-  const jour = joursDepuis(r.dateIso);
+  const ref = refSuivi(r);
+  const jour = joursDepuis(r.dateIso, ref);
   return (
     <div>
       <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-sm font-medium mb-5" style={{ color: COLORS.slateLight }}><ArrowLeft size={14} /> Retour aux recrues</button>
@@ -9749,7 +9796,7 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
         </div>
         <div className="flex gap-2 flex-wrap">
           {r.statut !== "Confirmé" && (
-            <button type="button" onClick={() => { onUpdate({ statut: "Confirmé" }); notify(`Embauche de ${r.nom} confirmée.`); }} className="rounded px-4 py-2 text-sm font-semibold text-sur-statut inline-flex items-center gap-1.5" style={{ background: COLORS.success }}><UserCheck size={14} /> Confirmer l’embauche</button>
+            <button type="button" onClick={async () => { if (actions) { if (!(await actions.confirmer(r))) return; } else onUpdate({ statut: "Confirmé" }); notify(`Embauche de ${r.nom} confirmée.`); }} className="rounded px-4 py-2 text-sm font-semibold text-sur-statut inline-flex items-center gap-1.5" style={{ background: COLORS.success }}><UserCheck size={14} /> Confirmer l’embauche</button>
           )}
           <button type="button" onClick={() => setSignalOpen((o) => !o)} className="rounded px-4 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.orange, color: COLORS.orangeText }}><Flag size={14} /> Signaler un problème</button>
         </div>
@@ -9758,10 +9805,15 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
       {signalOpen && (
         <div className="mb-6">
           <SignalementForm
-            types={["Absences répétées", "Compétences insuffisantes", "Comportement", "Départ annoncé", "Autre"]}
+            types={TYPES_SIGNALEMENT_ENTREPRISE}
             intro="Un conseiller LIGGEEY vous recontacte pour trouver une solution avec la recrue."
             onCancel={() => setSignalOpen(false)}
-            onSubmit={(v) => { onSignal({ espace: "entreprise", auteur: "Senegal Construction SARL", concerne: `${r.nom} · ${r.poste}`, ...v }); onUpdate({ statut: "À risque" }); setSignalOpen(false); notify("Signalement transmis à LIGGEEY."); }}
+            onSubmit={async (v) => {
+              if (actions) { if (!(await actions.signaler(r, v))) return; }
+              else { onSignal({ espace: "entreprise", auteur: "Senegal Construction SARL", concerne: `${r.nom} · ${r.poste}`, ...v }); onUpdate({ statut: "À risque" }); }
+              setSignalOpen(false);
+              notify("Signalement transmis à LIGGEEY.");
+            }}
           />
         </div>
       )}
@@ -9771,7 +9823,7 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
           <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Évaluations aux points de suivi</h3>
           {JALONS.map((j) => {
             const ev = r.evaluations[j.id];
-            const statut = jalonStatut(r.dateIso, j, ev);
+            const statut = jalonStatut(r.dateIso, j, ev, ref);
             return (
               <div key={j.id} className="py-3" style={{ borderTop: `1px solid ${COLORS.border}` }}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -9791,7 +9843,12 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
                   </p>
                 )}
                 {openJalon === j.id && (
-                  <EvaluationRecrueForm onCancel={() => setOpenJalon(null)} onSubmit={(v) => { onUpdate({ evaluations: { ...r.evaluations, [j.id]: v } }); setOpenJalon(null); notify("Évaluation enregistrée."); }} />
+                  <EvaluationRecrueForm onCancel={() => setOpenJalon(null)} onSubmit={async (v) => {
+                    if (actions) { if (!(await actions.evaluer(r, j, v))) return; }
+                    else onUpdate({ evaluations: { ...r.evaluations, [j.id]: v } });
+                    setOpenJalon(null);
+                    notify("Évaluation enregistrée.");
+                  }} />
                 )}
               </div>
             );
@@ -9806,7 +9863,7 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
           <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
             <h3 className="font-semibold mb-1" style={{ color: COLORS.slate }}>Ressenti de la recrue</h3>
             <p className="text-xs mb-3" style={{ color: COLORS.slateLight }}>Partagé par la recrue lors de son dernier point de suivi.</p>
-            <p className="text-lg font-semibold" style={{ color: r.ressenti <= 2 ? COLORS.danger : r.ressenti >= 4 ? COLORS.success : COLORS.slate }}>{HUMEURS[r.ressenti - 1]}</p>
+            <p className="text-lg font-semibold" style={{ color: !r.ressenti ? COLORS.slateLight : r.ressenti <= 2 ? COLORS.danger : r.ressenti >= 4 ? COLORS.success : COLORS.slate }}>{HUMEURS[r.ressenti - 1] || "Pas encore de point de suivi"}</p>
           </div>
         </div>
       </div>
@@ -9814,13 +9871,13 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
   );
 }
 
-function SuiviRecruesScreen({ recrues, setRecrues, onSignal }) {
+function SuiviRecruesScreen({ recrues, setRecrues, onSignal, actions = null }) {
   const [selectedId, setSelectedId] = useState(null);
   const selected = recrues.find((r) => r.id === selectedId);
   if (selected) {
-    return <RecrueDetail r={selected} onSignal={onSignal} onBack={() => setSelectedId(null)} onUpdate={(patch) => setRecrues((l) => l.map((x) => (x.id === selected.id ? { ...x, ...patch } : x)))} />;
+    return <RecrueDetail r={selected} onSignal={onSignal} actions={actions} onBack={() => setSelectedId(null)} onUpdate={(patch) => setRecrues((l) => l.map((x) => (x.id === selected.id ? { ...x, ...patch } : x)))} />;
   }
-  const aEvaluer = recrues.reduce((n, r) => n + JALONS.filter((j) => jalonStatut(r.dateIso, j, r.evaluations[j.id]) === "À compléter").length, 0);
+  const aEvaluer = recrues.reduce((n, r) => n + JALONS.filter((j) => jalonStatut(r.dateIso, j, r.evaluations[j.id], refSuivi(r)) === "À compléter").length, 0);
   return (
     <div>
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Accompagnez vos nouvelles recrues jusqu’à la fin de leur période d’essai et au-delà.</p>
@@ -9831,8 +9888,13 @@ function SuiviRecruesScreen({ recrues, setRecrues, onSignal }) {
         <StatCard icon={ClipboardCheck} value={aEvaluer} label="Évaluations à faire" />
       </div>
       <div className="flex flex-col gap-3">
+        {recrues.length === 0 && (
+          <App.Carte>
+            <App.EtatVide icone={HeartHandshake} titre="Aucune recrue suivie pour l’instant" texte="Quand vous retenez une candidature, la personne apparaît ici : LIGGEEY vous accompagne tous les deux pendant 90 jours." />
+          </App.Carte>
+        )}
         {recrues.map((r) => {
-          const jour = joursDepuis(r.dateIso);
+          const jour = joursDepuis(r.dateIso, refSuivi(r));
           const next = JALONS.find((j) => !r.evaluations[j.id]);
           return (
             <button key={r.id} type="button" onClick={() => setSelectedId(r.id)} className="w-full text-left rounded-lg border bg-surface px-5 py-4 grid grid-cols-1 md:grid-cols-[1.4fr,1.2fr,1fr,auto] gap-3 md:items-center hover:shadow-md transition-shadow" style={{ borderColor: r.statut === "À risque" ? COLORS.danger : COLORS.border }}>
@@ -9857,8 +9919,8 @@ function SuiviRecruesScreen({ recrues, setRecrues, onSignal }) {
   );
 }
 
-function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues }) {
-  const placements = [
+function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues, placementsServeur = null, actions = null }) {
+  const placements = placementsServeur ?? [
     { id: "pl0", nom: "Absatou Diallo", entreprise: EMBAUCHE_CHERCHEUR.entreprise, poste: EMBAUCHE_CHERCHEUR.poste, jour: joursDepuis(EMBAUCHE_CHERCHEUR.dateIso), statut: "En période d’essai" },
     ...recrues.map((r) => ({ id: r.id, nom: r.nom, entreprise: "Senegal Construction SARL", poste: r.poste, jour: joursDepuis(r.dateIso), statut: r.statut })),
     ...PLACEMENTS_AUTRES,
@@ -9902,8 +9964,8 @@ function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues }
               <StatusBadge status={s.statut} />
               {s.statut === "Ouvert" && (
                 <>
-                  <button type="button" onClick={() => notify(`Prise de contact avec ${s.auteur} enregistrée.`)} className="rounded px-3 py-1.5 text-xs font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Contacter</button>
-                  <button type="button" onClick={() => { setSignalements((l) => l.map((x) => (x.id === s.id ? { ...x, statut: "Traité" } : x))); notify("Signalement marqué comme traité."); }} className="rounded px-3 py-1.5 text-xs font-semibold text-sur-marque" style={{ background: COLORS.orange }}>Marquer traité</button>
+                  <button type="button" onClick={async () => { if (!actions || (await actions.contacter(s))) notify(`Prise de contact avec ${s.auteur} enregistrée.`); }} className="rounded px-3 py-1.5 text-xs font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Contacter</button>
+                  <button type="button" onClick={async () => { if (actions) { if (!(await actions.traiter(s))) return; } else setSignalements((l) => l.map((x) => (x.id === s.id ? { ...x, statut: "Traité" } : x))); notify("Signalement marqué comme traité."); }} className="rounded px-3 py-1.5 text-xs font-semibold text-sur-marque" style={{ background: COLORS.orange }}>Marquer traité</button>
                 </>
               )}
             </div>
@@ -11942,7 +12004,8 @@ function decodeState(text) {
 }
 /** Mémoires remplies par le serveur, jamais sauvegardées dans le navigateur en mode serveur. */
 const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire", "regul-choix", "regul-autres",
-  "cap-jeunes", "mentorat-seances", "mentorat-notes", "cap-moi", "cap-orientation", "cap-ateliers", "cap-mentor-moi", "mentor-disponible", "cap-mentors"];
+  "cap-jeunes", "mentorat-seances", "mentorat-notes", "cap-moi", "cap-orientation", "cap-ateliers", "cap-mentor-moi", "mentor-disponible", "cap-mentors",
+  "abonnes-admin", "embauche-chercheur", "placements-admin", "coachings-c", "coachings-p"];
 function loadSnapshot() {
   try {
     const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
@@ -12217,7 +12280,11 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
       // Avec le serveur, les données qu’il fournit (messages, candidatures, offres) ne restent pas dans le navigateur :
       // elles sont rechargées à chaque connexion, et un téléphone partagé ne garde pas les messages du compte précédent.
       const memoire = modeServeur ? Object.fromEntries(Object.entries(storeData).filter(([k]) => !CLES_SERVEUR.includes(k))) : storeData;
-      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps: modeServeur ? REGUL_STEPS_INITIAL : regulSteps, storeData: memoire });
+      // Abonnements, paiements et suivi post-embauche viennent aussi du serveur (étape 7) : rien n’est gardé.
+      const local = modeServeur
+        ? { plans: PLANS_INITIAL, subs: SUBS_INITIAL, usage: USAGE_INITIAL, transactions: TRANSACTIONS_INITIAL, suiviChercheur: SUIVI_CHERCHEUR_INITIAL, signalements: SIGNALEMENTS_INITIAL, recrues: RECRUES_INITIAL }
+        : { plans, subs, usage, transactions, suiviChercheur, signalements, recrues };
+      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, ...local, regulSteps: modeServeur ? REGUL_STEPS_INITIAL : regulSteps, storeData: memoire });
     }, 300);
     return () => clearTimeout(t);
   }, [screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData]);
@@ -12348,9 +12415,154 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     });
     return () => { actif = false; };
   }, [compteCap?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Abonnement (étape 7) : formules, formule du compte, quotas, paiements ; pour l’admin, abonnés et transactions. */
+  const [abonnementCharge, setAbonnementCharge] = useState(null);
+  const compteAbonnement = modeServeur && compteCourant && ["chercheur", "prestataire", "entreprise", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  function appliquerAbonnement(r, profil) {
+    if (r.formules) setPlans(formulesDepuisJson(r.formules));
+    if (profil === "admin") {
+      setTransactions(r.transactions || []);
+      setStoreData((d) => ({ ...d, "abonnes-admin": r.abonnes || [] }));
+      return;
+    }
+    if (r.abonnement) setSubs((x) => ({ ...x, [profil]: r.abonnement }));
+    if (r.usage) setUsage((x) => ({ ...x, [profil]: r.usage }));
+    if (r.transactions) setTransactions(r.transactions);
+  }
+  const chargerAbonnement = (compte) => (compte.profil === "admin" ? apiAbonnementsAdmin() : apiAbonnement()).then((r) => {
+    if (compteRef.current?.id !== compte.id) return r;
+    if (!r.ok) notify(r.erreur || "Chargement de votre formule impossible pour le moment.", "info");
+    appliquerAbonnement(r, compte.profil);
+    return r;
+  });
+  // Retour de la page de paiement PayTech (/plateforme/{espace}/abonnement?paiement=…), lu avant que l’adresse ne change.
+  const [retourPaiement] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const q = new URLSearchParams(window.location.search);
+    return q.get("paiement") ? { ref: q.get("paiement"), annule: q.get("annule") === "1" } : null;
+  });
+  useEffect(() => {
+    if (!compteAbonnement) return undefined;
+    let actif = true;
+    chargerAbonnement(compteAbonnement).then(async () => {
+      if (!actif) return;
+      setAbonnementCharge(compteAbonnement.id);
+      if (!retourPaiement || compteAbonnement.profil === "admin") return;
+      if (retourPaiement.annule) { notify("Paiement annulé. Aucun montant n’a été débité.", "info"); return; }
+      const r = await apiPaiement(retourPaiement.ref);
+      if (actif && r.ok) setPayment({ planId: r.paiement.formule, cycle: "mensuel", ref: r.paiement.ref, moyen: r.paiement.moyen === "Orange Money" ? "om" : "wave", telephone: r.paiement.telephone });
+    });
+    return () => { actif = false; };
+  }, [compteAbonnement?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Suivi post-embauche (étape 7) : rechargé à chaque ouverture de l’écran « Suivi » (embauche créée entre-temps…). */
+  const [suiviCharge, setSuiviCharge] = useState(null);
+  const compteSuivi = modeServeur && compteCourant && ["chercheur", "entreprise", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  function appliquerSuivi(r, profil) {
+    if (profil === "chercheur") {
+      if (r.suivi) setSuiviChercheur(r.suivi);
+      if (r.signalements) setSignalements(r.signalements);
+      if ("embauche" in r) setStoreData((d) => ({ ...d, "embauche-chercheur": r.embauche }));
+    } else if (profil === "entreprise") {
+      if (r.recrues) setRecrues(r.recrues);
+    } else {
+      if (r.signalements) setSignalements(r.signalements);
+      if (r.placements) setStoreData((d) => ({ ...d, "placements-admin": r.placements }));
+    }
+  }
+  useEffect(() => {
+    if (!compteSuivi || (suiviCharge === compteSuivi.id && screen !== "suivi")) return undefined;
+    let actif = true;
+    apiSuivi().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement du suivi post-embauche impossible pour le moment.", "info");
+      appliquerSuivi(r.ok ? r : { suivi: { reponses: {}, objectifs: {} }, signalements: [], embauche: null, recrues: [], placements: [] }, compteSuivi.profil);
+      setSuiviCharge(compteSuivi.id);
+    });
+    return () => { actif = false; };
+  }, [compteSuivi?.id, screen === "suivi"]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Coachings avec les mentors (étape 7) : changements enregistrés, appliqués aux séances de démonstration. */
+  const [coachingsCharges, setCoachingsCharges] = useState(null);
+  const compteCoachings = modeServeur && compteCourant && ["chercheur", "prestataire"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteCoachings) return undefined;
+    let actif = true;
+    apiCoachings().then((r) => {
+      if (!actif) return;
+      const prestataire = compteCoachings.profil === "prestataire";
+      setStoreData((d) => ({ ...d, [prestataire ? "coachings-p" : "coachings-c"]: coachingsDepuisServeur(prestataire ? MENTORS_PRESTATAIRE : MENTORS, r.coachings || {}) }));
+      setCoachingsCharges(compteCoachings.id);
+    });
+    return () => { actif = false; };
+  }, [compteCoachings?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const attenteDonnees = (!!compteCap && capCharge !== compteCap.id) || (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id)
     || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id) || (!!comptePrestataire && prestationsChargees !== comptePrestataire.id)
-    || (!!compteRegul && regulChargee !== compteRegul.id);
+    || (!!compteRegul && regulChargee !== compteRegul.id) || (!!compteAbonnement && abonnementCharge !== compteAbonnement.id)
+    || (!!compteSuivi && suiviCharge !== compteSuivi.id) || (!!compteCoachings && coachingsCharges !== compteCoachings.id);
+  /* Actions du suivi post-embauche avec le serveur (null sans serveur : données de démo). */
+  const actionsSuivi = !modeServeur ? null : {
+    chercheur: {
+      repondre: async (jalon, d) => {
+        const r = await apiPointSuivi({ jalon: jalon.id, ...d });
+        if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return null; }
+        appliquerSuivi(r, "chercheur");
+        return { alerte: !!r.alerte };
+      },
+      objectif: async (id, fait) => {
+        setSuiviChercheur((x) => ({ ...x, objectifs: { ...x.objectifs, [id]: fait } }));
+        const r = await apiObjectifSuivi(id, fait);
+        if (r.ok) appliquerSuivi(r, "chercheur");
+        else { setSuiviChercheur((x) => ({ ...x, objectifs: { ...x.objectifs, [id]: !fait } })); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); }
+      },
+      signaler: async (v) => {
+        const r = await apiSignaler(v);
+        if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+        appliquerSuivi(r, "chercheur");
+        return true;
+      },
+      appeler: (referent) => { window.location.href = referent.telephone ? `tel:${referent.telephone.replace(/\s/g, "")}` : lienWhatsApp("Bonjour LIGGEEY, j’aimerais parler de mon suivi post-embauche."); },
+      rendezVous: async () => {
+        const r = await apiEnvoyerMessage("Bonjour, je souhaite prendre rendez-vous avec ma référente pour mon suivi post-embauche.");
+        if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+        return true;
+      },
+    },
+    entreprise: {
+      evaluer: async (recrue, jalon, v) => {
+        const r = await apiModifierRecrue(recrue.id, { evaluation: { jalon: jalon.id, ...v } });
+        if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return false; }
+        appliquerSuivi(r, "entreprise");
+        return true;
+      },
+      confirmer: async (recrue) => {
+        const r = await apiModifierRecrue(recrue.id, { statut: "Confirmé" });
+        if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return false; }
+        appliquerSuivi(r, "entreprise");
+        return true;
+      },
+      signaler: async (recrue, v) => {
+        const r = await apiSignaler({ embaucheId: recrue.id, ...v });
+        if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+        appliquerSuivi(r, "entreprise");
+        return true;
+      },
+    },
+    admin: {
+      contacter: async (sig) => {
+        const r = await apiModifierSignalement(sig.id, { contacter: true });
+        if (!r.ok) { notify(r.erreur || "Action impossible pour le moment.", "info"); return false; }
+        return true;
+      },
+      traiter: async (sig) => {
+        const r = await apiModifierSignalement(sig.id, { statut: "Traité" });
+        if (!r.ok) { notify(r.erreur || "Action impossible pour le moment.", "info"); return false; }
+        setSignalements((l) => l.map((x) => (x.id === sig.id ? r.signalement : x)));
+        return true;
+      },
+    },
+  };
 
   const storeApi = React.useMemo(() => ({
     data: storeData,
@@ -12396,7 +12608,12 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     ? { ...USER_BY_ESPACE[espace], name: compteCourant.nom, role: compteCourant.role, initials: compteCourant.initiales }
     : USER_BY_ESPACE[espace];
   const navItems = NAV_ITEMS_BY_ESPACE[espace];
-  const planApi = buildPlanApi({ espace, user: currentUser, plans, setPlans, subs, setSubs, usage, setUsage, transactions, setTransactions, setUpgrade, setPayment });
+  const planApi = buildPlanApi({
+    espace, user: currentUser, plans, setPlans, subs, setSubs, usage, setUsage, transactions, setTransactions, setUpgrade, setPayment,
+    serveur: !!compteAbonnement && compteAbonnement.profil === espace,
+    appliquer: (r) => appliquerAbonnement(r, espace),
+    recharger: () => compteAbonnement && chargerAbonnement(compteAbonnement),
+  });
   planApi.regulSteps = espace === "prestataire" ? regulSteps : null;
   planApi.regulChoix = readStore(storeData, "regul-choix", null);
 
@@ -12412,14 +12629,15 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   const candidaturesEntreprise = readStore(storeData, "candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
   const coachingsChercheur = readStore(storeData, "coachings-c", {});
   const regulAutres = readStore(storeData, "regul-autres", REGUL_DEMANDES_AUTRES);
-  const pointsSuivi = JALONS.filter((j) => jalonStatut(EMBAUCHE_CHERCHEUR.dateIso, j, suiviChercheur.reponses[j.id]) === "À compléter");
+  const embaucheChercheur = modeServeur ? readStore(storeData, "embauche-chercheur", null) : EMBAUCHE_CHERCHEUR;
+  const pointsSuivi = embaucheChercheur ? JALONS.filter((j) => jalonStatut(embaucheChercheur.dateIso, j, suiviChercheur.reponses[j.id], refSuivi(embaucheChercheur)) === "À compléter") : [];
   const prochainCoaching = (coachingsChercheur[MENTORS[0].id] || defaultCoachings(MENTORS[0])).upcoming[0];
   const regulChoix = readStore(storeData, "regul-choix", null);
   const regulActif = regulEngage(regulSteps, regulChoix);
   const regulRefusees = regulActif ? regulSteps.filter((st) => st.statut === "Refusé") : [];
   const regulACompleter = regulActif ? regulSteps.filter((st) => st.obligatoire && st.statut === "À compléter") : [];
   const missionsEnAttente = missionsData.filter((m) => m.statut === "En attente").length;
-  const evaluationsAFaire = recrues.reduce((n, r) => n + JALONS.filter((j) => jalonStatut(r.dateIso, j, r.evaluations[j.id]) === "À compléter").length, 0);
+  const evaluationsAFaire = recrues.reduce((n, r) => n + JALONS.filter((j) => jalonStatut(r.dateIso, j, r.evaluations[j.id], refSuivi(r)) === "À compléter").length, 0);
   const recruesARisque = recrues.filter((r) => r.statut === "À risque").length;
   const nouvellesCandidatures = candidaturesEntreprise.filter((c) => c.statut === "Nouveau").length;
   const regulAVerifier = regulSteps.filter((st) => st.statut === "En vérification").length + regulAutres.filter((d) => d.statut === "En vérification").length;
@@ -12541,9 +12759,9 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "parametres" && espace === "admin") return <ParametresScreen />;
     if (screen === "abonnements" && espace === "admin") return <AbonnementsAdminScreen />;
     if (screen === "abonnement" && espace !== "admin") return <AbonnementScreen />;
-    if (screen === "suivi" && espace === "chercheur") return <SuiviEmbaucheScreen suivi={suiviChercheur} setSuivi={setSuiviChercheur} signalements={signalements} onSignal={addSignalement} />;
-    if (screen === "suivi" && espace === "entreprise") return <SuiviRecruesScreen recrues={recrues} setRecrues={setRecrues} onSignal={addSignalement} />;
-    if (screen === "suivi" && espace === "admin") return <SuiviPostEmbaucheAdminScreen signalements={signalements} setSignalements={setSignalements} recrues={recrues} />;
+    if (screen === "suivi" && espace === "chercheur") return <SuiviEmbaucheScreen suivi={suiviChercheur} setSuivi={setSuiviChercheur} signalements={signalements} onSignal={addSignalement} embauche={embaucheChercheur} auteur={currentUser.name} actions={actionsSuivi?.chercheur} />;
+    if (screen === "suivi" && espace === "entreprise") return <SuiviRecruesScreen recrues={recrues} setRecrues={setRecrues} onSignal={addSignalement} actions={actionsSuivi?.entreprise} />;
+    if (screen === "suivi" && espace === "admin") return <SuiviPostEmbaucheAdminScreen signalements={signalements} setSignalements={setSignalements} recrues={recrues} placementsServeur={modeServeur ? readStore(storeData, "placements-admin", []) : null} actions={actionsSuivi?.admin} />;
     if (screen === "regularisation" && espace === "prestataire") return <RegularisationScreen steps={regulSteps} setSteps={setRegulSteps} />;
     if (screen === "regularisations" && espace === "admin") return <RegularisationsAdminScreen steps={regulSteps} setSteps={setRegulSteps} />;
     if (screen === "offres" && espace === "entreprise") return <MesOffresScreen key={presetCreer || "liste"} creer={!!presetCreer} offres={offresEntreprise} setOffres={setOffresEntreprise} />;
@@ -12586,7 +12804,17 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
         >
           {renderContent()}
           {upgrade && <UpgradeModal reasonKey={upgrade} onClose={() => setUpgrade(null)} onNavigate={navigate} />}
-          {payment && <PaymentModal key={payment.planId + payment.cycle} planId={payment.planId} initialCycle={payment.cycle} onClose={() => setPayment(null)} />}
+          {payment && (
+            <PaymentModal
+              key={payment.planId + payment.cycle + (payment.ref || "")}
+              planId={payment.planId}
+              initialCycle={payment.cycle}
+              refRetour={payment.ref || null}
+              moyenInitial={payment.moyen || "wave"}
+              telephoneInitial={payment.telephone || "77 123 45 67"}
+              onClose={() => setPayment(null)}
+            />
+          )}
           <Toaster />
         </AppShell>
       </PlanContext.Provider>

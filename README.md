@@ -65,7 +65,8 @@ Le prototype de l'application est intégré au site, sur `/plateforme`. Les bout
   - `/plateforme/offres` : offres d'emploi (espace chercheur de démonstration).
 - Plein écran, sans l'en-tête ni le pied de page du site (`components/layout/Cadre.jsx`). Non indexée par Google.
 - **Comptes réels** : l'inscription, la connexion (e-mail ou téléphone) et la déconnexion passent par l'API (`app/api/auth/`), avec une base PostgreSQL. Les écrans internes sont réservés, côté serveur, au compte connecté de l'espace. Voir « Back-end » ci-dessous.
-- Offres, candidatures, messagerie avec l'équipe LIGGEEY, profils et documents (CV, justificatifs, logos), services, missions, avis et régularisation des prestataires, Cap Métier et mentorat sont dans la base (`npm run db:amorcer` crée les données de test). Le reste (formations, abonnements, paiements…) est encore de démonstration, gardé dans le navigateur (localStorage). Les paiements sont simulés.
+- Offres, candidatures, messagerie avec l'équipe LIGGEEY, profils et documents (CV, justificatifs, logos), services, missions, avis et régularisation des prestataires, Cap Métier et mentorat, abonnements et paiements, suivi post-embauche et coachings avec les mentors sont dans la base (`npm run db:amorcer` crée les données de test). Le reste (formations, planning et statistiques de l'admin…) est encore de démonstration, gardé dans le navigateur (localStorage).
+- **Paiements des formules** : Wave et Orange Money par l'agrégateur PayTech (`PAYTECH_API_KEY`, `PAYTECH_API_SECRET`, `PAYTECH_ENV`, voir `docs/mise-en-ligne.md`). Sans clés : paiements simulés en développement (confirmés en deux secondes), fermés en production.
 - Quand l'application sera déployée à part, mettez son adresse dans `NEXT_PUBLIC_APP_URL` : les liens du site la suivront.
 
 ## Back-end (comptes)

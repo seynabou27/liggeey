@@ -1,5 +1,5 @@
 /* Appels à l’API (app/api/…) depuis le prototype : annuaire et listes de l’admin, offres et candidatures,
-   messagerie et notifications.
+   messagerie et notifications, profils, prestataires, Cap Métier, abonnements et paiements, suivi post-embauche, coachings.
    Chaque fonction renvoie { ok, …, erreur? } et ne lève jamais d’exception :
    une coupure réseau (fréquente en 4G) donne un message lisible. */
 
@@ -176,3 +176,60 @@ export const apiAjouterNote = (mentoreId, note) => appeler('/api/cap/notes', { m
 
 /** Mentor : accepter de nouveaux mentorés. → { ok, disponible } */
 export const apiDisponibiliteMentor = (disponible) => appeler('/api/espace/cap', { method: 'PATCH', corps: { disponible } });
+
+/* ---------- Abonnements et paiements (étape 7) ---------- */
+
+/** Formule du compte (chercheur, prestataire, entreprise). → { ok, formules, abonnement, usage, transactions } */
+export const apiAbonnement = () => appeler('/api/espace/abonnement');
+
+/** Résilier : retour à la formule de base. → même réponse */
+export const apiResilier = () => appeler('/api/espace/abonnement', { method: 'PATCH', corps: { resilier: true } });
+
+/** Payer une formule. → { ok, paiement, redirection? } (redirection : page de paiement PayTech) */
+export const apiPayer = ({ formule, moyen, telephone }) => appeler('/api/paiements', { method: 'POST', corps: { formule, moyen, telephone } });
+
+/** État d’un paiement. → { ok, paiement: { ref, statut, offre, montant, moyen, telephone, prochain? } } */
+export const apiPaiement = (ref) => appeler(`/api/paiements/${encodeURIComponent(ref)}`);
+
+/** Admin : abonnés, transactions, formules. */
+export const apiAbonnementsAdmin = () => appeler('/api/admin/abonnements');
+
+/** Admin : suspendre ou réactiver (statut), ou relancer un abonné. */
+export const apiModifierAbonne = (id, { statut, relancer } = {}) =>
+  appeler(element('abonnements', id), { method: 'PATCH', corps: relancer ? { relancer: true } : { modif: { statut } } });
+
+/** Admin : rembourser ou relancer une transaction. */
+export const apiModifierTransaction = (id, { rembourser, relancer } = {}) =>
+  appeler(element('paiements', id), { method: 'PATCH', corps: relancer ? { relancer: true } : { modif: { statut: rembourser ? 'Remboursé' : '' } } });
+
+/** Admin : prix et quotas (null = illimité). → { ok, formules } */
+export const apiEnregistrerFormules = (formules) => appeler('/api/admin/formules', { method: 'PATCH', corps: { formules } });
+
+/* ---------- Suivi post-embauche (étape 7) ---------- */
+
+/** Suivi du compte (chercheur, entreprise, admin). */
+export const apiSuivi = () => appeler('/api/espace/suivi');
+
+/** Recrue : point de suivi. → { ok, embauche, suivi, signalements, alerte } */
+export const apiPointSuivi = (point) => appeler('/api/suivi/points', { method: 'POST', corps: point });
+
+/** Recrue : objectif d’intégration. */
+export const apiObjectifSuivi = (objectif, fait) => appeler('/api/suivi/objectifs', { method: 'PATCH', corps: { objectif, fait } });
+
+/** Recrue ou entreprise : signaler une difficulté. */
+export const apiSignaler = (signalement) => appeler('/api/suivi/signalements', { method: 'POST', corps: signalement });
+
+/** Entreprise : évaluer une recrue ({ evaluation }) ou confirmer son embauche ({ statut: « Confirmé » }). → { ok, recrues } */
+export const apiModifierRecrue = (id, modif) => appeler(`/api/suivi/recrues/${encodeURIComponent(id)}`, { method: 'PATCH', corps: modif });
+
+/** Admin : signalement traité, ou prise de contact (message à l’auteur). */
+export const apiModifierSignalement = (id, { statut, contacter } = {}) =>
+  appeler(element('signalements', id), { method: 'PATCH', corps: contacter ? { contacter: true } : { modif: { statut } } });
+
+/* ---------- Coachings avec les mentors (étape 7) ---------- */
+
+/** Changements de la personne, par mentor. → { ok, coachings } */
+export const apiCoachings = () => appeler('/api/coachings');
+
+/** Réserver, reprogrammer, annuler ou noter un coaching. → { ok, coachings } ; refus Premium : raison « mentorat ». */
+export const apiCoaching = (action) => appeler('/api/coachings', { method: 'PATCH', corps: action });

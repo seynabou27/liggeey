@@ -50,6 +50,13 @@
       "when": 1796047264128,
       "tag": "0006_cap_metier",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796056329389,
+      "tag": "0007_abonnements_suivi",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,9 @@
    - les profils des personnages et les documents à vérifier (lib/fixtures/profils.mjs), créés une seule fois ;
    - les services, missions et avis des prestataires (lib/fixtures/prestations.mjs), créés une seule fois ;
    - la régularisation (lib/fixtures/regularisation.mjs), créée une seule fois ;
-   - Cap Métier et mentorat (lib/fixtures/cap.mjs), créés une seule fois.
+   - Cap Métier et mentorat (lib/fixtures/cap.mjs), créés une seule fois ;
+   - les abonnements et paiements (lib/fixtures/abonnements.mjs) et le suivi post-embauche (lib/fixtures/suivi.mjs),
+     créés une seule fois.
    Mot de passe commun : MOT_DE_PASSE_TEST. Les comptes déjà présents sont laissés tels quels.
 
    npm run db:amorcer -- --reinitialiser : supprime puis recrée tous les comptes de test
@@ -31,6 +33,11 @@ import { construireRegularisationTest } from '../lib/fixtures/regularisation.mjs
 import { amorcerRegularisation, supprimerRegularisationTest } from '../lib/serveur/regularisation.mjs';
 import { construireCapTest, JEUNES_CAP_INITIAL, SEANCES_INITIAL } from '../lib/fixtures/cap.mjs';
 import { amorcerCap, supprimerCapTest } from '../lib/serveur/cap.mjs';
+import { construireAbonnementsTest } from '../lib/fixtures/abonnements.mjs';
+import { amorcerAbonnements, supprimerAbonnementsTest } from '../lib/serveur/abonnements.mjs';
+import { construireSuiviTest } from '../lib/fixtures/suivi.mjs';
+import { amorcerSuivi, supprimerSuiviTest } from '../lib/serveur/suivi.mjs';
+import { supprimerCoachingsTest } from '../lib/serveur/coachings.mjs';
 
 if (process.env.VERCEL_ENV === 'production' || (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview')) {
   console.error('Données de test refusées en production.');
@@ -44,12 +51,15 @@ try {
   const db = await obtenirDb();
 
   if (reinitialiser) {
+    await supprimerSuiviTest(db); // avant les candidatures de test, dont dépendent les embauches créées pendant les essais
     await supprimerOffresTest(db);
     await supprimerMessagerieTest(db);
     await supprimerProfilsTest(db);
     await supprimerPrestationsTest(db);
     await supprimerRegularisationTest(db);
     await supprimerCapTest(db, { clesJeunes: JEUNES_CAP_INITIAL.map((j) => j.id), clesMentores: SEANCES_INITIAL.map((x) => x.mentoreId) });
+    await supprimerAbonnementsTest(db);
+    await supprimerCoachingsTest(db);
   }
 
   // Anciens comptes de démonstration (demo-…@liggeey.sn), remplacés par les comptes de test.
@@ -89,6 +99,10 @@ try {
   console.log(rg ? `${rg} étapes de régularisation créées.` : 'Régularisation de test déjà présente.');
   const cap = await amorcerCap(db, construireCapTest());
   console.log(cap.jeunes ? `${cap.jeunes} jeunes Cap Métier, ${cap.seances} séances et ${cap.notes} comptes rendus créés.` : 'Cap Métier de test déjà présent.');
+  const ab = await amorcerAbonnements(db, construireAbonnementsTest());
+  console.log(ab.abonnements ? `${ab.abonnements} abonnements et ${ab.paiements} paiements créés.` : 'Abonnements de test déjà présents.');
+  const sv = await amorcerSuivi(db, construireSuiviTest());
+  console.log(sv.embauches ? `${sv.embauches} embauches suivies et ${sv.signalements} signalements créés.` : 'Suivi post-embauche de test déjà présent.');
   console.log(`Mot de passe de tous les comptes de test : ${MOT_DE_PASSE_TEST}`);
 } catch (erreur) {
   console.error('Échec :', erreur);
