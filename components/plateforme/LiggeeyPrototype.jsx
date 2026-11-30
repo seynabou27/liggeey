@@ -125,12 +125,15 @@ import { CHERCHEURS_ADMIN_INITIAL, PRESTATAIRES_ADMIN_INITIAL, ENTREPRISES_ADMIN
 import { OFFRES_DATA, CANDIDATURES, OFFRES_ENTREPRISE_INITIAL, CANDIDATURES_ENTREPRISE_INITIAL, OFFRES_ADMIN_INITIAL, CANDIDATURES_ADMIN_INITIAL } from "@/lib/fixtures/offres.mjs";
 import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, apiEspaceOffres, apiPostuler, apiCreerOffre, apiModifierOffre, apiStatutCandidature,
   apiMessagerie, apiEnvoyerMessage, apiMessagesLus, apiRepondreConversation, apiModifierConversation, apiNotifications, apiNotificationsLues,
-  apiProfil, apiModifierProfil, apiEnvoyerFichier } from "./apiAdmin";
+  apiProfil, apiModifierProfil, apiEnvoyerFichier,
+  apiPrestations, apiCreerService, apiModifierService, apiArchiverService, apiRepondreMission, apiRechercherPrestataires, apiProposerMission } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
   PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
   PROFIL_PRESTATAIRE_INITIAL, PRESTATAIRE_DETAILS, PHOTO_PRESTATAIRE, PROFIL_ENTREPRISE_INITIAL, RECRUTEUR_ENTREPRISE, DOCUMENTS_ADMIN_INITIAL,
 } from "@/lib/fixtures/profils.mjs";
+import { SERVICES_INITIAL, MISSIONS_INITIAL, REVIEWS_DATA, PORTFOLIO_REALISATIONS, SERVICES_ADMIN_INITIAL, MISSIONS_ADMIN_INITIAL } from "@/lib/fixtures/prestations.mjs";
+import { PRESTATAIRES_SEARCH, PREMIUM_PRESTATAIRES, PRESTATAIRES_REGULARISES } from "@/lib/fixtures/recherche.mjs";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -3328,7 +3331,7 @@ function useCompletionPrestataire() {
   const items = [
     { label: "Informations personnelles", fait: ["metier", "email", "telephone", "localisation"].every((k) => String(info[k] || "").trim()) },
     { label: "Au moins un service", fait: services.length > 0 },
-    { label: "Réalisations", fait: PORTFOLIO_REALISATIONS.length > 0 },
+    { label: "Réalisations", fait: (info?.realisations ?? PORTFOLIO_REALISATIONS).length > 0 },
   ];
   return { items, valeur: pourcentageFait(items), regul };
 }
@@ -3608,6 +3611,7 @@ function DemandeCard({ d }) {
 
 function PrestataireDashboardScreen({ user, onNavigate, todos }) {
   const COMPLETION = useCompletionPrestataire().valeur;
+  const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
   const [tousServices] = useStore("services", SERVICES_INITIAL);
   const [missions] = useStore("missions", MISSIONS_INITIAL);
   const services = tousServices.filter((sv) => sv.disponible);
@@ -3800,17 +3804,6 @@ function NoteDomaine({ metier, domaine, texte }) {
   );
 }
 
-const SERVICES_INITIAL = [
-  { id: "elec-bat", nom: "Électricité bâtiment", tag: "Installation", tarifBase: "25 000 FCFA", note: 4.5, missions: 15, disponible: true, description: "Installation, réparation et mise aux normes de systèmes électriques résidentiels et commerciaux. Câblage complet, pose de tableaux électriques, installation de prises et éclairage, dépannage urgent.", tarifDeplacement: "5 000 FCFA", tarifSimple: "15 000 - 25 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Pikine, Guédiawaye, Rufisque", disponibilite: "Du lundi au samedi, 8 h – 18 h | Urgences 24 h/7", avis: [{ auteur: "Fatou Sarr", note: 5, commentaire: "Excellent travail, rapide et soigné" }, { auteur: "Ousmane Ba", note: 4, commentaire: "Bon prestataire, ponctuel" }] },
-  { id: "cablage", nom: "Câblage réseau", tag: "Câblage réseau", tarifBase: "50 000 FCFA", note: 4.8, missions: 8, disponible: true, description: "Installation et maintenance de réseaux informatiques et de télécommunication pour bureaux et résidences.", tarifDeplacement: "5 000 FCFA", tarifSimple: "40 000 - 60 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar", disponibilite: "Du lundi au samedi, 8 h – 18 h", avis: [{ auteur: "Aminata Diop", note: 5, commentaire: "Très satisfaite du câblage de mon bureau" }] },
-  { id: "depannage", nom: "Dépannage électrique", tag: "Dépannage", tarifBase: "15 000 FCFA", note: 4.6, missions: 32, disponible: false, description: "Intervention rapide en cas de panne électrique, urgences comprises, 24 h/24 et 7j/7.", tarifDeplacement: "5 000 FCFA", tarifSimple: "10 000 - 20 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Guédiawaye", disponibilite: "Urgences 24 h/7", avis: [{ auteur: "Cheikh Fall", note: 5, commentaire: "Intervention rapide en urgence" }] },
-  { id: "solaire", nom: "Installation solaire", tag: "Énergie solaire", tarifBase: "150 000 FCFA", note: 4.4, missions: 5, disponible: true, description: "Pose et raccordement de panneaux solaires domestiques.", tarifDeplacement: "10 000 FCFA", tarifSimple: "120 000 - 180 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Thiès", disponibilite: "Du lundi au vendredi, 8 h – 17 h", avis: [] },
-  { id: "maintenance", nom: "Maintenance préventive", tag: "Maintenance", tarifBase: "20 000 FCFA", note: 4.7, missions: 12, disponible: false, description: "Contrôle et entretien périodique des installations électriques.", tarifDeplacement: "5 000 FCFA", tarifSimple: "15 000 - 25 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar", disponibilite: "Du lundi au samedi, 8 h – 18 h", avis: [] },
-  { id: "domotique", nom: "Installation domotique", tag: "Domotique", tarifBase: "60 000 FCFA", note: 4.9, missions: 22, disponible: true, description: "Pilotage de l’éclairage, des volets et de la climatisation depuis un téléphone ou un interrupteur central.", tarifDeplacement: "5 000 FCFA", tarifSimple: "60 000 - 90 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Pikine", disponibilite: "Du lundi au samedi, 8 h – 18 h", avis: [] },
-  { id: "eclairage", nom: "Éclairage LED", tag: "Éclairage", tarifBase: "20 000 FCFA", note: 4.3, missions: 18, disponible: true, description: "Remplacement de l’éclairage par des LED basse consommation, à l’intérieur comme à l’extérieur.", tarifDeplacement: "5 000 FCFA", tarifSimple: "20 000 - 45 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Thiès", disponibilite: "Du lundi au samedi, 8 h – 18 h", avis: [] },
-  { id: "normes", nom: "Mise aux normes électriques", tag: "Mise aux normes", tarifBase: "40 000 FCFA", note: 4.6, missions: 9, disponible: true, description: "Diagnostic de l’installation et mise en conformité avec la norme NF C 15-100, avec un rapport remis au client.", tarifDeplacement: "5 000 FCFA", tarifSimple: "40 000 - 65 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar", disponibilite: "Du lundi au vendredi, 8 h – 17 h", avis: [] },
-  { id: "formation-elec", nom: "Formation électricité", tag: "Formation", tarifBase: "75 000 FCFA", note: 5.0, missions: 2, disponible: true, description: "Initiation aux normes électriques et aux gestes de sécurité pour particuliers et professionnels.", tarifDeplacement: "—", tarifSimple: "75 000 FCFA / session", tarifComplete: "Sur devis (groupe)", zone: "Dakar", disponibilite: "Sur rendez-vous", avis: [] },
-];
 
 function ServiceCard({ s, onOpen, onEdit, onArchive }) {
   return (
@@ -4038,7 +4031,9 @@ function ServiceDetail({ service, onEdit, onDelete, onBack }) {
   );
 }
 
+/* Avec le serveur (étape 5) : créer, modifier, rendre (in)disponible et archiver passent par l’API. */
 function ServicesScreen({ creer = false }) {
+  const serveur = React.useContext(ServeurContext);
   const [services, setServices] = useStore("services", SERVICES_INITIAL);
   const [query, setQuery] = useState("");
   const [categorie, setCategorie] = useState("toutes");
@@ -4071,7 +4066,14 @@ function ServicesScreen({ creer = false }) {
   const pagination = usePaginationListe(filtered);
   const filtresActifs = q || categorie !== "toutes" || dispo !== "tous";
 
-  function saveService(values) {
+  async function saveService(values) {
+    if (serveur) {
+      const existant = services.some((s) => s.id === values.id);
+      const { id, note, missions, avis, suspendu, ...modif } = values;
+      const r = existant ? await apiModifierService(id, modif) : await apiCreerService(modif);
+      if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+      values = r.service;
+    }
     setServices((list) => {
       const exists = list.some((s) => s.id === values.id);
       return exists ? list.map((s) => (s.id === values.id ? values : s)) : [...list, values];
@@ -4081,7 +4083,11 @@ function ServicesScreen({ creer = false }) {
     notify("Service enregistré.");
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
+    if (serveur) {
+      const r = await apiArchiverService(toDelete.id);
+      if (!r.ok) { notify(r.erreur || "Archivage impossible pour le moment.", "info"); return; }
+    }
     setServices((list) => list.filter((s) => s.id !== toDelete.id));
     setToDelete(null);
     setSelected(null);
@@ -4089,9 +4095,17 @@ function ServicesScreen({ creer = false }) {
     notify("Service archivé.", "info");
   }
 
-  function toggleDisponible(id) {
+  async function toggleDisponible(id) {
+    const avant = services.find((s) => s.id === id);
     setServices((list) => list.map((s) => (s.id === id ? { ...s, disponible: !s.disponible } : s)));
     setSelected((sel) => (sel && sel.id === id ? { ...sel, disponible: !sel.disponible } : sel));
+    if (!serveur || !avant) return;
+    const r = await apiModifierService(id, { disponible: !avant.disponible });
+    if (!r.ok) {
+      setServices((list) => list.map((s) => (s.id === id ? avant : s)));
+      setSelected((sel) => (sel && sel.id === id ? avant : sel));
+      notify(r.erreur || "Modification impossible pour le moment.", "info");
+    }
   }
 
   if (mode === "create") {
@@ -4189,16 +4203,6 @@ function ServicesScreen({ creer = false }) {
 
 /* ---------- Screen 13 : Missions & Clients (Prestataire) ---------- */
 
-const MISSIONS_INITIAL = [
-  { id: "m1", titre: "Installation électrique complète", client: "Fatou Sarr", ville: "Dakar Plateau", budget: "85 000 FCFA", dateDemande: "Aujourd’hui, 10 h 30", statut: "En attente", description: "Le client souhaite une installation électrique complète pour un appartement de 4 pièces. Travaux incluant le câblage, la pose du tableau électrique, l’installation des prises et interrupteurs, et la mise en conformité.", type: "Installation complète", lieu: "Rue 10, Dakar Plateau", dateSouhaitee: "1er septembre 2026", dureeEstimee: "3 jours", telephone: "+221 77 123 45 67", email: "fatou.sarr@email.sn", membreDepuis: "Mars 2025", missionsPrecedentes: 2 },
-  { id: "m2", titre: "Réparation prise défectueuse", client: "Ibrahima Diallo", ville: "Médina", budget: "15 000 FCFA", dateDemande: "Aujourd’hui, 5 h 15", statut: "En attente", description: "Une prise électrique dans la cuisine ne fonctionne plus et présente un léger échauffement. Intervention rapide souhaitée par sécurité.", type: "Dépannage", lieu: "Médina, Dakar", dateSouhaitee: "Dès que possible", dureeEstimee: "2 heures", telephone: "+221 77 456 78 90", email: "ibrahima.diallo@email.sn", membreDepuis: "Janvier 2024", missionsPrecedentes: 5 },
-  { id: "m3", titre: "Câblage bureau 3 pièces", client: "Aminata Diop", ville: "Almadies", budget: "120 000 FCFA", dateDemande: "Hier, 9 h 10", statut: "Acceptée", description: "Câblage réseau et électrique complet pour un bureau de 3 pièces destiné à une petite entreprise.", type: "Câblage réseau", lieu: "Almadies, Dakar", dateSouhaitee: "5 septembre 2026", dureeEstimee: "2 jours", telephone: "+221 76 234 56 78", email: "aminata.diop@email.sn", membreDepuis: "Juin 2024", missionsPrecedentes: 1 },
-  { id: "m4", titre: "Mise aux normes tableau", client: "Cheikh Fall", ville: "Parcelles Assainies", budget: "65 000 FCFA", dateDemande: "Aujourd’hui, 8 h 45", statut: "En cours", description: "Le tableau électrique doit être mis aux normes NF C 15-100 suite à un contrôle d’assurance.", type: "Mise aux normes", lieu: "Parcelles Assainies, Dakar", dateSouhaitee: "En cours", dureeEstimee: "1 jour", telephone: "+221 77 345 67 89", email: "cheikh.fall2@email.sn", membreDepuis: "Février 2023", missionsPrecedentes: 4 },
-  { id: "m5", titre: "Installation éclairage LED", client: "Mariama Sow", ville: "Ouakam", budget: "45 000 FCFA", dateDemande: "Il y a 1 semaine", statut: "Terminée", description: "Remplacement de l’éclairage traditionnel par des LED basse consommation dans toute la maison.", type: "Installation", lieu: "Ouakam, Dakar", dateSouhaitee: "Terminée", dureeEstimee: "1 jour", telephone: "+221 76 567 89 01", email: "mariama.sow@email.sn", membreDepuis: "Mai 2022", missionsPrecedentes: 3 },
-  { id: "m6", titre: "Dépannage urgent tableau", client: "Ousmane Ba", ville: "Médina", budget: "20 000 FCFA", dateDemande: "Il y a 2 jours", statut: "En attente", description: "Coupure générale récurrente sur le tableau électrique, intervention urgente demandée.", type: "Dépannage urgent", lieu: "Médina, Dakar", dateSouhaitee: "Dès que possible", dureeEstimee: "3 heures", telephone: "+221 78 678 90 12", email: "ousmane.ba@email.sn", membreDepuis: "Août 2024", missionsPrecedentes: 0 },
-  { id: "m7", titre: "Maintenance annuelle installation", client: "Khady Touré", ville: "Liberté 6", budget: "30 000 FCFA", dateDemande: "Il y a 3 jours", statut: "Acceptée", description: "Contrôle et entretien annuel de l’installation électrique d’une villa.", type: "Maintenance", lieu: "Liberté 6, Dakar", dateSouhaitee: "10 septembre 2026", dureeEstimee: "1 jour", telephone: "+221 77 789 01 23", email: "khady.toure@email.sn", membreDepuis: "Mars 2021", missionsPrecedentes: 6 },
-  { id: "m8", titre: "Installation panneaux solaires", client: "Babacar Niang", ville: "Ngor", budget: "200 000 FCFA", dateDemande: "Il y a 2 semaines", statut: "Terminée", description: "Installation d’un kit solaire domestique avec raccordement au tableau existant.", type: "Installation", lieu: "Ngor, Dakar", dateSouhaitee: "Terminée", dureeEstimee: "4 jours", telephone: "+221 76 890 12 34", email: "babacar.niang@email.sn", membreDepuis: "Octobre 2023", missionsPrecedentes: 2 },
-];
 
 const MISSION_TABS = [
   { id: "toutes", label: "Toutes" },
@@ -4218,7 +4222,7 @@ function MissionCard({ m, onOpen, onAccept, onRefuse }) {
       sousTitre={`${m.client} · ${m.ville}`}
       meta={<>
         <MetaOffre icone={Wallet}>{m.budget}</MetaOffre>
-        <MetaOffre icone={Clock}>{m.dateDemande}</MetaOffre>
+        <MetaOffre icone={Clock}>{dateDemandeMission(m)}</MetaOffre>
         {m.type && <MetaOffre icone={Wrench}>{m.type}</MetaOffre>}
       </>}
       actions={m.statut === "En attente" ? (
@@ -4250,11 +4254,11 @@ function MissionDetail({ mission, onBack, onAccept, onRefuse, onCounterOffer }) 
           {mission.type && <App.Badge ton="neutre" taille="moyen">{mission.type}</App.Badge>}
         </>}
         titre={mission.titre}
-        sousTitre={`Demande de ${mission.client} · ${mission.dateDemande}`}
+        sousTitre={`Demande de ${mission.client} · ${dateDemandeMission(mission)}`}
         meta={<>
           <MetaOffre icone={MapPin}>{mission.lieu}</MetaOffre>
           <MetaOffre icone={CalendarDays}>{mission.dateSouhaitee}</MetaOffre>
-          <MetaOffre icone={Clock}>{mission.dureeEstimee}</MetaOffre>
+          {mission.dureeEstimee && <MetaOffre icone={Clock}>{mission.dureeEstimee}</MetaOffre>}
         </>}
         actions={enAttente && !counterMode && (
           <>
@@ -4307,7 +4311,7 @@ function MissionDetail({ mission, onBack, onAccept, onRefuse, onCounterOffer }) 
               <AvatarListe nom={mission.client} />
               <div className="min-w-0">
                 <p className="font-semibold text-principal">{mission.client}</p>
-                <p className="text-sm text-discret">Client LIGGEEY depuis {mission.membreDepuis.toLowerCase()}</p>
+                {mission.membreDepuis && <p className="text-sm text-discret">Client LIGGEEY depuis {mission.membreDepuis.toLowerCase()}</p>}
               </div>
             </div>
             <div className="divide-y divide-dashed divide-base">
@@ -4336,7 +4340,9 @@ function MissionDetail({ mission, onBack, onAccept, onRefuse, onCounterOffer }) 
   );
 }
 
+/* Avec le serveur (étape 5) : accepter, refuser et proposer un autre tarif passent par l’API ; l’entreprise est prévenue. */
 function MissionsScreen() {
+  const serveur = React.useContext(ServeurContext);
   const [missions, setMissions] = useStore("missions", MISSIONS_INITIAL);
   const [tab, setTab] = useState("toutes");
   const [query, setQuery] = useState("");
@@ -4349,12 +4355,24 @@ function MissionsScreen() {
   const pagination = usePaginationListe(filtered);
   const selected = missions.find((m) => m.id === selectedId);
 
-  function setStatut(id, statut) {
+  async function setStatut(id, statut) {
+    const avant = missions.find((m) => m.id === id);
     setMissions((list) => list.map((m) => (m.id === id ? { ...m, statut } : m)));
+    if (serveur) {
+      const r = await apiRepondreMission(id, { statut });
+      if (!r.ok) { setMissions((list) => list.map((m) => (m.id === id ? avant : m))); notify(r.erreur || "Réponse impossible pour le moment.", "info"); return; }
+      setMissions((list) => list.map((m) => (m.id === id ? r.mission : m)));
+    }
     notify(statut === "Acceptée" ? "Mission acceptée. Le client est prévenu." : "Mission refusée. Le client est prévenu.", statut === "Acceptée" ? "success" : "info");
   }
-  function setCounterOffer(id, value) {
-    setMissions((list) => list.map((m) => (m.id === id ? { ...m, contreOffre: value } : m)));
+  async function setCounterOffer(id, value) {
+    if (serveur) {
+      const r = await apiRepondreMission(id, { contreOffre: value });
+      if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+      setMissions((list) => list.map((m) => (m.id === id ? r.mission : m)));
+    } else {
+      setMissions((list) => list.map((m) => (m.id === id ? { ...m, contreOffre: value } : m)));
+    }
     notify("Contre-proposition envoyée au client.");
   }
 
@@ -4423,15 +4441,35 @@ function MissionsScreen() {
 
 /* ---------- Screen 14 : Profil Prestataire + Évaluations & Avis ---------- */
 
-const REVIEWS_DATA = [
-  { auteur: "Fatou Sarr", service: "Installation électrique complète", note: 5, date: "il y a 3 jours", commentaire: "Excellent travail, intervention rapide et propre. Je recommande vivement." },
-  { auteur: "Ibrahima Diallo", service: "Réparation prise défectueuse", note: 4, date: "il y a 1 semaine", commentaire: "Bon travail, ponctuel et de bon conseil." },
-  { auteur: "Aminata Diop", service: "Câblage réseau", note: 5, date: "il y a 2 semaines", commentaire: "Très satisfaite, tout fonctionne parfaitement." },
-  { auteur: "Cheikh Fall", service: "Mise aux normes tableau", note: 5, date: "il y a 3 semaines", commentaire: "Sérieux, professionnel et de bon conseil." },
-  { auteur: "Mariama Sow", service: "Installation éclairage LED", note: 5, date: "il y a 1 mois", commentaire: "Rapide et soigné, je referai appel à lui." },
-  { auteur: "Ousmane Ba", service: "Dépannage urgent tableau", note: 3, date: "il y a 2 mois", commentaire: "Correct mais un léger retard sur le planning initial." },
-];
 const AVG_NOTE = (REVIEWS_DATA.reduce((s, r) => s + r.note, 0) / REVIEWS_DATA.length).toFixed(1);
+
+/* Avis du prestataire connecté et note moyenne. Avec le serveur (étape 5), mémoire « avis-prestataire » chargée
+   par le composant racine ; sinon les avis de démo. */
+function useAvisPrestataire() {
+  const [avis] = useStore("avis-prestataire", REVIEWS_DATA);
+  const note = avis.length ? (avis.reduce((s, r) => s + r.note, 0) / avis.length).toFixed(1) : 0;
+  return { avis, note };
+}
+
+/* Réalisations du prestataire connecté : dans son profil avec le serveur, sinon celles de démo. */
+function useRealisations() {
+  const [info] = useStore("profil-prestataire", PROFIL_PRESTATAIRE_INITIAL);
+  return info?.realisations ?? PORTFOLIO_REALISATIONS;
+}
+
+/** Moment d’une demande de mission : texte fixe (démo) ou calculé (« Aujourd’hui, 10 h 30 », « Hier, 9 h 10 », « 3 novembre »). */
+function dateDemandeMission(m) {
+  if (m.dateDemande) return m.dateDemande;
+  if (!m.le) return "";
+  const d = new Date(m.le);
+  const maintenant = new Date();
+  const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}`;
+  if (d.toDateString() === maintenant.toDateString()) return `Aujourd’hui, ${heure}`;
+  const hier = new Date(maintenant);
+  hier.setDate(hier.getDate() - 1);
+  if (d.toDateString() === hier.toDateString()) return `Hier, ${heure}`;
+  return dateFr(d);
+}
 const SOUS_SCORES = [
   { label: "Qualité", value: 4.8 },
   { label: "Ponctualité", value: 4.6 },
@@ -4449,18 +4487,9 @@ function Stars({ note, size = 13 }) {
   );
 }
 
-const PORTFOLIO_REALISATIONS = [
-  { id: "r1", titre: "Installation tableau électrique — Villa Almadies", photo: "/images/plateforme/realisations/realisation-1.jpg", date: "Juillet 2026", lieu: "Almadies, Dakar", description: "Installation complète d’un tableau électrique neuf pour une villa de 5 pièces, avec mise aux normes NF C 15-100." },
-  { id: "r2", titre: "Panneaux solaires — Résidence Ngor", photo: "/images/plateforme/realisations/realisation-2.jpg", date: "Juin 2026", lieu: "Ngor, Dakar", description: "Pose et raccordement d’un kit solaire domestique de 3kW avec onduleur." },
-  { id: "r3", titre: "Câblage réseau — Bureau Plateau", photo: "/images/plateforme/realisations/realisation-3.jpg", date: "Mai 2026", lieu: "Plateau, Dakar", description: "Câblage réseau complet pour un open-space de 12 postes de travail." },
-  { id: "r4", titre: "Mise aux normes — Immeuble Médina", photo: "/images/plateforme/realisations/realisation-4.jpg", date: "Avril 2026", lieu: "Médina, Dakar", description: "Mise en conformité de l’installation électrique d’un immeuble de 4 étages suite à un contrôle d’assurance." },
-  { id: "r5", titre: "Dépannage urgence — Appartement Sacré-Cœur", photo: "/images/plateforme/realisations/realisation-5.jpg", date: "Mars 2026", lieu: "Sacré-Cœur, Dakar", description: "Intervention d’urgence suite à une coupure générale, remplacement du disjoncteur principal." },
-  { id: "r6", titre: "Éclairage extérieur — Villa Ouakam", photo: "/images/plateforme/realisations/realisation-6.jpg", date: "Février 2026", lieu: "Ouakam, Dakar", description: "Installation d’un éclairage extérieur basse consommation pour un jardin et une allée." },
-  { id: "r7", titre: "Installation domotique — Résidence Fann", photo: "/images/plateforme/realisations/realisation-7.jpg", date: "Janvier 2026", lieu: "Fann, Dakar", description: "Mise en place d’un système domotique pour la gestion de l’éclairage et des volets roulants." },
-  { id: "r8", titre: "Rénovation électrique complète — Maison Yoff", photo: "/images/plateforme/realisations/realisation-8.jpg", date: "Décembre 2025", lieu: "Yoff, Dakar", description: "Rénovation complète de l’installation électrique d’une maison ancienne, câblage neuf de bout en bout." },
-];
 
 function RealisationsScreen({ onBack }) {
+  const PORTFOLIO_REALISATIONS = useRealisations();
   return (
     <div>
       <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-sm font-medium mb-5" style={{ color: COLORS.slateLight }}>
@@ -4489,6 +4518,8 @@ function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire
   // Avec le serveur, le profil est complet (personnage) ou construit à partir du compte : pas de valeurs de démo.
   const info = serveur ? stored : { ...PROFIL_PRESTATAIRE_INITIAL, ...stored };
   const details = serveur ? { ...info, langues: info.langues ?? [], certifications: info.certifications ?? [] } : PRESTATAIRE_DETAILS;
+  const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
+  const PORTFOLIO_REALISATIONS = useRealisations();
   const photo = serveur ? info.photo || undefined : PHOTO_PRESTATAIRE;
   async function enregistrer(v) {
     if (!serveur) { setInfo(v); return; }
@@ -4569,7 +4600,7 @@ function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire
             )}
           </App.Carte>
 
-          <App.Carte titre="Réalisations" sousTitre={`${PORTFOLIO_REALISATIONS.length} réalisations sur votre profil`} actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("realisations")}>Tout voir</App.Bouton>}>
+          {PORTFOLIO_REALISATIONS.length > 0 && <App.Carte titre="Réalisations" sousTitre={`${PORTFOLIO_REALISATIONS.length} réalisations sur votre profil`} actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("realisations")}>Tout voir</App.Bouton>}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {PORTFOLIO_REALISATIONS.slice(0, 4).map((r) => (
                 <div key={r.id}>
@@ -4578,10 +4609,10 @@ function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire
                 </div>
               ))}
             </div>
-          </App.Carte>
+          </App.Carte>}
 
           <App.Carte titre="Avis récents" sousTitre={`${REVIEWS_DATA.length} avis · ${noteFr(AVG_NOTE)}/5`} actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("evaluations")}>Mes évaluations</App.Bouton>}>
-            <ListeAvis avis={REVIEWS_DATA.slice(0, 2)} />
+            {REVIEWS_DATA.length > 0 ? <ListeAvis avis={REVIEWS_DATA.slice(0, 2)} /> : <p className="text-sm text-secondaire">Les avis de vos clients apparaîtront ici après vos premières missions.</p>}
           </App.Carte>
 
           {details.certifications.length > 0 && (
@@ -4627,6 +4658,7 @@ function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire
 }
 
 function EvaluationsScreen({ onNavigate }) {
+  const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
   const [filter, setFilter] = useState("tous");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -5390,34 +5422,12 @@ function CandidaturesEntrepriseScreen() {
 
 /* ---------- Screen 17 : Recherche de Prestataires (Entreprise) ---------- */
 
-const PRESTATAIRES_SEARCH = [
-  {
-    id: "p1", nom: "Amadou Niang", metier: "Électricien bâtiment", localisation: "Dakar, Plateau", experience: "10 ans d’expérience", note: 4.8, disponible: true,
-    telephone: "+221 76 456 78 90", email: "amadou.niang@email.sn",
-    timeline: [
-      { poste: "Chef d’équipe électricité", periode: "2020 – Présent", lieu: "Senegal Construction", description: "Supervision des chantiers de câblage résidentiels et gestion d’une équipe de 5 électriciens." },
-      { poste: "Électricien senior", periode: "2016 – 2020", lieu: "BTP Dakar", description: "Diagnostic de pannes complexes et réalisation de plans électriques pour bâtiments tertiaires." },
-      { poste: "Électricien", periode: "2014 – 2016", lieu: "Artisan Elec", description: "Travaux d’installation courants forts et faibles en rénovation immobilière." },
-    ],
-    competences: ["Installation électrique", "Normes NF C 15-100", "Câblage industriel", "Domotique", "Lecture de plans", "Habilitation B2V"],
-    avis: [
-      { auteur: "Moussa Sy", date: "12 mai 2026", note: 5, commentaire: "Excellent travail sur mon chantier à Mermoz. Amadou est très professionnel et respecte les normes." },
-      { auteur: "Fatoumata Diop", date: "28 avril 2026", note: 5, commentaire: "Disponible et compétent. A rapidement résolu un problème de court-circuit complexe." },
-    ],
-    certifications: ["Habilitation électrique B2V / BR / BC", "CAP électricien – Lycée technique de Dakar", "Attestation de formation sécurité chantier BTP"],
-  },
-  { id: "p2", nom: "Fatou Mbaye", metier: "Plombière sanitaire", localisation: "Thiès", experience: "6 ans d’expérience", note: 4.5, disponible: true, telephone: "+221 77 567 89 01", email: "fatou.mbaye@email.sn", timeline: [{ poste: "Plombière sanitaire", periode: "2020 – Présent", lieu: "Indépendante", description: "Installation et dépannage sanitaire pour particuliers et professionnels." }], competences: ["Plomberie sanitaire", "Diagnostic de panne"], avis: [{ auteur: "Cheikh Ba", date: "3 mai 2026", note: 5, commentaire: "Très efficace et de bon conseil." }], certifications: ["CAP Plomberie sanitaire et thermique"] },
-  { id: "p3", nom: "Cheikh Fall", metier: "Électricien industriel", localisation: "Dakar, Plateau", experience: "12 ans d’expérience", note: 4.9, disponible: false, telephone: "+221 78 678 90 12", email: "cheikh.fall3@email.sn", timeline: [{ poste: "Électricien industriel", periode: "2018 – Présent", lieu: "Industries Sénégal", description: "Maintenance électrique de lignes de production industrielles." }], competences: ["Électricité industrielle", "Automatisme", "Normes NF C 15-100"], avis: [{ auteur: "Senegal Construction SARL", date: "20 avril 2026", note: 5, commentaire: "Intervention rapide et de très haute qualité." }], certifications: ["BTS électrotechnique", "Habilitation B2V/BR"] },
-  { id: "p4", nom: "Mariama Seck", metier: "Couturière", localisation: "Saint-Louis", experience: "8 ans d’expérience", note: 4.7, disponible: true, telephone: "+221 76 789 01 23", email: "mariama.seck@email.sn", timeline: [{ poste: "Couturière", periode: "2017 – Présent", lieu: "Atelier Seck", description: "Confection et retouche de vêtements sur mesure." }], competences: ["Couture sur mesure", "Retouches"], avis: [{ auteur: "Awa Diallo", date: "15 avril 2026", note: 5, commentaire: "Travail soigné et délais respectés." }], certifications: ["Certificat de qualification professionnelle en couture"] },
-  { id: "p5", nom: "Ibrahima Gueye", metier: "Menuisier ébéniste", localisation: "Dakar, Plateau", experience: "15 ans d’expérience", note: 4.6, disponible: true, telephone: "+221 77 890 12 34", email: "ibrahima.gueye@email.sn", timeline: [{ poste: "Menuisier ébéniste", periode: "2015 – Présent", lieu: "Atelier Gueye", description: "Fabrication de mobilier sur mesure pour particuliers et entreprises." }], competences: ["Menuiserie", "Ébénisterie", "Finitions bois"], avis: [{ auteur: "Khady Touré", date: "2 avril 2026", note: 5, commentaire: "Un vrai artisan, travail impeccable." }], certifications: ["CAP Menuiserie du bâtiment"] },
-  { id: "p6", nom: "Ousmane Diaw", metier: "Soudeur TIG/MIG", localisation: "Thiès", experience: "7 ans d’expérience", note: 4.4, disponible: false, telephone: "+221 78 901 23 45", email: "ousmane.diaw@email.sn", timeline: [{ poste: "Soudeur TIG/MIG", periode: "2019 – Présent", lieu: "Industries Sénégal", description: "Soudure de structures métalliques industrielles." }], competences: ["Soudure TIG", "Soudure MIG"], avis: [{ auteur: "Babacar Niang", date: "18 mars 2026", note: 4, commentaire: "Bon travail, quelques retards sur le planning." }], certifications: ["Certificat de soudage industriel"] },
-];
 
 function BadgesPrestataire({ p }) {
   return (
     <>
-      {PREMIUM_PRESTATAIRES.has(p.id) && <TierBadge premium size="sm" />}
-      {PRESTATAIRES_REGULARISES.has(p.id) && <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Activité régularisée</App.Badge>}
+      {(p.premium ?? PREMIUM_PRESTATAIRES.has(p.id)) && <TierBadge premium size="sm" />}
+      {(p.regularise ?? PRESTATAIRES_REGULARISES.has(p.id)) && <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Activité régularisée</App.Badge>}
     </>
   );
 }
@@ -5426,7 +5436,7 @@ function PrestataireSearchCard({ p, onOpen }) {
   return (
     <CarteListe
       onOpen={() => onOpen(p)}
-      accent={PREMIUM_PRESTATAIRES.has(p.id)}
+      accent={p.premium ?? PREMIUM_PRESTATAIRES.has(p.id)}
       visuel={<AvatarListe nom={p.nom} photo={p.photo} />}
       titre={p.nom}
       badges={<BadgesPrestataire p={p} />}
@@ -5445,11 +5455,75 @@ function PrestataireSearchCard({ p, onOpen }) {
   );
 }
 
-function PrestataireProfilDetail({ p, onBack }) {
+/* Proposition de mission (étape 5) : court formulaire avant l’envoi. Avec le serveur, le prestataire la reçoit
+   dans « Missions » et l’entreprise est prévenue de sa réponse par la messagerie. */
+function PropositionMissionModal({ prestataire, onEnvoyer, onClose }) {
+  const vide = (x) => !String(x || "").trim();
+  const f = useFormulaire({ titre: "", description: "", lieu: "", dateSouhaitee: "", budget: "" }, (v) => ({
+    titre: vide(v.titre) && "Donnez un intitulé à la mission.",
+    description: vide(v.description) && "Décrivez le travail à réaliser.",
+    lieu: vide(v.lieu) && "Indiquez le lieu de la mission.",
+    budget: vide(v.budget) && "Indiquez le budget proposé.",
+  }));
+  const [envoi, setEnvoi] = useState(false);
+  async function envoyer(v) {
+    setEnvoi(true);
+    const ok = await onEnvoyer(v);
+    setEnvoi(false);
+    if (ok !== false) onClose();
+  }
+  const texte = (k, label, props = {}) => (
+    <Champ id={`mission-${k}`} label={label} requis={props.requis} erreur={f.err(k)} aide={props.aide}>
+      <input {...f.attrs(`mission-${k}`, k, { requis: props.requis, aide: props.aide })} type="text" inputMode={props.inputMode} placeholder={props.placeholder} className={FORM.champ(f.err(k))} />
+    </Champ>
+  );
+  return (
+    <ModalFrame onClose={onClose} labelledBy="proposition-mission-titre">
+      <form onSubmit={f.soumettre(envoyer)} noValidate className="p-6">
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h3 id="proposition-mission-titre" className="text-lg font-semibold text-principal">Proposer une mission</h3>
+            <p className="mt-0.5 text-sm text-secondaire">À {prestataire.nom} · {prestataire.metier}. Il pourra accepter, refuser ou proposer un autre tarif.</p>
+          </div>
+          <App.BoutonIcone icone={X} label="Fermer" onClick={onClose} />
+        </div>
+        <div className="space-y-5">
+          {texte("titre", "Intitulé de la mission", { requis: true, placeholder: "Ex. : Installation électrique d’un bureau" })}
+          <Champ id="mission-description" label="Description" requis erreur={f.err("description")} aide="Le travail à réaliser, les contraintes, le matériel fourni.">
+            <textarea {...f.attrs("mission-description", "description", { requis: true, aide: true })} rows={4} className={FORM.zone(f.err("description"))} />
+          </Champ>
+          <div className={FORM.grille}>
+            {texte("lieu", "Lieu", { requis: true, placeholder: "Ex. : Almadies, Dakar" })}
+            {texte("dateSouhaitee", "Date souhaitée", { placeholder: "Ex. : 15 décembre 2026" })}
+          </div>
+          {texte("budget", "Budget proposé (FCFA)", { requis: true, inputMode: "numeric", placeholder: "Ex. : 85 000" })}
+        </div>
+        <AlerteFormulaire visible={f.essai && f.invalide}>Complétez les champs signalés pour envoyer la proposition.</AlerteFormulaire>
+        <div className={FORM.actions}>
+          <App.Bouton variante="neutre" onClick={onClose}>Annuler</App.Bouton>
+          <App.Bouton type="submit" disabled={envoi}><Send size={16} aria-hidden="true" /> {envoi ? "Envoi…" : "Envoyer la proposition"}</App.Bouton>
+        </div>
+      </form>
+    </ModalFrame>
+  );
+}
+
+function PrestataireProfilDetail({ p, onBack, onPropose }) {
+  const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
   const contactOk = !planApi || planApi.can("contactPrestataires");
   const gateContact = (fn) => (planApi ? planApi.gate("contactPrestataires", fn) : fn());
-  const [proposed, setProposed] = useState(false);
+  const [proposed, setProposed] = useState(!!p.missionProposee);
+  const [formulaire, setFormulaire] = useState(false);
+  async function proposer(v) {
+    if (serveur) {
+      const r = await apiProposerMission(p.id, v);
+      if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+    }
+    setProposed(true);
+    onPropose?.(p.id);
+    notify(`Mission proposée à ${p.nom}. Vous serez prévenu(e) de sa réponse.`);
+  }
   const [contactOpen, setContactOpen] = useState(false);
   const [message, setMessage] = useState("");
   return (
@@ -5475,12 +5549,14 @@ function PrestataireProfilDetail({ p, onBack }) {
             <App.Bouton variante="neutre" onClick={() => gateContact(() => setContactOpen((o) => !o))} aria-expanded={contactOpen}>
               {contactOk ? <MessageCircle size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />} Contacter
             </App.Bouton>
-            <App.Bouton onClick={() => gateContact(() => { setProposed(true); notify(`Mission proposée à ${p.nom}. Vous serez prévenu(e) de sa réponse.`); })}>
+            <App.Bouton onClick={() => gateContact(() => setFormulaire(true))}>
               {contactOk ? <Send size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />} Proposer une mission
             </App.Bouton>
           </>
         )}
       />
+
+      {formulaire && <PropositionMissionModal prestataire={p} onEnvoyer={proposer} onClose={() => setFormulaire(false)} />}
 
       {contactOpen && (
         <App.Carte titre={`Message à ${p.nom}`}>
@@ -5497,11 +5573,13 @@ function PrestataireProfilDetail({ p, onBack }) {
 
       <MiseEnPageFiche
         principal={<>
-          <App.Carte titre="Expérience professionnelle">
-            <FriseParcours etapes={p.timeline.map((t) => ({ poste: t.poste, structure: t.lieu, periode: t.periode, description: t.description }))} />
-          </App.Carte>
+          {p.timeline.length > 0 && (
+            <App.Carte titre="Expérience professionnelle">
+              <FriseParcours etapes={p.timeline.map((t) => ({ poste: t.poste, structure: t.lieu, periode: t.periode, description: t.description }))} />
+            </App.Carte>
+          )}
           <App.Carte titre="Avis clients" sousTitre={`${p.avis.length} avis · note moyenne ${noteFr(p.note)}/5`}>
-            <ListeAvis avis={p.avis} />
+            {p.avis.length > 0 ? <ListeAvis avis={p.avis} /> : <p className="text-sm text-secondaire">Pas encore d’avis : ce prestataire vient d’arriver sur LIGGEEY.</p>}
           </App.Carte>
         </>}
         cote={<>
@@ -5519,37 +5597,63 @@ function PrestataireProfilDetail({ p, onBack }) {
           <App.Carte titre="Compétences">
             <Etiquettes items={p.competences} />
           </App.Carte>
-          <App.Carte titre="Certifications">
-            <ListeCoches items={p.certifications} />
-          </App.Carte>
+          {p.certifications.length > 0 && (
+            <App.Carte titre="Certifications">
+              <ListeCoches items={p.certifications} />
+            </App.Carte>
+          )}
         </>}
       />
     </div>
   );
 }
 
+/* Avec le serveur (étape 5) : prestataires lus par /api/prestataires (profils de test, puis les vrais inscrits). */
 function PrestatairesSearchScreen() {
+  const serveur = React.useContext(ServeurContext);
+  const [listeServeur, setListe] = useState(serveur ? null : PRESTATAIRES_SEARCH);
+  const PRESTATAIRES_SEARCH_LISTE = listeServeur || [];
+  useEffect(() => {
+    if (!serveur) return undefined;
+    let actif = true;
+    apiRechercherPrestataires().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement des prestataires impossible pour le moment.", "info");
+      setListe(r.prestataires || []);
+    });
+    return () => { actif = false; };
+  }, [serveur]);
   const [query, setQuery] = useState("");
   const [metier, setMetier] = useState("tous");
   const [dispo, setDispo] = useState("tous");
   const [selectedId, setSelectedId] = useState(null);
 
-  const metiers = Array.from(new Set(PRESTATAIRES_SEARCH.map((p) => p.metier))).sort();
+  const metiers = Array.from(new Set(PRESTATAIRES_SEARCH_LISTE.map((p) => p.metier))).sort();
   const DISPOS = [
     { id: "tous", label: "Tous", test: () => true },
     { id: "disponibles", label: "Disponibles", test: (p) => p.disponible },
     { id: "occupes", label: "Occupés", test: (p) => !p.disponible },
   ];
   const q = sansAccents(query.trim());
-  const filtered = PRESTATAIRES_SEARCH.filter((p) =>
+  const filtered = PRESTATAIRES_SEARCH_LISTE.filter((p) =>
     (!q || sansAccents([p.nom, p.metier, p.localisation, ...p.competences].join(" ")).includes(q)) &&
     (metier === "tous" || p.metier === metier) &&
     DISPOS.find((d) => d.id === dispo).test(p)
-  ).sort(premiumFirst((p) => PREMIUM_PRESTATAIRES.has(p.id)));
+  ).sort(premiumFirst((p) => p.premium ?? PREMIUM_PRESTATAIRES.has(p.id)));
   const pagination = usePaginationListe(filtered);
-  const selected = PRESTATAIRES_SEARCH.find((p) => p.id === selectedId);
+  const selected = PRESTATAIRES_SEARCH_LISTE.find((p) => p.id === selectedId);
 
-  if (selected) return <PrestataireProfilDetail key={selected.id} p={selected} onBack={() => setSelectedId(null)} />;
+  if (selected) {
+    return (
+      <PrestataireProfilDetail
+        key={selected.id}
+        p={selected}
+        onBack={() => setSelectedId(null)}
+        onPropose={(id) => setListe((l) => (l || []).map((x) => (x.id === id ? { ...x, missionProposee: true } : x)))}
+      />
+    );
+  }
+  if (listeServeur === null) return <p className="py-10 text-center text-sm text-secondaire" role="status">Chargement…</p>;
 
   return (
     <div className="space-y-6">
@@ -5578,7 +5682,7 @@ function PrestatairesSearchScreen() {
           label="Disponibilité"
           actif={dispo}
           onChange={(v) => { setDispo(v); pagination.setPage(1); }}
-          options={DISPOS.map((d) => ({ id: d.id, label: `${d.label} (${PRESTATAIRES_SEARCH.filter(d.test).length})` }))}
+          options={DISPOS.map((d) => ({ id: d.id, label: `${d.label} (${PRESTATAIRES_SEARCH_LISTE.filter(d.test).length})` }))}
         />
         <CompteResultats n={filtered.length} nom="prestataire" />
       </div>
@@ -6782,16 +6886,6 @@ function MentoratAdminScreen() {
 
 /* ---------- Services (Admin) ---------- */
 
-const SERVICES_ADMIN_INITIAL = [
-  { id: "sa1", prestataire: "Moussa Diop", service: "Plomberie générale", categorie: "Plomberie", tarif: "15 000 FCFA/h", statut: "Actif", date: "12 avril 2026", metier: "Plombier qualifié", experience: "5 ans d’expérience", description: "Service complet d’installation, de réparation et de dépannage de plomberie générale. Intervention sur fuites d’eau, débouchage de canalisations, pose de sanitaires, chauffe-eau et raccordements divers. Travail soigné et respect des normes de sécurité.", tarifHoraire: "15 000 FCFA / heure", forfaitInstallation: "45 000 FCFA", zones: ["Dakar Ville", "Pikine", "Guédiawaye", "Rufisque"], devisRecus: 47, missionsTerminees: 38, note: 4.5, avis: [{ title: "Amadou Bamba", sub: "Intervention rapide pour une fuite d’eau urgente. Très professionnel !", value: "5/5" }, { title: "Khady Sy", sub: "Installation propre du nouveau lavabo. Service fiable et courtois.", value: "4/5" }] },
-  { id: "sa2", prestataire: "Fatou Cissé", service: "Couture traditionnelle", categorie: "Couture", tarif: "25 000 FCFA/forfait", statut: "Actif", date: "8 avril 2026", metier: "Couturière", experience: "10 ans d’expérience", description: "Confection de vêtements traditionnels sur mesure.", tarifHoraire: "—", forfaitInstallation: "25 000 FCFA / pièce", zones: ["Dakar"], devisRecus: 30, missionsTerminees: 25, note: 4.7, avis: [] },
-  { id: "sa3", prestataire: "Ibrahima Diallo", service: "Installation & dépannage électrique", categorie: "Électricité", tarif: "12 000 FCFA/h", statut: "En pause", date: "5 avril 2026", metier: "Électricien", experience: "6 ans d’expérience", description: "Installation et dépannage électrique résidentiel.", tarifHoraire: "12 000 FCFA / heure", forfaitInstallation: "—", zones: ["Saint-Louis"], devisRecus: 20, missionsTerminees: 15, note: 4.6, avis: [] },
-  { id: "sa4", prestataire: "Amadou Sow", service: "Rénovation de maison", categorie: "Maçonnerie", tarif: "35 000 FCFA/jour", statut: "Actif", date: "30 mars 2026", metier: "Maçon", experience: "8 ans d’expérience", description: "Travaux de rénovation complète de maisons.", tarifHoraire: "—", forfaitInstallation: "35 000 FCFA / jour", zones: ["Dakar"], devisRecus: 25, missionsTerminees: 20, note: 4.8, avis: [] },
-  { id: "sa5", prestataire: "Khady Ndiaye", service: "Tresses & soins capillaires", categorie: "Esthétique", tarif: "10 000 FCFA/forfait", statut: "Actif", date: "24 mars 2026", metier: "Coiffeuse", experience: "7 ans d’expérience", description: "Tresses, soins et coiffures pour femmes.", tarifHoraire: "—", forfaitInstallation: "10 000 FCFA / prestation", zones: ["Dakar"], devisRecus: 40, missionsTerminees: 35, note: 4.9, avis: [] },
-  { id: "sa6", prestataire: "Ousmane Fall", service: "Fabrication de meubles", categorie: "Menuiserie", tarif: "150 000 FCFA/forfait", statut: "Suspendu", date: "15 mars 2026", metier: "Menuisier", experience: "12 ans d’expérience", description: "Fabrication de meubles sur mesure.", tarifHoraire: "—", forfaitInstallation: "150 000 FCFA / meuble", zones: ["Dakar"], devisRecus: 10, missionsTerminees: 8, note: 4.5, avis: [] },
-  { id: "sa7", prestataire: "Babacar Gueye", service: "Peinture intérieure/extérieure", categorie: "Peinture", tarif: "8 000 FCFA/h", statut: "Actif", date: "10 mars 2026", metier: "Peintre", experience: "5 ans d’expérience", description: "Peinture intérieure et extérieure de bâtiments.", tarifHoraire: "8 000 FCFA / heure", forfaitInstallation: "—", zones: ["Dakar"], devisRecus: 18, missionsTerminees: 14, note: 4.4, avis: [] },
-  { id: "sa8", prestataire: "Mariama Sarr", service: "Entretien & réparation climatisation", categorie: "Froid et climatisation", tarif: "20 000 FCFA/forfait", statut: "En pause", date: "2 mars 2026", metier: "Technicienne froid", experience: "6 ans d’expérience", description: "Entretien et réparation de climatiseurs.", tarifHoraire: "—", forfaitInstallation: "20 000 FCFA / intervention", zones: ["Dakar"], devisRecus: 22, missionsTerminees: 18, note: 4.6, avis: [] },
-];
 
 function ServicesAdminDetail(row, { onBack, update }) {
   return (
@@ -6838,10 +6932,11 @@ function ServicesAdminScreen() {
       title="Services"
       subtitle="Gérez tous les services proposés par les prestataires sur la plateforme LIGGEEY."
       initialData={SERVICES_ADMIN_INITIAL}
+      source={{ ressource: "services" }}
       searchKeys={["prestataire", "service", "categorie"]}
       filters={[
         { key: "statut", label: "Tous les statuts", options: ["Actif", "En pause", "Suspendu"], matcher: (r, v) => r.statut === v },
-        { key: "categorie", label: "Toutes les catégories", options: Array.from(new Set(SERVICES_ADMIN_INITIAL.map((s) => s.categorie))), matcher: (r, v) => r.categorie === v },
+        { key: "categorie", label: "Toutes les catégories", options: (lignes) => Array.from(new Set(lignes.map((s) => s.categorie))), matcher: (r, v) => r.categorie === v },
       ]}
       columns={[
         { key: "prestataire", label: "Prestataire", flex: 2, render: (r) => <IdentityCell nom={r.prestataire} sub={r.metier} />, exportSub: { label: "Métier", key: "metier" } },
@@ -6936,16 +7031,6 @@ function CandidaturesAdminScreen() {
 
 /* ---------- Missions (Admin) — custom detail ---------- */
 
-const MISSIONS_ADMIN_INITIAL = [
-  { id: "mia1", refId: "M-2026-041", description: "Réparation fuite d’eau urgente", prestataire: "Moussa Diop", client: "Alioune Sow", service: "Plomberie", statut: "En cours", montant: "45 000 FCFA", dateDebut: "15 avril 2026 à 9 h", dateFin: "15 avril 2026 à 13 h", duree: "4 heures", statutPaiement: "En attente", historique: [{ label: "Mission créée et devis validé", meta: "14 avril 2026 à 15 h 30 · Par Alioune Sow" }, { label: "Prestataire assigné", meta: "14 avril 2026 à 16 h · Moussa Diop" }, { label: "Début des travaux validé", meta: "15 avril 2026 à 9 h 15 · Par le prestataire" }] },
-  { id: "mia2", refId: "M-2026-039", description: "Couture de rideaux sur mesure", prestataire: "Fatou Cissé", client: "Awa Ndiaye", service: "Couture", statut: "Terminée", montant: "65 000 FCFA", dateDebut: "10 avril 2026 à 10 h", dateFin: "12 avril 2026 à 17 h", duree: "2 jours", statutPaiement: "Payé", historique: [{ label: "Mission créée et devis validé", meta: "9 avril 2026 à 11 h · Par Awa Ndiaye" }, { label: "Mission terminée", meta: "12 avril 2026 à 17 h · Par le prestataire" }] },
-  { id: "mia3", refId: "M-2026-038", description: "Installation tableau électrique", prestataire: "Ibrahima Diallo", client: "Dakar Bâtiment", service: "Électricité", statut: "Terminée", montant: "80 000 FCFA", dateDebut: "5 avril 2026 à 8 h", dateFin: "5 avril 2026 à 16 h", duree: "8 heures", statutPaiement: "Payé", historique: [] },
-  { id: "mia4", refId: "M-2026-035", description: "Construction mur de clôture", prestataire: "Amadou Sow", client: "Modou Fall", service: "Maçonnerie", statut: "En attente", montant: "120 000 FCFA", dateDebut: "20 avril 2026 à 8 h", dateFin: "25 avril 2026 à 18 h", duree: "5 jours", statutPaiement: "En attente", historique: [] },
-  { id: "mia5", refId: "M-2026-032", description: "Peinture façade extérieure", prestataire: "Babacar Gueye", client: "Seynabou Diop", service: "Peinture", statut: "Annulée", montant: "35 000 FCFA", dateDebut: "—", dateFin: "—", duree: "—", statutPaiement: "Annulé", historique: [] },
-  { id: "mia6", refId: "M-2026-030", description: "Entretien climatiseur split", prestataire: "Mariama Sarr", client: "Pathé Gueye", service: "Climatisation", statut: "Terminée", montant: "20 000 FCFA", dateDebut: "1er avril 2026 à 9 h", dateFin: "1er avril 2026 à 11 h", duree: "2 heures", statutPaiement: "Payé", historique: [] },
-  { id: "mia7", refId: "M-2026-027", description: "Soudure structure métallique", prestataire: "Cheikh Ndiaye", client: "Gorgui Diouf", service: "Soudure", statut: "Terminée", montant: "45 000 FCFA", dateDebut: "20 mars 2026 à 8 h", dateFin: "21 mars 2026 à 17 h", duree: "2 jours", statutPaiement: "Payé", historique: [] },
-  { id: "mia8", refId: "M-2026-025", description: "Tresses et soins capillaires", prestataire: "Khady Ndiaye", client: "Aicha Cissé", service: "Esthétique", statut: "Terminée", montant: "10 000 FCFA", dateDebut: "15 mars 2026 à 10 h", dateFin: "15 mars 2026 à 12 h", duree: "2 heures", statutPaiement: "Payé", historique: [] },
-];
 
 function MissionsAdminDetail(row, { onBack, update }) {
   return (
@@ -7005,6 +7090,7 @@ function MissionsAdminScreen() {
       title="Missions"
       subtitle="Suivez toutes les missions de service en cours et terminées sur la plateforme LIGGEEY."
       initialData={MISSIONS_ADMIN_INITIAL}
+      source={{ ressource: "missions" }}
       searchKeys={["refId", "prestataire", "client", "service"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["En cours", "Terminée", "En attente", "Annulée"], matcher: (r, v) => r.statut === v }]}
       columns={[
@@ -8946,8 +9032,6 @@ function ProfileTierCard() {
 
 /* Niveaux affichés pour les autres utilisateurs (vus par les entreprises et l’admin) */
 const PREMIUM_CANDIDATS = new Set(["c1", "c3", "c8"]);
-const PREMIUM_PRESTATAIRES = new Set(["p1", "p3", "p5"]);
-const PRESTATAIRES_REGULARISES = new Set(["p1", "p3", "p4", "p5"]);
 
 function adminTier(nom, espace) {
   const abonnement = ABONNES_ADMIN_INITIAL.find((a) => a.nom === nom && a.espace === espace && a.statut !== "Suspendu");
@@ -11803,7 +11887,7 @@ function decodeState(text) {
   return JSON.parse(text, (k, v) => (v === "__INF__" ? Infinity : v));
 }
 /** Mémoires remplies par le serveur, jamais sauvegardées dans le navigateur en mode serveur. */
-const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise"];
+const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire"];
 function loadSnapshot() {
   try {
     const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
@@ -12147,8 +12231,26 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     });
     return () => { actif = false; };
   }, [compteAvecProfil?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Prestataire (étape 5) : services, missions et avis, rechargés toutes les minutes (nouvelles demandes de mission). */
+  const [prestationsChargees, setPrestationsChargees] = useState(null);
+  const comptePrestataire = modeServeur && compteCourant && compteCourant.profil === "prestataire" ? compteCourant : null;
+  useEffect(() => {
+    if (!comptePrestataire) return undefined;
+    let actif = true;
+    const charger = (premiere) => apiPrestations().then((r) => {
+      if (!actif) return;
+      if (r.ok || premiere) setStoreData((d) => ({ ...d, services: r.services || [], missions: r.missions || [], "avis-prestataire": r.avis || [] }));
+      if (premiere) {
+        if (!r.ok) notify(r.erreur || "Chargement de vos services et missions impossible pour le moment.", "info");
+        setPrestationsChargees(comptePrestataire.id);
+      }
+    });
+    charger(true);
+    const minuteur = setInterval(() => { if (document.visibilityState === "visible") charger(false); }, 60000);
+    return () => { actif = false; clearInterval(minuteur); };
+  }, [comptePrestataire?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const attenteDonnees = (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id)
-    || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id);
+    || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id) || (!!comptePrestataire && prestationsChargees !== comptePrestataire.id);
 
   const storeApi = React.useMemo(() => ({
     data: storeData,

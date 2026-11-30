@@ -109,3 +109,26 @@ export async function apiEnvoyerFichier(type, fichier, nom = fichier?.name) {
     return { ok: false, erreur: HORS_LIGNE };
   }
 }
+
+/* ---------- Prestataires (étape 5) ---------- */
+
+/** Prestataire : ses services, missions et avis. → { ok, services, missions, avis } */
+export const apiPrestations = () => appeler('/api/espace/prestations');
+
+/** Prestataire : nouveau service. → { ok, service } */
+export const apiCreerService = (service) => appeler('/api/services', { method: 'POST', corps: { service } });
+
+/** Prestataire : modifier un service (contenu ou disponibilité). → { ok, service } */
+export const apiModifierService = (id, modif) => appeler(`/api/services/${encodeURIComponent(id)}`, { method: 'PATCH', corps: { modif } });
+
+/** Prestataire : archiver un service. → { ok } */
+export const apiArchiverService = (id) => appeler(`/api/services/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+/** Prestataire : répondre à une mission ({ statut } ou { contreOffre }). → { ok, mission } */
+export const apiRepondreMission = (id, reponse) => appeler(`/api/missions/${encodeURIComponent(id)}`, { method: 'PATCH', corps: reponse });
+
+/** Entreprise : « Trouver un prestataire ». → { ok, prestataires } */
+export const apiRechercherPrestataires = () => appeler('/api/prestataires');
+
+/** Entreprise : proposer une mission. → { ok, mission } */
+export const apiProposerMission = (prestataireId, mission) => appeler('/api/missions', { method: 'POST', corps: { prestataireId, mission } });
