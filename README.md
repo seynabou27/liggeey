@@ -65,7 +65,7 @@ Le prototype de l'application est intégré au site, sur `/plateforme`. Les bout
   - `/plateforme/offres` : offres d'emploi (espace chercheur de démonstration).
 - Plein écran, sans l'en-tête ni le pied de page du site (`components/layout/Cadre.jsx`). Non indexée par Google.
 - **Comptes réels** : l'inscription, la connexion (e-mail ou téléphone) et la déconnexion passent par l'API (`app/api/auth/`), avec une base PostgreSQL. Les écrans internes sont réservés, côté serveur, au compte connecté de l'espace. Voir « Back-end » ci-dessous.
-- Offres, candidatures et messagerie avec l'équipe LIGGEEY sont dans la base (`npm run db:amorcer` crée les données de test). Le reste (profils, formations, paiements…) est encore de démonstration, gardé dans le navigateur (localStorage). Les paiements sont simulés.
+- Offres, candidatures, messagerie avec l'équipe LIGGEEY, profils et documents (CV, justificatifs, logos) sont dans la base (`npm run db:amorcer` crée les données de test). Le reste (services, missions, formations, paiements…) est encore de démonstration, gardé dans le navigateur (localStorage). Les paiements sont simulés.
 - Quand l'application sera déployée à part, mettez son adresse dans `NEXT_PUBLIC_APP_URL` : les liens du site la suivront.
 
 ## Back-end (comptes)

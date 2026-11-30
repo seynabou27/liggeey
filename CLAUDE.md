@@ -172,7 +172,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
   Le prototype refait le même contrôle quand on utilise Précédent et Suivant. Les offres se consultent sur le site, dans la vitrine de l'accueil et sa fenêtre de détail (`/?offre=…`, `/?secteur=…`), qui invite à se connecter.
 - **Données** :
   - les comptes sont réels (base PostgreSQL, API `app/api/auth/`). Le nom, le rôle et les initiales affichés dans la coquille viennent du compte connecté ;
-  - offres, candidatures (étape 2) et messagerie (étape 3) sont dans la base. Avec le serveur, ces données ne sont jamais gardées dans le navigateur (`CLES_SERVEUR`) ;
+  - offres, candidatures (étape 2), messagerie (étape 3), profils et documents (étape 4) sont dans la base. Avec le serveur, ces données ne sont jamais gardées dans le navigateur (`CLES_SERVEUR`) ;
   - le reste est encore de démonstration, gardé dans le navigateur (localStorage) : profils, formations, missions, abonnements… Les paiements sont simulés. Ces données passeront au serveur domaine par domaine (voir « Chantiers ouverts »).
 - **Affichage** : plein écran, sans l'en-tête ni le pied de page du site (`components/layout/Cadre.jsx`). La plateforme n'est pas indexée par Google.
 - **Changements faits au fichier d'origine** (à refaire si une nouvelle version du prototype remplace ce fichier) :
@@ -187,6 +187,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
     - `AdminEntityModule` avec `source` : listes de l'admin lues et modifiées par `/api/admin/…` (`apiAdmin.js`) : utilisateurs (`lib/serveur/annuaire.mjs`), offres et candidatures (`lib/serveur/offres.mjs`) ;
     - offres et candidatures (étape 2) : le composant racine charge `/api/espace/offres` à la connexion (chercheur, entreprise, admin) et remplace les données de démo du navigateur ; « Chargement… » en attendant. Postuler (`usePostuler`), publier, modifier, sponsoriser ou clôturer une offre (`MesOffresScreen`), changer le statut d'une candidature reçue, et la décision de l'admin (`VerificationOffresAdmin`) passent par l'API ;
     - messagerie et notifications (étape 3) : le composant racine charge `/api/espace/messages` à la connexion (tous les comptes) dans la mémoire « conversations », puis toutes les minutes quand la page est visible. Envoi, lecture et archivage (`MessagesScreen`, `MessagerieTab`) et les notifications de l'admin (`CommunicationScreen`) passent par l'API. Les compteurs du menu et les tâches attendent la fin du chargement ;
+    - profils et documents (étape 4) : le composant racine charge `/api/espace/profil` (chercheur, prestataire, entreprise) dans les mémoires « profil-… », « cv-chercheur » et « verif-chercheur ». « Mon profil » affiche le compte connecté (prop `user`), pas le personnage. Modifier le profil, remplacer le CV, « Transmettre mes documents » (sélecteur de fichiers, plusieurs à la fois), le logo de l'entreprise (réduit à 256 px avant l'envoi) et l'écran « Vérification des documents » de l'admin (`VerificationCVScreen`, vrai fichier à la place du fac-similé) passent par l'API. Données de démo : `lib/fixtures/profils.mjs` ;
     - `SignupInfoScreen` : envoi à l'API, erreurs affichées par champ ;
     - `ConfirmationScreen` : textes sans SMS ni e-mail automatiques ;
     - le menu du compte : « Se déconnecter » ;
@@ -210,13 +211,15 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
     - les migrations doivent rester compatibles avec la version précédente du code (ajouts plutôt que suppressions) : elles passent avant la fin du build, et revenir à un ancien déploiement ne les défait pas ;
     - `attachDatabasePool` (`@vercel/functions`) libère les connexions entre deux requêtes ; PGlite est exclu des fonctions mises en ligne (`next.config.mjs`).
 - **Fichiers** :
-  - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions`, `tentatives_connexion`, `offres`, `candidatures`, `conversations`, `messages` et `notifications_admin` ;
+  - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions`, `tentatives_connexion`, `offres`, `candidatures`, `conversations`, `messages`, `notifications_admin`, `profils` et `documents` ;
   - `lib/serveur/db.mjs` : la connexion ;
   - `lib/serveur/comptes.mjs` : la validation de l'inscription, la création de compte et `comptePublic` (ce que le navigateur voit) ;
   - `lib/serveur/session.js` : `ouvrirSession`, `compteConnecte`, `utilisateurConnecte`, `adminConnecte`, `fermerSession` ;
   - `lib/serveur/annuaire.mjs` : l'annuaire de l'admin (fiches des comptes, modification, suppression) ;
   - `lib/serveur/offres.mjs` : offres et candidatures (formes attendues par chaque espace, droits, modifications, données de test) ; règles partagées dans `lib/candidatures.mjs` (statuts, étape vue par le candidat) ;
-  - `lib/serveur/messagerie.mjs` : conversations avec l'équipe LIGGEEY, notifications de l'admin (`notifierAdmin`, `notifierInscription`, `notifierOffreAVerifier`), données de test ;
+  - `lib/serveur/messagerie.mjs` : conversations avec l'équipe LIGGEEY, notifications de l'admin (`notifierAdmin`, `notifierInscription`, `notifierOffreAVerifier`), message d'office de l'équipe (`messageAuProfil`), données de test ;
+  - `lib/serveur/profils.mjs` : profils (construits à partir du compte tant qu'ils n'ont pas été enregistrés ; une modification met aussi à jour la fiche vue par l'admin), fichiers et vérification des justificatifs ;
+  - **fichiers** (`/api/fichiers`) : gardés dans la base (colonne `bytea` de `documents`), jamais publics. Type déduit des premiers octets (PDF, JPG, PNG, WebP, Word), 4 Mo au plus (1 Mo pour un logo), 15 envois par heure. Servis au propriétaire, à l'admin, et à l'entreprise qui a reçu une candidature avec ce CV (le CV actif est joint à chaque candidature). Si le volume grandit, passer à un stockage objet (Vercel Blob privé, S3…) derrière les mêmes routes ;
   - `lib/serveur/route.js` : enveloppe des routes (origine, compte, profils autorisés, identifiant, erreurs) ;
   - `lib/serveur/http.js` : réponses JSON, refus des autres origines, limite d'essais de connexion ;
   - `lib/serveur/motDePasse.mjs` : scrypt.
@@ -225,7 +228,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
 - **Modifier le schéma** : changer `schema.mjs`, puis lancer `npm run db:generer`. Committer la migration créée dans `drizzle/`.
 - **Nouvelle route protégée** :
   - appeler `utilisateurConnecte()` et vérifier `profil` et `statut` ;
-  - pour un POST, commencer par `refuserSiAutreOrigine(requete)` ;
+  - pour un POST, commencer par `refuserSiAutreOrigine(requete)` (ou utiliser `route()` de `lib/serveur/route.js`, qui le fait ; option `{ formulaire: true }` pour un envoi de fichier en multipart, avec en-tête `Origin` obligatoire) ;
   - ne jamais renvoyer `motDePasseHash`.
 - **Pas encore fait** :
   - mot de passe oublié (l'écran reste simulé) ;
@@ -247,7 +250,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
    - ~~comptes de test et annuaire de l'admin~~ (fait, étape 1) ;
    - ~~offres et candidatures~~ (fait, étape 2) : une seule base pour tous les espaces. Les écrans du chercheur et de l'entreprise sont identiques aux données de démo ; l'admin voit tout ; les compteurs de candidatures donnent le vrai nombre. Le quota de candidatures et d'offres reste géré dans le navigateur jusqu'aux abonnements ;
    - ~~messagerie avec l'équipe et notifications de l'admin~~ (fait, étape 3) : écrans identiques aux données de démo ; notifications réelles pour les inscriptions et les offres à vérifier ;
-   - profils et documents (stockage de fichiers) ;
+   - ~~profils et documents~~ (fait, étape 4) : profils du chercheur, du prestataire et de l'entreprise, CV, justificatifs vérifiés par l'admin (le compte est prévenu par la messagerie), logo. Les profils Cap Métier et mentor viendront avec l'étape 6 ;
    - Cap Métier (accord parental, attribution des mentors) ;
    - paiements Wave et Orange Money ;
    - écrans de l'admin.

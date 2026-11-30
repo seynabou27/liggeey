@@ -79,3 +79,33 @@ export const apiNotifications = () => appeler('/api/admin/notifications');
 /** Admin : une notification lue (id), ou toutes (sans id). → { ok } */
 export const apiNotificationsLues = (id) =>
   id ? appeler(element('notifications', id), { method: 'PATCH', corps: {} }) : appeler('/api/admin/notifications', { method: 'PATCH', corps: { toutes: true } });
+
+/* ---------- Profils et documents (étape 4) ---------- */
+
+/** Profil du compte connecté. → { ok, profil, verification, cv? } */
+export const apiProfil = () => appeler('/api/espace/profil');
+
+/** Modifier son profil. → { ok, profil } */
+export const apiModifierProfil = (modif) => appeler('/api/espace/profil', { method: 'PATCH', corps: { modif } });
+
+/** Taille maximale d’un fichier envoyé (vérifiée aussi par le serveur). */
+export const TAILLE_MAX_FICHIER = { cv: 4, justificatif: 4, logo: 1 };
+
+/**
+ * Envoyer un fichier : type « cv », « justificatif » ou « logo ». → { ok, document: { id, nom, date, url }, verification? }
+ * Le poids est vérifié avant l’envoi, pour ne pas consommer de données mobiles pour rien.
+ */
+export async function apiEnvoyerFichier(type, fichier, nom = fichier?.name) {
+  const max = TAILLE_MAX_FICHIER[type] ?? 4;
+  if (fichier?.size > max * 1024 * 1024) return { ok: false, erreur: `Fichier trop lourd : ${max} Mo au plus.` };
+  const formulaire = new FormData();
+  formulaire.append('type', type);
+  formulaire.append('fichier', fichier, nom);
+  try {
+    const r = await fetch('/api/fichiers', { method: 'POST', body: formulaire, credentials: 'same-origin', cache: 'no-store' });
+    const donnees = await r.json().catch(() => ({}));
+    return { ok: r.ok && donnees.ok !== false, ...donnees };
+  } catch {
+    return { ok: false, erreur: HORS_LIGNE };
+  }
+}

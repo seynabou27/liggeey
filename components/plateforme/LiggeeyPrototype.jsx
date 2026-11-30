@@ -124,8 +124,13 @@ import { estPersonnage, estCompteTest } from "@/lib/fixtures/comptes.mjs";
 import { CHERCHEURS_ADMIN_INITIAL, PRESTATAIRES_ADMIN_INITIAL, ENTREPRISES_ADMIN_INITIAL, MENTORAT_ADMIN_INITIAL } from "@/lib/fixtures/annuaire.mjs";
 import { OFFRES_DATA, CANDIDATURES, OFFRES_ENTREPRISE_INITIAL, CANDIDATURES_ENTREPRISE_INITIAL, OFFRES_ADMIN_INITIAL, CANDIDATURES_ADMIN_INITIAL } from "@/lib/fixtures/offres.mjs";
 import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, apiEspaceOffres, apiPostuler, apiCreerOffre, apiModifierOffre, apiStatutCandidature,
-  apiMessagerie, apiEnvoyerMessage, apiMessagesLus, apiRepondreConversation, apiModifierConversation, apiNotifications, apiNotificationsLues } from "./apiAdmin";
+  apiMessagerie, apiEnvoyerMessage, apiMessagesLus, apiRepondreConversation, apiModifierConversation, apiNotifications, apiNotificationsLues,
+  apiProfil, apiModifierProfil, apiEnvoyerFichier } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
+import {
+  PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
+  PROFIL_PRESTATAIRE_INITIAL, PRESTATAIRE_DETAILS, PHOTO_PRESTATAIRE, PROFIL_ENTREPRISE_INITIAL, RECRUTEUR_ENTREPRISE, DOCUMENTS_ADMIN_INITIAL,
+} from "@/lib/fixtures/profils.mjs";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -520,6 +525,34 @@ function FilePickerButton({ accept, onPick, className, style, children }) {
       <button type="button" onClick={() => ref.current && ref.current.click()} className={className} style={style}>{children}</button>
     </>
   );
+}
+
+/* Sélecteur de fichiers caché, ouvert par un autre bouton : const [input, ouvrir] = useSelecteurFichiers(…). */
+function useSelecteurFichiers({ accept, multiple = false, onPick }) {
+  const ref = useRef(null);
+  const input = (
+    <input ref={ref} type="file" accept={accept} multiple={multiple} className="hidden" aria-hidden="true" tabIndex={-1}
+      onChange={(e) => { const fichiers = Array.from(e.target.files || []); if (fichiers.length) onPick(fichiers); e.target.value = ""; }} />
+  );
+  return [input, () => ref.current && ref.current.click()];
+}
+
+/** Image réduite (côté le plus long ≤ max px) pour l’envoyer légère, en 4G : data URL → Blob JPEG ou PNG. */
+function reduireImage(dataUrl, max = 256) {
+  return new Promise((resoudre, rejeter) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const png = dataUrl.startsWith("data:image/png");
+      c.toBlob((b) => (b ? resoudre(b) : rejeter(new Error("image"))), png ? "image/png" : "image/jpeg", 0.85);
+    };
+    img.onerror = rejeter;
+    img.src = dataUrl;
+  });
 }
 
 /* ---------- Styles partagés des écrans de connexion et d’inscription ----------
@@ -3265,9 +3298,6 @@ function ChiffresProfil({ items }) {
 
 /* ---------- Chercheur d’emploi ---------- */
 
-const CV_CHERCHEUR_INITIAL = { nom: "CV_Absatou_Diallo.pdf", date: "28 juillet 2026" };
-const LANGUES_CHERCHEUR = [{ l: "Français", n: "Courant" }, { l: "Wolof", n: "Langue maternelle" }, { l: "Anglais", n: "Intermédiaire" }];
-const COMPETENCES_CHERCHEUR = ["Relation client", "Communication", "Excel", "Comptabilité de base", "Anglais professionnel"];
 const VERIF_CHERCHEUR = {
   "a-transmettre": { ton: "neutre", label: "Identité à vérifier" },
   "en-cours": { ton: "alerte", label: "Vérification en cours" },
@@ -3281,7 +3311,7 @@ function useCompletionChercheur() {
   const items = [
     { label: "Informations personnelles", fait: ["email", "telephone", "ville", "profession"].every((k) => String(info[k] || "").trim()) },
     { label: "CV", fait: !!cv },
-    { label: "Compétences et langues", fait: COMPETENCES_CHERCHEUR.length > 0 && LANGUES_CHERCHEUR.length > 0 },
+    { label: "Compétences et langues", fait: (info.competences ?? COMPETENCES_CHERCHEUR).length > 0 && (info.langues ?? LANGUES_CHERCHEUR).length > 0 },
     { label: "Vérification d’identité", fait: verif === "verifie" },
   ];
   return { items, valeur: pourcentageFait(items) };
@@ -3289,13 +3319,6 @@ function useCompletionChercheur() {
 
 /* ---------- Prestataire ---------- */
 
-const PRESTATAIRE_DETAILS = {
-  experience: "8 ans",
-  membreDepuis: "Janvier 2024",
-  disponibilite: "Lundi – samedi, 8 h – 18 h · urgences 24 h/24",
-  langues: [{ l: "Wolof", n: "Langue maternelle" }, { l: "Français", n: "Courant" }],
-  certifications: ["CAP Électricité (2018)", "Formation sécurité électrique Énergie du Cap-Vert (2020)", "Attestation installation solaire (2023)"],
-};
 
 function useCompletionPrestataire() {
   const [info] = useStore("profil-prestataire", PROFIL_PRESTATAIRE_INITIAL);
@@ -3316,7 +3339,6 @@ const CHAMPS_PROFIL_ENTREPRISE = [
   ["nom", "Nom de l’entreprise"], ["secteurPrincipal", "Secteur"], ["ninea", "NINEA"], ["rccm", "RCCM"],
   ["telephone", "Téléphone"], ["email", "E-mail"], ["siteWeb", "Site web"], ["adresse", "Adresse"], ["description", "Présentation"], ["logo", "Logo"],
 ];
-const RECRUTEUR_ENTREPRISE = { fonction: "Responsable du recrutement", telephone: "+221 77 845 21 10", email: "awa.diallo@senegalconstruct.sn" };
 
 function useCompletionEntreprise() {
   const [profile] = useStore("profil-entreprise", PROFIL_ENTREPRISE_INITIAL);
@@ -3347,11 +3369,46 @@ function ChecklistItem({ label, done }) {
   );
 }
 
-function ProfilScreen({ onNavigate }) {
-  const user = USER_BY_ESPACE.chercheur;
+/* Avec le serveur (étape 4), le profil, le CV et la vérification viennent de /api/espace/profil (chargés par le
+   composant racine) ; modifier, remplacer le CV et transmettre ses justificatifs passent par l’API. */
+function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
+  const serveur = React.useContext(ServeurContext);
   const [info, setInfo] = useStore("profil-chercheur", PROFIL_CHERCHEUR_INITIAL);
   const [cv, setCv] = useStore("cv-chercheur", CV_CHERCHEUR_INITIAL);
   const [verif, setVerif] = useStore("verif-chercheur", "a-transmettre");
+  const competences = info.competences ?? COMPETENCES_CHERCHEUR;
+  const langues = info.langues ?? LANGUES_CHERCHEUR;
+  const photo = info.photo !== undefined ? info.photo : PHOTO_CHERCHEUR;
+  const [envoi, setEnvoi] = useState(false);
+
+  async function enregistrer(v) {
+    if (!serveur) { setInfo(v); return; }
+    const r = await apiModifierProfil(v);
+    if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return false; }
+    setInfo(r.profil);
+  }
+  async function remplacerCv(f) {
+    if (!serveur) { setCv({ nom: f.name, date: dateFr(demoNow()) }); notify("CV remplacé."); return; }
+    setEnvoi(true);
+    const r = await apiEnvoyerFichier("cv", f);
+    setEnvoi(false);
+    if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+    setCv(r.document);
+    notify(cv ? "CV remplacé." : "CV ajouté.");
+  }
+  async function transmettre(fichiers) {
+    setEnvoi(true);
+    let verification = null;
+    for (const f of fichiers.slice(0, 5)) {
+      const r = await apiEnvoyerFichier("justificatif", f);
+      if (!r.ok) { setEnvoi(false); notify(`« ${f.name} » : ${r.erreur || "envoi impossible pour le moment."}`, "info"); if (verification) setVerif(verification); return; }
+      verification = r.verification;
+    }
+    setEnvoi(false);
+    setVerif(verification || "en-cours");
+    notify("Documents transmis. Vérification sous 48 h ouvrées.");
+  }
+  const [selecteurJustificatifs, choisirJustificatifs] = useSelecteurFichiers({ accept: ".pdf,image/jpeg,image/png,image/webp", multiple: true, onPick: transmettre });
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const [formationsInscrites] = useStore("formations-inscrites-c", () => FORMATIONS_ALL.filter((f) => f.enrolled).map((f) => f.id));
   const [editing, setEditing] = useState(false);
@@ -3370,13 +3427,13 @@ function ProfilScreen({ onNavigate }) {
           nom={user.name}
           values={info}
           fields={[{ key: "profession", label: "Métier recherché" }, { key: "email", label: "E-mail", type: "email" }, { key: "telephone", label: "Téléphone", type: "tel" }, { key: "ville", label: "Ville" }]}
-          onSave={(v) => { setInfo(v); notify("Profil mis à jour."); }}
+          onSave={enregistrer}
           onClose={() => setEditing(false)}
         />
       )}
 
       <EnTeteFiche
-        visuel={<AvatarListe nom={user.name} photo="/images/plateforme/portraits/absatou-diallo.jpg" taille="lg" />}
+        visuel={<AvatarListe nom={user.name} photo={photo || undefined} taille="lg" />}
         badges={<>
           <ProfileTierBadge />
           <App.Badge ton={etatVerif.ton} taille="moyen">{etatVerif.label}</App.Badge>
@@ -3423,7 +3480,7 @@ function ProfilScreen({ onNavigate }) {
           )}
 
           <App.Carte titre="Compétences">
-            <Etiquettes items={COMPETENCES_CHERCHEUR} />
+            <Etiquettes items={competences} />
           </App.Carte>
 
           <App.Carte titre="Mon CV">
@@ -3431,13 +3488,15 @@ function ProfilScreen({ onNavigate }) {
               <div className="flex min-w-0 items-center gap-3">
                 <App.PastilleIcone icone={FileText} taille="sm" />
                 <div className="min-w-0">
-                  <p className="break-all text-sm font-medium text-principal">{cv ? cv.nom : "Aucun CV"}</p>
+                  {cv?.url
+                    ? <a href={cv.url} target="_blank" rel="noopener noreferrer" className="break-all text-sm font-medium text-principal hover:underline">{cv.nom}</a>
+                    : <p className="break-all text-sm font-medium text-principal">{cv ? cv.nom : "Aucun CV"}</p>}
                   {cv && <p className="text-xs text-discret">Ajouté le {cv.date}</p>}
                 </div>
               </div>
               <FilePickerButton
                 accept=".pdf,.doc,.docx"
-                onPick={(f) => { setCv({ nom: f.name, date: dateFr(demoNow()) }); notify("CV remplacé."); }}
+                onPick={remplacerCv}
                 className="inline-flex min-h-[44px] shrink-0 items-center rounded bg-marque-doux px-4 text-sm font-semibold text-marque-fort hover:bg-marque-doux-survol"
               >
                 {cv ? "Remplacer" : "Ajouter"}
@@ -3458,7 +3517,10 @@ function ProfilScreen({ onNavigate }) {
                   Pour rassurer les employeurs, transmettez une pièce d’identité en cours de validité et vos diplômes.
                 </p>
                 <div className="flex flex-wrap gap-3">
-                  <App.Bouton petit onClick={() => { setVerif("en-cours"); notify("Documents transmis. Vérification sous 48 h ouvrées."); }}>Transmettre mes documents</App.Bouton>
+                  {selecteurJustificatifs}
+                  <App.Bouton petit disabled={envoi} onClick={() => (serveur ? choisirJustificatifs() : (setVerif("en-cours"), notify("Documents transmis. Vérification sous 48 h ouvrées.")))}>
+                    {envoi ? "Envoi en cours…" : "Transmettre mes documents"}
+                  </App.Bouton>
                   <App.Bouton petit variante="neutre" onClick={() => setShowVerifInfo((v) => !v)} aria-expanded={showVerifInfo}>
                     {showVerifInfo ? "Masquer" : "En savoir plus"}
                   </App.Bouton>
@@ -3498,16 +3560,18 @@ function ProfilScreen({ onNavigate }) {
             ]}
           />
           <CarteCompletion completion={completion} />
-          <App.Carte titre="Langues">
-            <ul className="divide-y divide-dashed divide-base">
-              {LANGUES_CHERCHEUR.map((x) => (
-                <li key={x.l} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="font-medium text-principal">{x.l}</span>
-                  <span className="text-secondaire">{x.n}</span>
-                </li>
-              ))}
-            </ul>
-          </App.Carte>
+          {langues.length > 0 && (
+            <App.Carte titre="Langues">
+              <ul className="divide-y divide-dashed divide-base">
+                {langues.map((x) => (
+                  <li key={x.l} className="flex items-center justify-between py-2.5 text-sm">
+                    <span className="font-medium text-principal">{x.l}</span>
+                    <span className="text-secondaire">{x.n}</span>
+                  </li>
+                ))}
+              </ul>
+            </App.Carte>
+          )}
           <ProfileTierCard />
         </>}
       />
@@ -4419,10 +4483,19 @@ function RealisationsScreen({ onBack }) {
   );
 }
 
-function ProfilPrestataireScreen({ onNavigate }) {
-  const user = USER_BY_ESPACE.prestataire;
+function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire }) {
+  const serveur = React.useContext(ServeurContext);
   const [stored, setInfo] = useStore("profil-prestataire", PROFIL_PRESTATAIRE_INITIAL);
-  const info = { ...PROFIL_PRESTATAIRE_INITIAL, ...stored };
+  // Avec le serveur, le profil est complet (personnage) ou construit à partir du compte : pas de valeurs de démo.
+  const info = serveur ? stored : { ...PROFIL_PRESTATAIRE_INITIAL, ...stored };
+  const details = serveur ? { ...info, langues: info.langues ?? [], certifications: info.certifications ?? [] } : PRESTATAIRE_DETAILS;
+  const photo = serveur ? info.photo || undefined : PHOTO_PRESTATAIRE;
+  async function enregistrer(v) {
+    if (!serveur) { setInfo(v); return; }
+    const r = await apiModifierProfil(v);
+    if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return false; }
+    setInfo(r.profil);
+  }
   const [services] = useStore("services", SERVICES_INITIAL);
   const [missions] = useStore("missions", MISSIONS_INITIAL);
   const [editing, setEditing] = useState(false);
@@ -4440,24 +4513,24 @@ function ProfilPrestataireScreen({ onNavigate }) {
           nom={user.name}
           values={info}
           fields={[{ key: "metier", label: "Métier" }, { key: "email", label: "E-mail", type: "email" }, { key: "telephone", label: "Téléphone", type: "tel" }, { key: "localisation", label: "Localisation" }]}
-          onSave={(v) => { setInfo(v); notify("Profil mis à jour."); }}
+          onSave={enregistrer}
           onClose={() => setEditing(false)}
         />
       )}
 
       <EnTeteFiche
-        visuel={<AvatarListe nom={user.name} photo="/images/plateforme/portraits/mamadou-ndiaye.jpg" taille="lg" />}
+        visuel={<AvatarListe nom={user.name} photo={photo} taille="lg" />}
         badges={<>
           <ProfileTierBadge />
           <RegulBadge size="sm" />
           <App.Badge ton={actifs.length ? "succes" : "neutre"} point taille="moyen">{actifs.length ? "Disponible pour des missions" : "Aucun service actif"}</App.Badge>
         </>}
         titre={user.name}
-        sousTitre={`${info.metier} · ${PRESTATAIRE_DETAILS.experience} d’expérience`}
+        sousTitre={details.experience ? `${info.metier} · ${details.experience} d’expérience` : info.metier}
         meta={<>
           <MetaOffre icone={MapPin}>{info.localisation}</MetaOffre>
           <MetaOffre icone={Star}>{noteFr(AVG_NOTE)}/5 · {REVIEWS_DATA.length} avis</MetaOffre>
-          <MetaOffre icone={CalendarCheck}>Membre depuis {PRESTATAIRE_DETAILS.membreDepuis.toLowerCase()}</MetaOffre>
+          {details.membreDepuis && <MetaOffre icone={CalendarCheck}>Membre depuis {details.membreDepuis.toLowerCase()}</MetaOffre>}
         </>}
         actions={<>
           <App.Bouton onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" /> Modifier le profil</App.Bouton>
@@ -4511,35 +4584,39 @@ function ProfilPrestataireScreen({ onNavigate }) {
             <ListeAvis avis={REVIEWS_DATA.slice(0, 2)} />
           </App.Carte>
 
-          <App.Carte titre="Certifications">
-            <ListeCoches items={PRESTATAIRE_DETAILS.certifications} />
-          </App.Carte>
+          {details.certifications.length > 0 && (
+            <App.Carte titre="Certifications">
+              <ListeCoches items={details.certifications} />
+            </App.Carte>
+          )}
         </>}
         cote={<>
           <ApercuFiche
             titre="Mes informations"
             items={[
               { icone: Wrench, libelle: "Métier", valeur: info.metier },
-              { icone: TrendingUp, libelle: "Expérience", valeur: PRESTATAIRE_DETAILS.experience },
+              { icone: TrendingUp, libelle: "Expérience", valeur: details.experience },
               { icone: Mail, libelle: "E-mail", valeur: info.email },
               { icone: Phone, libelle: "Téléphone", valeur: info.telephone },
               { icone: MapPin, libelle: "Localisation", valeur: info.localisation },
-              { icone: Clock, libelle: "Disponibilité", valeur: PRESTATAIRE_DETAILS.disponibilite },
+              { icone: Clock, libelle: "Disponibilité", valeur: details.disponibilite },
             ]}
           />
           <App.Carte titre="Zone d’intervention" sousTitre="D’après vos services">
             <Etiquettes items={zones} />
           </App.Carte>
-          <App.Carte titre="Langues">
-            <ul className="divide-y divide-dashed divide-base">
-              {PRESTATAIRE_DETAILS.langues.map((x) => (
-                <li key={x.l} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="font-medium text-principal">{x.l}</span>
-                  <span className="text-secondaire">{x.n}</span>
-                </li>
-              ))}
-            </ul>
-          </App.Carte>
+          {details.langues.length > 0 && (
+            <App.Carte titre="Langues">
+              <ul className="divide-y divide-dashed divide-base">
+                {details.langues.map((x) => (
+                  <li key={x.l} className="flex items-center justify-between py-2.5 text-sm">
+                    <span className="font-medium text-principal">{x.l}</span>
+                    <span className="text-secondaire">{x.n}</span>
+                  </li>
+                ))}
+              </ul>
+            </App.Carte>
+          )}
           <CarteCompletion completion={completion} />
           <CarteRegularisationProfil onNavigate={onNavigate} />
           <ProfileTierCard />
@@ -5192,7 +5269,7 @@ function CandidatureEntrepriseDetail({ candidat, onDecide, onBack }) {
                     </span>
                   </span>
                   {coordOk ? (
-                    <App.BoutonIcone icone={Download} label={`Télécharger ${d.nom}`} onClick={() => notify(`${d.nom} téléchargé.`)} />
+                    <App.BoutonIcone icone={Download} label={`Télécharger ${d.nom}`} onClick={() => (d.fichierId ? window.open(`/api/fichiers/${d.fichierId}?telecharger=1`, "_blank", "noopener") : notify(`${d.nom} téléchargé.`))} />
                   ) : (
                     <App.BoutonIcone icone={Lock} label={`Débloquer ${d.nom}`} onClick={unlock} />
                   )}
@@ -5525,22 +5602,6 @@ function PrestatairesSearchScreen() {
 
 /* ---------- Screen 18 : Profil Entreprise ---------- */
 
-const PROFIL_ENTREPRISE_INITIAL = {
-  nom: "Senegal Construction SARL",
-  secteurPrincipal: "BTP et construction",
-  ninea: "2938472 2G3",
-  rccm: "SN-DKR-2008-B-1120",
-  taille: "45-50 employés",
-  chiffreAffaires: "500 millions à 1 milliard de FCFA",
-  telephone: "+221 33 824 55 99",
-  email: "contact@senegalconstruct.sn",
-  siteWeb: "www.senegalconstruct.sn",
-  adresse: "Avenue Cheikh Anta Diop, Dakar",
-  fondee: "2008",
-  ville: "Dakar, Sénégal",
-  description: "Senegal Construction SARL est un acteur leader du BTP au Sénégal depuis plus de 15 ans. Nous intervenons sur des projets d’envergure nationale, résidentiels et industriels, en garantissant des standards de qualité et de sécurité internationaux. Notre force réside dans nos équipes locales hautement qualifiées.",
-  secteurs: ["BTP", "Électricité", "Plomberie", "Maçonnerie", "Métallerie"],
-};
 
 function EditableTags({ tags, onChange }) {
   const [input, setInput] = useState("");
@@ -5664,9 +5725,29 @@ function ProfilEntrepriseEdit({ profile, onSave, onCancel }) {
   );
 }
 
-function ProfilEntrepriseScreen({ offres, onNavigate }) {
-  const user = USER_BY_ESPACE.entreprise;
+function ProfilEntrepriseScreen({ offres, onNavigate, user = USER_BY_ESPACE.entreprise }) {
+  const serveur = React.useContext(ServeurContext);
   const [profile, setProfile] = useStore("profil-entreprise", PROFIL_ENTREPRISE_INITIAL);
+  const recruteur = profile.recruteur ?? RECRUTEUR_ENTREPRISE;
+
+  /* Avec le serveur : le nouveau logo (image choisie, en data URL) est réduit à 256 px et envoyé, puis le profil enregistré. */
+  async function enregistrer(v) {
+    if (!serveur) { setProfile(v); setEditing(false); notify("Profil de l’entreprise mis à jour."); return; }
+    const { recruteur: _r, chiffreAffaires: _c, fondee: _f, ville: _v, ...modif } = v;
+    if (typeof modif.logo === "string" && modif.logo.startsWith("data:")) {
+      let image;
+      try { image = await reduireImage(modif.logo); } catch { notify("Cette image ne peut pas être lue. Choisissez un fichier JPG ou PNG.", "info"); return; }
+      const r = await apiEnvoyerFichier("logo", image, `logo.${image.type === "image/png" ? "png" : "jpg"}`);
+      if (!r.ok) { notify(r.erreur || "Envoi du logo impossible pour le moment.", "info"); return; }
+      modif.logo = r.document.url;
+    }
+    if (!modif.logo) delete modif.logo;
+    const r = await apiModifierProfil(modif);
+    if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+    setProfile(r.profil);
+    setEditing(false);
+    notify("Profil de l’entreprise mis à jour.");
+  }
   const [candidats] = useStore("candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
   const [editing, setEditing] = useState(false);
   const completion = useCompletionEntreprise();
@@ -5678,7 +5759,7 @@ function ProfilEntrepriseScreen({ offres, onNavigate }) {
         <ProfilEntrepriseEdit
           profile={profile}
           onCancel={() => setEditing(false)}
-          onSave={(v) => { setProfile(v); setEditing(false); notify("Profil de l’entreprise mis à jour."); }}
+          onSave={enregistrer}
         />
       </div>
     );
@@ -5699,9 +5780,9 @@ function ProfilEntrepriseScreen({ offres, onNavigate }) {
           <App.Badge ton="marque" taille="moyen">{profile.secteurPrincipal}</App.Badge>
         </>}
         titre={profile.nom}
-        sousTitre={`${profile.taille} · fondée en ${profile.fondee}`}
+        sousTitre={[profile.taille, profile.fondee && `fondée en ${profile.fondee}`].filter(Boolean).join(" · ")}
         meta={<>
-          <MetaOffre icone={MapPin}>{profile.ville}</MetaOffre>
+          {profile.ville && <MetaOffre icone={MapPin}>{profile.ville}</MetaOffre>}
           <MetaOffre icone={Briefcase}>{actives.length} offre{actives.length > 1 ? "s" : ""} active{actives.length > 1 ? "s" : ""}</MetaOffre>
           {profile.siteWeb && <MetaOffre icone={Building2}>{profile.siteWeb}</MetaOffre>}
         </>}
@@ -5755,12 +5836,12 @@ function ProfilEntrepriseScreen({ offres, onNavigate }) {
               <AvatarListe nom={user.name} />
               <div className="min-w-0">
                 <p className="font-semibold text-principal">{user.name}</p>
-                <p className="text-sm text-discret">{RECRUTEUR_ENTREPRISE.fonction}</p>
+                <p className="text-sm text-discret">{recruteur.fonction}</p>
               </div>
             </div>
             <div className="divide-y divide-dashed divide-base">
-              <App.LigneInfo icone={Phone} libelle="Téléphone">{RECRUTEUR_ENTREPRISE.telephone}</App.LigneInfo>
-              <App.LigneInfo icone={Mail} libelle="E-mail">{RECRUTEUR_ENTREPRISE.email}</App.LigneInfo>
+              <App.LigneInfo icone={Phone} libelle="Téléphone">{recruteur.telephone}</App.LigneInfo>
+              <App.LigneInfo icone={Mail} libelle="E-mail">{recruteur.email}</App.LigneInfo>
             </div>
           </App.Carte>
           <ApercuFiche
@@ -6942,16 +7023,6 @@ function MissionsAdminScreen() {
 
 /* ---------- Vérification CV & Diplômes (Admin) ---------- */
 
-const DOCUMENTS_ADMIN_INITIAL = [
-  { id: "da1", nom: "Moustapha Diop", metier: "Électricien BTP", document: "Diplôme d’État (CAP)", fichier: "CAP_Electricite_Diop.pdf", date: "14 août 2026", statut: "En attente", taille: "2.4 MB", pages: 2, correspondance: 85 },
-  { id: "da2", nom: "Fatoumata Diallo", metier: "Couturière styliste", document: "Certificat de couture", fichier: "Attestation_Diallo.pdf", date: "14 août 2026", statut: "En attente", taille: "1.1 MB", pages: 1, correspondance: 72 },
-  { id: "da3", nom: "Amadou Sow", metier: "Maçon applicateur", document: "CV technique", fichier: "CV_Sow_Macon.pdf", date: "13 août 2026", statut: "En cours", taille: "0.8 MB", pages: 2, correspondance: 60 },
-  { id: "da4", nom: "Aissatou Ndiaye", metier: "Coiffeuse esthéticienne", document: "Certificat Pro", fichier: "Certif_Salon.pdf", date: "12 août 2026", statut: "Validé", taille: "1.5 MB", pages: 1, correspondance: 90 },
-  { id: "da5", nom: "Ibrahima Fall", metier: "Mécanicien auto", document: "CAP mécanique", fichier: "CAP_Meca_Fall.pdf", date: "11 août 2026", statut: "Validé", taille: "2.0 MB", pages: 2, correspondance: 88 },
-  { id: "da6", nom: "Mariama Sarr", metier: "Transformateur agroalimentaire", document: "Attestation", fichier: "Attestation_Sarr.pdf", date: "10 août 2026", statut: "Rejeté", taille: "0.9 MB", pages: 1, correspondance: 40 },
-  { id: "da7", nom: "Ousmane Cissé", metier: "Plombier sanitaire", document: "CV technique", fichier: "CV_Cisse_Plomberie.pdf", date: "9 août 2026", statut: "Validé", taille: "1.2 MB", pages: 2, correspondance: 82 },
-  { id: "da8", nom: "Aminata Gueye", metier: "Teinturière artisanale", document: "Attestation", fichier: "Certif_Teinture.pdf", date: "8 août 2026", statut: "En attente", taille: "1.0 MB", pages: 1, correspondance: 65 },
-];
 
 function DocumentControlScreen({ doc, onBack, onDecide }) {
   const [zoom, setZoom] = useState(100);
@@ -6970,7 +7041,7 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
           <div className="rounded-lg border bg-surface px-4 py-3 mb-3 flex items-center justify-between" style={{ borderColor: COLORS.border }}>
             <div>
               <p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{doc.fichier}</p>
-              <p className="text-xs" style={{ color: COLORS.slateLight }}>{doc.taille} · {doc.pages} pages</p>
+              <p className="text-xs" style={{ color: COLORS.slateLight }}>{doc.pages ? `${doc.taille} · ${doc.pages} pages` : doc.taille}</p>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => setZoom((z) => Math.max(60, z - 10))} className="w-7 h-7 rounded border flex items-center justify-center" style={{ borderColor: COLORS.border }}><ZoomOut size={13} /></button>
@@ -6978,6 +7049,16 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
               <button type="button" onClick={() => setZoom((z) => Math.min(150, z + 10))} className="w-7 h-7 rounded border flex items-center justify-center" style={{ borderColor: COLORS.border }}><ZoomIn size={13} /></button>
             </div>
           </div>
+          {doc.url ? (
+            /* Document réel envoyé par le compte (servi par /api/fichiers, réservé à l’admin et au propriétaire). */
+            <div className="rounded-lg border bg-surface p-4 flex items-center justify-center overflow-auto" style={{ borderColor: COLORS.border, minHeight: 480 }}>
+              {doc.mime === "application/pdf" ? (
+                <iframe src={doc.url} title={`Document ${doc.fichier}`} className="w-full rounded" style={{ height: 600 }} />
+              ) : (
+                <img src={doc.url} alt={`Document ${doc.fichier} de ${doc.nom}`} style={{ transform: `scale(${zoom / 100})`, transition: "transform 0.15s", maxWidth: "100%" }} />
+              )}
+            </div>
+          ) : (
           <div className="rounded-lg border bg-surface p-10 flex items-center justify-center" style={{ borderColor: COLORS.border, minHeight: 480 }}>
             {/* Fac-similé d’un document papier : il reste clair, quel que soit le thème. */}
             <div
@@ -6996,19 +7077,26 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
               <p className="text-xs" style={{ color: "#9A8F7A" }}>Le Directeur<br />Dakar, le 18 juillet 2025</p>
             </div>
           </div>
+          )}
+          {doc.url && (
+            <a href={`${doc.url}?telecharger=1`} className="mt-3 inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-marque">
+              <Download size={15} aria-hidden="true" /> Télécharger le document
+            </a>
+          )}
         </div>
 
         <div className="flex flex-col gap-4">
           <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
             <div className="flex items-center gap-2.5 mb-3">
               <div className="w-10 h-10 rounded-full flex items-center justify-center text-xs font-semibold" style={{ background: COLORS.orangeSoft, color: COLORS.orangeStrong }}>{initials(doc.nom)}</div>
-              <div><p className="font-semibold" style={{ color: COLORS.slate }}>{doc.nom}</p><p className="text-xs" style={{ color: COLORS.slateLight }}>{doc.metier} · Dakar</p></div>
+              <div><p className="font-semibold" style={{ color: COLORS.slate }}>{doc.nom}</p><p className="text-xs" style={{ color: COLORS.slateLight }}>{doc.url ? [doc.metier, doc.ville].filter(Boolean).join(" · ") : `${doc.metier} · Dakar`}</p></div>
             </div>
             <Row label="Type de document" value={doc.document} /><div className="h-2" />
             <Row label="Soumis le" value={doc.date} /><div className="h-2" />
-            <Row label="N° de dossier" value={`LIG-2026-${doc.id.slice(2).padStart(4, "0")}`} />
+            <Row label="N° de dossier" value={doc.dossier ?? `LIG-2026-${doc.id.slice(2).padStart(4, "0")}`} />
           </div>
 
+          {doc.correspondance !== undefined && (
           <div className="rounded-lg p-4" style={{ background: COLORS.successSoft }}>
             <div className="flex items-center justify-between mb-1.5">
               <p className="text-sm font-semibold" style={{ color: COLORS.success }}>Correspondance profil</p>
@@ -7016,6 +7104,7 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
             </div>
             <p className="text-xs" style={{ color: COLORS.success }}>Le diplôme et la spécialité correspondent aux compétences déclarées sur le profil.</p>
           </div>
+          )}
 
           <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
             <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>Points de contrôle</h3>
@@ -7039,8 +7128,22 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
   );
 }
 
+/* Avec le serveur (étape 4) : justificatifs lus par /api/admin/documents ; la décision est enregistrée et le compte
+   prévenu par la messagerie. Les documents de test n’ont pas de fichier : leur page montre le fac-similé. */
 function VerificationCVScreen() {
-  const [docs, setDocs] = useState(DOCUMENTS_ADMIN_INITIAL);
+  const serveur = React.useContext(ServeurContext);
+  const [docsServeur, setDocs] = useState(serveur ? null : DOCUMENTS_ADMIN_INITIAL);
+  const docs = docsServeur || [];
+  useEffect(() => {
+    if (!serveur) return undefined;
+    let actif = true;
+    apiListeAdmin({ ressource: "documents" }).then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement des documents impossible pour le moment.", "info");
+      setDocs(r.lignes || []);
+    });
+    return () => { actif = false; };
+  }, [serveur]);
   const [tab, setTab] = useState("Tous");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(null);
@@ -7060,9 +7163,14 @@ function VerificationCVScreen() {
   const paged = filtered.slice((page - 1) * ADMIN_PAGE_SIZE, page * ADMIN_PAGE_SIZE);
   const selected = docs.find((d) => d.id === selectedId);
 
-  function decide(id, statut) {
+  async function decide(id, statut) {
+    const avant = docs.find((d) => d.id === id);
     setDocs((list) => list.map((d) => (d.id === id ? { ...d, statut } : d)));
     setSelectedId(null);
+    if (!serveur) return;
+    const r = await apiModifierAdmin({ ressource: "documents" }, id, { statut });
+    if (r.ok) { setDocs((list) => list.map((d) => (d.id === id ? r.ligne : d))); notify(statut === "Validé" ? `Document de ${avant.nom} validé.` : `Document de ${avant.nom} rejeté. ${avant.url ? "La personne est prévenue." : ""}`.trim(), statut === "Validé" ? "success" : "info"); }
+    else { setDocs((list) => list.map((d) => (d.id === id ? avant : d))); notify(r.erreur || "Décision impossible pour le moment.", "info"); }
   }
 
   if (selected) {
@@ -7116,7 +7224,7 @@ function VerificationCVScreen() {
             <button type="button" onClick={() => setSelectedId(d.id)} className="w-20 text-right text-sm font-semibold shrink-0" style={{ color: COLORS.orangeText }}>Consulter</button>
           </div>
         ))}
-        {paged.length === 0 && <p className="text-sm p-5" style={{ color: COLORS.slateLight }}>Aucun document.</p>}
+        {paged.length === 0 && <p className="text-sm p-5" style={{ color: COLORS.slateLight }} role="status">{docsServeur === null ? "Chargement…" : "Aucun document."}</p>}
         </div>
       </div>
 
@@ -7701,7 +7809,7 @@ function PlanningScreen() {
 /* Notifications de l’admin. Données de démo : NOTIFICATIONS_INITIAL (lib/fixtures/messagerie.mjs).
    Avec le serveur (étape 3), elles sont lues par l’API : données de test, plus les vraies
    (nouvelle inscription, offre à vérifier). « Gérer » et « Tout marquer comme lu » sont enregistrés. */
-const ICONES_NOTIFICATION = { UserPlus, AlertCircle, CheckCircle2, Briefcase, Building2, Compass, Heart };
+const ICONES_NOTIFICATION = { UserPlus, AlertCircle, CheckCircle2, Briefcase, Building2, Compass, Heart, FileText };
 
 /** Moment d’une notification : texte fixe (données de démo) ou calculé depuis sa date. */
 function tempsNotification(n) {
@@ -10299,8 +10407,6 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
    PROFILS : informations modifiables (chercheur et prestataire)
    ===================================================================== */
 
-const PROFIL_CHERCHEUR_INITIAL = { email: "absatou.diallo@example.com", ville: "Dakar", profession: "Chargée de clientèle", telephone: "+221 77 123 45 67" };
-const PROFIL_PRESTATAIRE_INITIAL = { metier: "Électricien bâtiment", email: "mamadou.ndiaye@email.sn", telephone: "+221 76 412 33 08", localisation: "Dakar, Sénégal" };
 
 function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
   const f = useFormulaire(values, (v) => Object.fromEntries(fields.map((c) => {
@@ -10309,8 +10415,12 @@ function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
     if (c.key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return [c.key, "Saisissez une adresse e-mail valide, par exemple nom@exemple.com."];
     return [c.key, false];
   })));
-  function save(v) {
-    onSave(v);
+  const [envoi, setEnvoi] = useState(false);
+  async function save(v) {
+    setEnvoi(true);
+    const r = await onSave(v);
+    setEnvoi(false);
+    if (r === false) return; // erreur déjà affichée : la fenêtre reste ouverte
     notify("Profil mis à jour.");
     onClose();
   }
@@ -10333,7 +10443,7 @@ function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
         </div>
         <div className={FORM.actions}>
           <App.Bouton variante="neutre" onClick={onClose}>Annuler</App.Bouton>
-          <App.Bouton type="submit">Enregistrer</App.Bouton>
+          <App.Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer"}</App.Bouton>
         </div>
       </form>
     </ModalFrame>
@@ -11693,7 +11803,7 @@ function decodeState(text) {
   return JSON.parse(text, (k, v) => (v === "__INF__" ? Infinity : v));
 }
 /** Mémoires remplies par le serveur, jamais sauvegardées dans le navigateur en mode serveur. */
-const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise"];
+const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise"];
 function loadSnapshot() {
   try {
     const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
@@ -12018,7 +12128,27 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     const minuteur = setInterval(() => { if (document.visibilityState === "visible") charger(false); }, 60000);
     return () => { actif = false; clearInterval(minuteur); };
   }, [compteMessagerie?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const attenteDonnees = (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id);
+  /* Profil (étape 4) : chercheur, prestataire et entreprise. Il remplace les profils de démo (mémoires « profil-… »). */
+  const [profilCharge, setProfilCharge] = useState(null); // id du compte dont le profil est chargé
+  const compteAvecProfil = modeServeur && compteCourant && ["chercheur", "prestataire", "entreprise"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteAvecProfil) return undefined;
+    let actif = true;
+    apiProfil().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement du profil impossible pour le moment.", "info");
+      const p = compteAvecProfil.profil;
+      setStoreData((d) => ({
+        ...d,
+        [`profil-${p}`]: r.profil || {},
+        ...(p === "chercheur" ? { "cv-chercheur": r.cv ?? null, "verif-chercheur": r.verification || "a-transmettre" } : {}),
+      }));
+      setProfilCharge(compteAvecProfil.id);
+    });
+    return () => { actif = false; };
+  }, [compteAvecProfil?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attenteDonnees = (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id)
+    || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id);
 
   const storeApi = React.useMemo(() => ({
     data: storeData,
@@ -12220,9 +12350,9 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "prestataires" && espace === "entreprise") return <PrestatairesSearchScreen />;
     if (screen === "formations") return <FormationsScreen key={presetFormationsTab + espace} initialTab={presetFormationsTab} dataset={espace === "prestataire" ? FORMATIONS_PRESTATAIRE_ALL : FORMATIONS_ALL} userName={currentUser.name} />;
     if (screen === "mentors") return <MentorsScreen key={(presetMentorId || "list") + espace} initialMentorId={presetMentorId} dataset={espace === "prestataire" ? MENTORS_PRESTATAIRE : MENTORS} />;
-    if (screen === "profil" && espace === "chercheur") return <ProfilScreen onNavigate={navigate} />;
-    if (screen === "profil" && espace === "prestataire") return <ProfilPrestataireScreen onNavigate={navigate} />;
-    if (screen === "profil" && espace === "entreprise") return <ProfilEntrepriseScreen offres={offresEntreprise} onNavigate={navigate} />;
+    if (screen === "profil" && espace === "chercheur") return <ProfilScreen onNavigate={navigate} user={currentUser} />;
+    if (screen === "profil" && espace === "prestataire") return <ProfilPrestataireScreen onNavigate={navigate} user={currentUser} />;
+    if (screen === "profil" && espace === "entreprise") return <ProfilEntrepriseScreen offres={offresEntreprise} onNavigate={navigate} user={currentUser} />;
     if (screen === "evaluations" && espace === "prestataire") return <EvaluationsScreen onNavigate={navigate} />;
     if (screen === "realisations" && espace === "prestataire") return <RealisationsScreen onBack={() => navigate("profil")} />;
     return (
