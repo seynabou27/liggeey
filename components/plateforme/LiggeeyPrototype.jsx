@@ -257,8 +257,8 @@ const AUTH_PANNEAU = {
     surtitre: "Espace LIGGEEY",
     titre: "Rendons l’insertion",
     accent: "plus facile et plus juste.",
-    texte: "Retrouvez vos candidatures, vos missions et votre accompagnement là où vous les avez laissés.",
-    liste: [
+    // Un message à la fois, qui défile (AuthMessages)
+    messages: [
       { icon: ShieldCheck, titre: "Offres et profils vérifiés", texte: "Chaque entreprise et chaque offre sont contrôlées avant publication." },
       { icon: HeartHandshake, titre: "Un accompagnement humain", texte: "Sur WhatsApp et au bureau d’accueil de Dakar." },
       { icon: Smartphone, titre: "Pensé pour votre téléphone", texte: "Paiement par Wave ou Orange Money." },
@@ -268,17 +268,85 @@ const AUTH_PANNEAU = {
     surtitre: "Créer votre compte",
     titre: "Un compte,",
     accent: "un parcours pour chacun.",
-    texte: "Choisissez le vôtre : LIGGEEY vous accompagne avant, pendant et après l’embauche.",
-    liste: [
-      { icon: Briefcase, titre: "Talents", texte: "Valorisez vos compétences et postulez à des offres vérifiées." },
-      { icon: Wrench, titre: "Indépendants", texte: "Formalisez votre activité et trouvez des missions." },
-      { icon: Building2, titre: "Entreprises", texte: "Recrutez avec un suivi de vos recrues pendant 90 jours." },
-      { icon: Compass, titre: "Jeunes et mentors", texte: "Cap Métier dès 15 ans pour trouver sa voie, avec des mentors du métier." },
+    // Le message suit le profil choisi dans le formulaire (AuthApercuContext)
+    messages: [
+      { profil: "chercheur", icon: Briefcase, titre: "Talents", texte: "Valorisez vos compétences et postulez à des offres vérifiées." },
+      { profil: "prestataire", icon: Wrench, titre: "Indépendants", texte: "Formalisez votre activité et trouvez des missions." },
+      { profil: "entreprise", icon: Building2, titre: "Entreprises", texte: "Recrutez avec un suivi de vos recrues pendant 90 jours." },
+      { profil: "jeune", icon: Compass, titre: "Cap Métier", texte: "Dès 15 ans, trouvez votre voie avec des mentors du métier." },
+      { profil: "mentor", icon: GraduationCap, titre: "Mentors", texte: "Partagez votre métier et accompagnez des jeunes vers l’emploi." },
     ],
   },
 };
 
-function AuthPanneau({ mode }) {
+/* Profil choisi dans l’inscription, montré par le panneau de gauche */
+const AuthApercuContext = React.createContext(null);
+function useApercuProfil(profil) {
+  const setApercu = React.useContext(AuthApercuContext);
+  useEffect(() => { setApercu?.(profil); }, [profil, setApercu]);
+}
+
+const AUTH_DUREE_MESSAGE = 6000;
+
+/* Un message à la fois. Connexion : défilement toutes les 6 s, avec une barre par message (cliquable),
+   en pause au survol et au clavier, immobile si « moins d’animations ». Inscription : le message du profil choisi. */
+function AuthMessages({ messages, profil }) {
+  const [index, setIndex] = useState(0);
+  const [pause, setPause] = useState(false);
+  const [reduit, setReduit] = useState(false);
+  const suitProfil = messages.some((m) => m.profil);
+  useEffect(() => {
+    setReduit(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false);
+  }, []);
+  useEffect(() => {
+    if (suitProfil || pause || reduit || messages.length < 2) return;
+    const t = setTimeout(() => setIndex((i) => (i + 1) % messages.length), AUTH_DUREE_MESSAGE);
+    return () => clearTimeout(t);
+  }, [index, pause, reduit, suitProfil, messages.length]);
+  const actuel = suitProfil ? Math.max(0, messages.findIndex((m) => m.profil === profil)) : index;
+  const { icon: Icon, titre, texte } = messages[actuel];
+
+  return (
+    <div className="mt-10 max-w-md" onMouseEnter={() => setPause(true)} onMouseLeave={() => setPause(false)} onFocus={() => setPause(true)} onBlur={() => setPause(false)}>
+      <div key={actuel} className="auth-entree flex items-start gap-4">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-marque-vif" style={{ background: "rgb(var(--primaire-500) / 0.14)" }}>
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <span>
+          <span className="block text-lg font-semibold">{titre}</span>
+          <span className="mt-1 block text-[15px] leading-relaxed text-white/75">{texte}</span>
+        </span>
+      </div>
+      {!suitProfil && (
+        <div className="mt-7 flex gap-2">
+          {messages.map((m, i) => (
+            <button
+              key={m.titre}
+              type="button"
+              onClick={() => setIndex(i)}
+              aria-label={`${m.titre} (${i + 1} sur ${messages.length})`}
+              aria-current={i === actuel || undefined}
+              className="group flex h-11 w-12 items-center"
+            >
+              <span className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/15 group-hover:bg-white/25">
+                {i === actuel && (
+                  <span
+                    key={`${actuel}-${reduit}`}
+                    className={`absolute inset-0 origin-left bg-marque ${reduit ? "" : "auth-progres"}`}
+                    style={{ animationDuration: `${AUTH_DUREE_MESSAGE}ms`, animationPlayState: pause ? "paused" : "running" }}
+                  />
+                )}
+                {i < actuel && <span className="absolute inset-0 bg-white/40" />}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AuthPanneau({ mode, profil }) {
   const t = AUTH_PANNEAU[mode] || AUTH_PANNEAU.connexion;
   return (
     <aside
@@ -304,7 +372,7 @@ function AuthPanneau({ mode }) {
         </a>
       </div>
 
-      {/* Centre : message et points clés */}
+      {/* Centre : titre et un message à la fois */}
       <div className="relative flex flex-1 flex-col justify-center py-12">
         <p className="flex items-center gap-2.5 text-sm font-semibold uppercase tracking-wider text-marque-vif">
           <span className="h-0.5 w-9 bg-marque" aria-hidden="true" />
@@ -313,48 +381,28 @@ function AuthPanneau({ mode }) {
         <p className="mt-4 max-w-md text-balance text-[34px] font-semibold leading-[1.15] lg:text-[42px]">
           {t.titre} <span className="text-marque-vif">{t.accent}</span>
         </p>
-        <p className="mt-4 max-w-md text-base leading-relaxed text-white/75">{t.texte}</p>
-
-        <ul className="mt-9 flex max-w-md flex-col gap-3">
-          {t.liste.map(({ icon: Icon, titre, texte }) => (
-            <li key={titre} className="flex items-start gap-4 rounded-lg border border-white/10 bg-white/[0.04] p-4">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-marque-vif" style={{ background: "rgb(var(--primaire-500) / 0.14)" }}>
-                <Icon size={19} aria-hidden="true" />
-              </span>
-              <span>
-                <span className="block font-semibold">{titre}</span>
-                <span className="block text-sm leading-relaxed text-white/70">{texte}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <AuthMessages messages={t.messages} profil={profil} />
       </div>
 
-      {/* Bas : aide et mentions */}
-      <div className="relative flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-          <span>
-            <span className="block text-sm font-semibold">Besoin d’aide pour vous inscrire ?</span>
-            <span className="flex items-center gap-1.5 text-xs text-white/65">
-              <MapPin size={12} aria-hidden="true" /> {site.bureau.adresse}, {site.bureau.ville}
-            </span>
-          </span>
-          <a href={lienWhatsApp()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded border border-white/25 px-4 text-sm font-semibold transition-colors hover:border-whatsapp hover:text-whatsapp">
-            <MessageCircle size={16} aria-hidden="true" /> WhatsApp
-          </a>
-        </div>
-        <p className="text-xs text-white/50">© 2026 LIGGEEY · Insertion professionnelle au Sénégal</p>
-      </div>
+      {/* Bas : aide, sur une ligne */}
+      <p className="relative text-sm text-white/70">
+        Besoin d’aide ?{" "}
+        <a href={lienWhatsApp()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-sur-sombre underline-offset-4 hover:text-whatsapp hover:underline">
+          <MessageCircle size={15} aria-hidden="true" /> Écrivez-nous sur WhatsApp
+        </a>
+      </p>
     </aside>
   );
 }
 
 // Écran partagé par la connexion et l’inscription
-function AuthShell({ children, mode = "connexion" }) {
+function AuthShell({ children, mode = "connexion", etape }) {
   const t = AUTH_PANNEAU[mode] || AUTH_PANNEAU.connexion;
+  const [apercu, setApercu] = useState("chercheur");
   return (
+    <AuthApercuContext.Provider value={setApercu}>
     <div className="min-h-screen w-full grid grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] font-sans">
-      <AuthPanneau mode={mode} />
+      <AuthPanneau mode={mode} profil={apercu} />
 
       <div className="relative flex flex-col bg-surface">
         {/* Conteneur positionné : le bouton garde sa propre classe relative (pastille) */}
@@ -392,7 +440,8 @@ function AuthShell({ children, mode = "connexion" }) {
             <a href={SITE_URL} className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] mb-4 text-sm font-medium hover:underline" style={{ color: COLORS.slateLight }}>
               <ArrowLeft size={15} aria-hidden="true" /> Retour au site
             </a>
-            {children}
+            {/* Chaque étape arrive en fondu */}
+            <div key={etape} className="auth-entree">{children}</div>
 
             {/* Mobile : l’aide du panneau, en bas du formulaire (une ligne sur la connexion, encart sur l’inscription) */}
             {mode === "connexion" ? (
@@ -417,6 +466,7 @@ function AuthShell({ children, mode = "connexion" }) {
         </div>
       </div>
     </div>
+    </AuthApercuContext.Provider>
   );
 }
 
@@ -453,7 +503,7 @@ function Stepper({ step }) {
   );
 }
 
-// masqueeMobile : la connexion, allégée sur téléphone, ne l’affiche qu’à partir de 768 px.
+// Retirée des écrans de connexion et d’inscription le 30 novembre 2026 (allègement) ; gardée pour Storybook.
 function SSLNote({ masqueeMobile = false }) {
   return (
     <p className={`${masqueeMobile ? "hidden md:flex" : "flex"} items-center justify-center gap-1.5 text-xs mt-5`} style={{ color: COLORS.slateLight }}>
@@ -577,6 +627,9 @@ const AUTH = {
       erreur ? "border-statut-danger" : "border-base hover:border-forte"
     }`,
   aide: (erreur) => `mt-1.5 text-xs ${erreur ? "text-statut-danger" : "text-discret"}`,
+  // Aide montrée seulement quand on est dans le champ (parent « group ») ou en cas d’erreur ; toujours lue par les lecteurs d’écran.
+  aideFocus: (erreur) =>
+    erreur ? AUTH.aide(true) : `${AUTH.aide(false)} sr-only group-focus-within:not-sr-only group-focus-within:block auth-aide`,
   lien: "font-semibold text-marque underline-offset-4 hover:underline",
   principal:
     "inline-flex min-h-[48px] w-full items-center justify-center rounded bg-marque px-6 text-[15px] font-semibold text-sur-marque transition-colors hover:bg-marque-survol active:bg-marque-actif",
@@ -770,7 +823,6 @@ function ConnexionScreen({ onNavigate }) {
             <button type="submit" className={AUTH.principal}>Envoyer le lien</button>
           </>
         )}
-        <SSLNote />
       </form>
     );
   }
@@ -812,7 +864,7 @@ function ConnexionScreen({ onNavigate }) {
       </fieldset>
       )}
 
-      <div className="mb-4">
+      <div className="group mb-4">
         <label htmlFor="connexion-email" className={AUTH.libelle}>{serveur ? "E-mail ou téléphone" : "Adresse e-mail"}</label>
         <input
           id="connexion-email"
@@ -827,15 +879,14 @@ function ConnexionScreen({ onNavigate }) {
           aria-describedby="connexion-email-aide"
           className={AUTH.champ(emailErreur)}
         />
-        {/* Sur téléphone, l’aide ne s’affiche qu’en cas d’erreur (elle reste annoncée aux lecteurs d’écran). */}
-        <p id="connexion-email-aide" className={`${AUTH.aide(emailErreur)} ${emailErreur ? "" : "sr-only md:not-sr-only md:block"}`}>
+        <p id="connexion-email-aide" className={AUTH.aideFocus(emailErreur)}>
           {serveur
             ? emailErreur ? "Saisissez une adresse e-mail ou un numéro sénégalais valide." : "L’adresse e-mail ou le numéro utilisé lors de votre inscription"
             : emailErreur ? "Veuillez saisir une adresse e-mail valide." : "Saisissez l’adresse e-mail utilisée lors de votre inscription"}
         </p>
       </div>
 
-      <div className="mb-5">
+      <div className="group mb-5">
         <div className="flex items-center justify-between mb-1.5">
           <label htmlFor="connexion-mdp" className="text-sm font-semibold text-principal">Mot de passe</label>
           <button type="button" onClick={() => setMode("forgot")} className={`text-sm ${AUTH.lien}`}>Mot de passe oublié ?</button>
@@ -856,7 +907,7 @@ function ConnexionScreen({ onNavigate }) {
             {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>
         </div>
-        <p id="connexion-mdp-aide" className={`${AUTH.aide(passwordErreur)} ${passwordErreur ? "" : "sr-only md:not-sr-only md:block"}`}>
+        <p id="connexion-mdp-aide" className={AUTH.aideFocus(passwordErreur)}>
           {passwordErreur ? "8 caractères minimum requis." : "8 caractères minimum"}
         </p>
       </div>
@@ -878,7 +929,6 @@ function ConnexionScreen({ onNavigate }) {
         </div>
       )}
 
-      <SSLNote masqueeMobile />
     </form>
   );
 }
@@ -920,6 +970,7 @@ function ProfileRadioCard({ profile, selected, onSelect }) {
 
 function SignupChoiceScreen({ onNavigate }) {
   const [selected, setSelected] = useState("chercheur");
+  useApercuProfil(selected);
 
   return (
     <div>
@@ -942,7 +993,6 @@ function SignupChoiceScreen({ onNavigate }) {
         Continuer
       </button>
 
-      <SSLNote />
     </div>
   );
 }
@@ -1069,6 +1119,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
   const [erreursServeur, setErreursServeur] = useState({});
   const [erreurServeur, setErreurServeur] = useState("");
   const [profil, setProfil] = useState(profile);
+  useApercuProfil(profil);
   const meta = PROFILE_META[profil] || PROFILE_META.chercheur;
   const fields = FIELD_CONFIG[profil] || FIELD_CONFIG.chercheur;
 
@@ -1132,10 +1183,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
     <form onSubmit={handleSubmit} noValidate>
       <Stepper step={2} />
       <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full mb-4 bg-marque-doux text-marque-fort">{meta.badge}</span>
-      <h2 className={AUTH.titre}>Créer votre compte</h2>
-      <p className={`${AUTH.intro} mb-6`}>
-        Remplissez les informations suivantes pour finaliser votre inscription {meta.tagline}.
-      </p>
+      <h2 className={`${AUTH.titre} mb-6`}>Créer votre compte</h2>
 
       {fields.map((f) => {
         const val = values[f.name] || "";
@@ -1146,7 +1194,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
         const message = erreurApi || (vide ? "Ce champ est requis." : f.type === "email" ? "Veuillez saisir une adresse e-mail valide." : "Veuillez saisir une date de naissance valide.");
         const id = `inscription-${f.name}`;
         return (
-          <div key={f.name} className="mb-4">
+          <div key={f.name} className="group mb-4">
             <label htmlFor={id} className={AUTH.libelle}>
               {f.label} {!f.optional && <span className="text-statut-danger" aria-hidden="true">*</span>}
             </label>
@@ -1163,7 +1211,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
               aria-describedby={`${id}-aide`}
               className={AUTH.champ(invalid || (estNaissance && tropJeune))}
             />
-            <p id={`${id}-aide`} className={AUTH.aide(invalid)}>
+            <p id={`${id}-aide`} className={AUTH.aideFocus(invalid)}>
               {invalid ? message : f.help}
             </p>
             {estNaissance && tropJeune && <AgeRefus profil={profil} age={age} onCapMetier={passerCapMetier} />}
@@ -1210,7 +1258,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
         </fieldset>
       )}
 
-      <div className="mb-4">
+      <div className="group mb-4">
         <label htmlFor="inscription-mdp" className={AUTH.libelle}>
           Mot de passe <span className="text-statut-danger" aria-hidden="true">*</span>
         </label>
@@ -1231,7 +1279,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
             {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>
         </div>
-        <p id="inscription-mdp-aide" className={AUTH.aide(passwordErreur)}>
+        <p id="inscription-mdp-aide" className={AUTH.aideFocus(passwordErreur)}>
           8 caractères minimum avec au moins un chiffre
         </p>
       </div>
@@ -1271,7 +1319,6 @@ function SignupInfoScreen({ profile, onNavigate }) {
         </button>
       </div>
 
-      <SSLNote />
     </form>
   );
 }
@@ -1281,6 +1328,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
 function ConfirmationScreen({ profile, inscription, onNavigate }) {
   const meta = PROFILE_META[profile] || PROFILE_META.chercheur;
   const estMentor = profile === "mentor";
+  useApercuProfil(profile);
   // Avec le serveur, aucun SMS ni e-mail n’est encore envoyé automatiquement : l’équipe prend contact.
   const serveur = React.useContext(ServeurContext);
   return (
@@ -1312,7 +1360,6 @@ function ConfirmationScreen({ profile, inscription, onNavigate }) {
           Retour à la connexion
         </button>
       </div>
-      <SSLNote />
     </div>
   );
 }
@@ -12599,7 +12646,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
 
   return (
     <ServeurContext.Provider value={serveurApi}>
-    <AuthShell mode={screen === "login" ? "connexion" : "inscription"}>
+    <AuthShell mode={screen === "login" ? "connexion" : "inscription"} etape={screen}>
       {screen === "login" && <ConnexionScreen onNavigate={navigate} />}
       {screen === "signup-choice" && <SignupChoiceScreen onNavigate={navigate} />}
       {screen === "signup-info" && <SignupInfoScreen profile={signupProfile} onNavigate={navigate} />}
