@@ -4,7 +4,8 @@ import PubLiggeey from './PubLiggeey';
 
 /**
  * Bannière d’une marque affiliée (content/fr/publicites.js), sur le site et dans la plateforme.
- * Mention « Publicité » toujours visible, lien marqué rel="sponsored".
+ * Mention « Publicité » toujours visible pour une marque affiliée, lien marqué rel="sponsored".
+ * La bannière LIGGEEY (promotion du site lui-même) n’a pas de mention.
  * Pleine largeur, comme les cartes voisines. Image 16:10 sur mobile, 26:5 à partir de 768 px (balise <picture>),
  * chargée seulement à l’approche. La place est réservée (rapport largeur/hauteur fixe) : la page ne saute pas.
  * Campagne `animation: 'liggeey'` : bannière animée PubLiggeey au lieu d’une image.
@@ -14,8 +15,7 @@ export default function BannierePub({ campagne, className = '' }) {
   if (!campagne) return null;
   if (campagne.animation === 'liggeey') {
     return (
-      <aside aria-label={publicites.mention} className={`w-full ${className}`}>
-        <Mention campagne={campagne} />
+      <aside aria-label={campagne.annonceur} className={`w-full ${className}`}>
         <PubLiggeey campagne={campagne} />
       </aside>
     );
