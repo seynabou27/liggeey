@@ -192,3 +192,110 @@
   0%, 60% { left: -60%; }
   85%, 100% { left: 130%; }
 }
+
+/* ---------- Écrans de chargement (components/layout/EcranChargement.jsx) ----------
+   Site : premier affichage, une fois par session (lib/chargement.js, attribut data-chargement de <html>).
+   Plateforme : en attendant le prototype et les données (components/plateforme/Plateforme.jsx).
+   Sobre : fond ardoise uni, logo en fondu, fine ligne de progression orange (rapide au début, puis plus lente). */
+.chargement {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  background: rgb(var(--fond-sombre));
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+.chargement-sortie,
+html[data-chargement='sortie'] .chargement-site {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-chargement='fini'] .chargement-site {
+  display: none;
+}
+/* Filet de sécurité du site : si le script ne tourne pas, l'écran s'efface seul après 4 s. */
+.chargement-site {
+  animation: chargement-secours 0.3s ease 4s forwards;
+}
+.chargement-logo {
+  width: 168px;
+  height: auto;
+  animation: chargement-logo 0.5s ease-out both;
+}
+.chargement-monogramme {
+  fill: rgb(var(--texte-marque-vif));
+}
+.chargement-lettre {
+  fill: rgb(var(--texte-sur-sombre));
+}
+.chargement-barre {
+  width: 96px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgb(var(--texte-sur-sombre) / 0.12);
+}
+.chargement-barre span {
+  display: block;
+  height: 100%;
+  background: rgb(var(--primaire-500));
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: chargement-progression 6s cubic-bezier(0.1, 0.7, 0.2, 1) 0.15s forwards;
+}
+@media (min-width: 768px) {
+  .chargement-logo {
+    width: 196px;
+  }
+}
+/* Moins d'animations demandé : logo et ligne immobiles. */
+@media (prefers-reduced-motion: reduce) {
+  .chargement-logo,
+  .chargement-barre span {
+    animation: none !important;
+  }
+  .chargement-barre span {
+    transform: scaleX(0.6);
+  }
+}
+
+@keyframes chargement-logo {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes chargement-progression {
+  to { transform: scaleX(0.92); }
+}
+@keyframes chargement-secours {
+  to { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+
+/* ---------- Connexion et inscription de la plateforme (AuthShell, AuthMessages du prototype) ----------
+   Étape et message du panneau qui arrivent en fondu, barre de progression du message en cours,
+   aide d'un champ qui apparaît quand on y entre. */
+.auth-entree {
+  animation: auth-entree 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.auth-progres {
+  transform: scaleX(0);
+  animation: auth-progres linear forwards;
+}
+.auth-aide {
+  animation: auth-aide 0.2s ease-out both;
+}
+@keyframes auth-entree {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes auth-progres {
+  to { transform: scaleX(1); }
+}
+@keyframes auth-aide {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
