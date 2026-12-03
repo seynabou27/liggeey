@@ -291,9 +291,8 @@ function AuthPanneau({ mode }) {
   const t = AUTH_PANNEAU[mode] || AUTH_PANNEAU.connexion;
   return (
     <aside
-      className="relative hidden md:flex flex-col overflow-hidden text-sur-sombre px-10 py-10 lg:px-14 lg:py-12"
+      className="relative hidden md:flex h-full flex-col overflow-hidden text-sur-sombre px-10 py-10 lg:px-14 lg:py-12 [@media(max-height:900px)]:py-8 [@media(max-height:820px)]:!py-6"
       style={{
-        minHeight: "100vh",
         background: "linear-gradient(155deg, rgb(var(--neutre-750)) 0%, rgb(var(--neutre-800)) 45%, rgb(var(--neutre-900)) 100%)",
       }}
     >
@@ -314,7 +313,7 @@ function AuthPanneau({ mode }) {
       </div>
 
       {/* Centre : message et points clés */}
-      <div className="relative flex flex-1 flex-col justify-center py-12">
+      <div className="relative flex flex-1 flex-col justify-center py-12 [@media(max-height:900px)]:py-6 [@media(max-height:820px)]:!py-4">
         <p className="flex items-center gap-2.5 text-sm font-semibold uppercase tracking-wider text-marque-vif">
           <span className="h-0.5 w-9 bg-marque" aria-hidden="true" />
           {t.surtitre}
@@ -322,17 +321,17 @@ function AuthPanneau({ mode }) {
         <p className="mt-4 max-w-md text-balance text-[34px] font-semibold leading-[1.15] lg:text-[42px]">
           {t.titre} <span className="text-marque-vif">{t.accent}</span>
         </p>
-        <p className="mt-4 max-w-md text-base leading-relaxed text-white/75">{t.texte}</p>
+        <p className="mt-4 max-w-md text-base leading-relaxed text-white/75 [@media(max-height:740px)]:hidden">{t.texte}</p>
 
-        <ul className="mt-9 flex max-w-md flex-col gap-3">
+        <ul className="mt-9 flex max-w-md flex-col gap-3 [@media(max-height:900px)]:mt-6 [@media(max-height:820px)]:!mt-4 [@media(max-height:900px)]:gap-2 [@media(max-height:680px)]:hidden">
           {t.liste.map(({ icon: Icon, titre, texte }) => (
-            <li key={titre} className="flex items-start gap-4 rounded-lg border border-white/10 bg-white/[0.04] p-4">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-marque-vif" style={{ background: "rgb(var(--primaire-500) / 0.14)" }}>
+            <li key={titre} className="flex items-start gap-4 rounded-lg border border-white/10 bg-white/[0.04] p-4 [@media(max-height:900px)]:items-center [@media(max-height:900px)]:p-3 [@media(max-height:820px)]:!py-2">
+              <span className="grid h-10 w-10 [@media(max-height:820px)]:h-8 [@media(max-height:820px)]:w-8 shrink-0 place-items-center rounded-lg text-marque-vif" style={{ background: "rgb(var(--primaire-500) / 0.14)" }}>
                 <Icon size={19} aria-hidden="true" />
               </span>
               <span>
                 <span className="block font-semibold">{titre}</span>
-                <span className="block text-sm leading-relaxed text-white/70">{texte}</span>
+                <span className="block text-sm leading-relaxed text-white/70 [@media(max-height:820px)]:hidden">{texte}</span>
               </span>
             </li>
           ))}
@@ -359,13 +358,20 @@ function AuthPanneau({ mode }) {
 }
 
 // Écran partagé par la connexion et l’inscription
-function AuthShell({ children, mode = "connexion" }) {
+// Ordinateur : la page tient dans l’écran ; le panneau reste fixe et seul le formulaire défile s’il est trop long.
+function AuthShell({ children, mode = "connexion", ecran }) {
   const t = AUTH_PANNEAU[mode] || AUTH_PANNEAU.connexion;
+  const colonneRef = useRef(null);
+  // Changement d’étape : on repart du haut du formulaire (colonne sur ordinateur, page sur mobile)
+  useEffect(() => {
+    if (colonneRef.current) colonneRef.current.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }, [ecran]);
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] font-sans">
+    <div className="min-h-screen w-full grid grid-cols-1 md:h-[100dvh] md:min-h-0 md:grid-rows-1 md:overflow-hidden md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] font-sans">
       <AuthPanneau mode={mode} />
 
-      <div className="relative flex flex-col bg-surface">
+      <div ref={colonneRef} className="relative flex flex-col bg-surface md:h-full md:overflow-y-auto">
         {/* Conteneur positionné : le bouton garde sa propre classe relative (pastille) */}
         <div className="absolute right-6 top-6 z-20 hidden md:block">
           <App.BoutonTheme />
@@ -396,9 +402,9 @@ function AuthShell({ children, mode = "connexion" }) {
           </p>
         </div>
 
-        <div className="relative z-10 -mt-5 flex flex-1 items-start justify-center rounded-t-xl bg-surface px-5 pt-7 pb-8 md:mt-0 md:items-center md:rounded-none md:px-6 md:py-16">
-          <div className="w-full max-w-md">
-            <a href={SITE_URL} className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] mb-4 text-sm font-medium hover:underline" style={{ color: COLORS.slateLight }}>
+        <div className="relative z-10 -mt-5 flex flex-1 items-start justify-center rounded-t-xl bg-surface px-5 pt-7 pb-8 md:mt-0 md:rounded-none md:px-6 md:py-16 [@media(max-height:900px)]:md:py-10 [@media(max-height:820px)]:md:!py-6">
+          <div className="w-full max-w-md md:my-auto">
+            <a href={SITE_URL} className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] mb-4 [@media(max-height:820px)]:mb-1 text-sm font-medium hover:underline" style={{ color: COLORS.slateLight }}>
               <ArrowLeft size={15} aria-hidden="true" /> Retour au site
             </a>
             {children}
@@ -436,7 +442,7 @@ function Stepper({ step }) {
     { n: 3, label: "Confirmation" },
   ];
   return (
-    <ol className="flex items-center mb-10" aria-label="Étapes de l’inscription">
+    <ol className="flex items-center mb-10 [@media(max-height:820px)]:md:mb-6" aria-label="Étapes de l’inscription">
       {steps.map((s, i) => {
         const state = s.n < step ? "done" : s.n === step ? "current" : "upcoming";
         return (
@@ -12825,7 +12831,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
 
   return (
     <ServeurContext.Provider value={serveurApi}>
-    <AuthShell mode={screen === "login" ? "connexion" : "inscription"}>
+    <AuthShell mode={screen === "login" ? "connexion" : "inscription"} ecran={screen}>
       {screen === "login" && <ConnexionScreen onNavigate={navigate} />}
       {screen === "signup-choice" && <SignupChoiceScreen onNavigate={navigate} />}
       {screen === "signup-info" && <SignupInfoScreen profile={signupProfile} onNavigate={navigate} />}
