@@ -36,7 +36,7 @@ export default async function PagePlateforme({ params, searchParams }) {
     <>
       {/* Thème sombre posé avant l’affichage, sans flash clair (lib/theme.js). */}
       <script dangerouslySetInnerHTML={{ __html: SCRIPT_THEME }} />
-      <Plateforme chemin={ecran} profil={typeof profil === 'string' ? profil : null} compte={compte} comptesDemo={process.env.NEXT_PUBLIC_COMPTES_DEMO === 'true'} />
+      <Plateforme chemin={ecran} profil={typeof profil === 'string' ? profil : null} compte={compte} />
     </>
   );
 }

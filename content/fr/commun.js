@@ -46,4 +46,9 @@ export const commun = {
     bouton: "Je m’abonne",
     succes: "C’est fait ! Vous recevrez notre prochain envoi.",
   },
+  // Écrans de chargement (components/layout/EcranChargement.jsx) : aucun texte visible, seulement lu par les lecteurs d’écran.
+  chargement: {
+    site: {},
+    plateforme: { lecteur: 'Chargement de la plateforme…' },
+  },
 };

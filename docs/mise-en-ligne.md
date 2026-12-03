@@ -14,7 +14,7 @@ Comptez environ une heure, hors délai de propagation du domaine.
 À chaque déploiement, Vercel lance `npm run vercel-build`, c'est-à-dire `scripts/avant-build.mjs` puis le build.
 
 - **En production**, le script :
-  - vérifie les réglages, et **arrête la mise en ligne** si l'un d'eux manque ou est dangereux (comptes de démo activés, bannière d'exemple, adresse du site absente…). Le message dit quoi corriger ;
+  - vérifie les réglages, et **arrête la mise en ligne** si l'un d'eux manque ou est dangereux (comptes de test activés, bannière d'exemple, adresse du site absente…). Le message dit quoi corriger ;
   - applique les migrations de la base (`drizzle/`). Vous n'avez rien à lancer à la main.
 - **En prévisualisation** (toute branche autre que `main`), le script ne touche pas à la base, sauf réglage contraire (voir l'étape 3).
 
@@ -39,7 +39,7 @@ Comptez environ une heure, hors délai de propagation du domaine.
 2. **Région** : **Frankfurt** (AWS `eu-central-1`), la même que le site.
 3. Reliez la base au projet pour l'environnement **Production**. Vercel ajoute alors tout seul `DATABASE_URL` et `DATABASE_URL_UNPOOLED` aux variables du projet.
 4. Pour les **prévisualisations**, deux choix :
-   - **recommandé** : activez l'option de Neon qui crée **une branche de base par prévisualisation** (son nom varie selon les versions, par exemple « Create database branch for deployment » › Preview). Ajoutez ensuite `MIGRATIONS_AUTO=true` dans l'environnement Preview (étape 4). Chaque prévisualisation aura sa propre copie de la base, avec les comptes de démo ;
+   - **recommandé** : activez l'option de Neon qui crée **une branche de base par prévisualisation** (son nom varie selon les versions, par exemple « Create database branch for deployment » › Preview). Ajoutez ensuite `MIGRATIONS_AUTO=true` et `DONNEES_DE_TEST=true` dans l'environnement Preview (étape 4). Chaque prévisualisation aura sa propre copie de la base, avec les comptes de test (liste dans le README) ;
    - sinon, ne reliez pas la base aux prévisualisations et laissez `MIGRATIONS_AUTO` vide. Les prévisualisations ne toucheront jamais à la base de production, mais la connexion n'y marchera pas.
 
 > **Ne mettez jamais `MIGRATIONS_AUTO=true` si les prévisualisations utilisent la base de production** : une branche en cours de travail pourrait modifier la vraie base.
@@ -53,11 +53,14 @@ Dans **Settings › Environment Variables**, ajoutez les variables suivantes. Ch
 | `NEXT_PUBLIC_SITE_URL` | `https://liggeey.sn` | `https://liggeey.sn` |
 | `NEXT_PUBLIC_APP_URL` | `/plateforme` | `/plateforme` |
 | `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | posées par Neon | posées par Neon, si la base est reliée |
-| `NEXT_PUBLIC_COMPTES_DEMO` | `false` (obligatoire) | `true` si `MIGRATIONS_AUTO=true`, sinon `false` |
+| `DONNEES_DE_TEST` | ne pas mettre (le build s'arrête sinon) | `true` si `MIGRATIONS_AUTO=true`, sinon vide |
 | `NEXT_PUBLIC_PUB_EXEMPLE` | `false` (obligatoire) | au choix |
-| `NEXT_PUBLIC_DEMO_OFFRES` | `false` : l'accueil affiche « Les premières offres vérifiées arrivent… » | `true` |
+| `NEXT_PUBLIC_DEMO_OFFRES` | `false` : l'accueil affiche les offres actives de la base (ou « Les premières offres vérifiées arrivent… » s'il n'y en a pas) | `true` |
 | `FORM_WEBHOOK_URL` | l'adresse du script Google avec sa clé : voir [formulaires-gmail/README.md](formulaires-gmail/README.md) | vide |
 | `NEXT_PUBLIC_WAVE_PAYMENT_URL`, `NEXT_PUBLIC_OM_PAYMENT_URL` | liens marchands du Job Dating | vide |
+| `PAYTECH_API_KEY`, `PAYTECH_API_SECRET` | clés de l'espace marchand PayTech (paiement des formules) | clés de test, ou vide |
+| `PAYTECH_ENV` | `prod` (compte validé par PayTech) | `test` |
+| `PAIEMENTS_SIMULES` | ne pas mettre (le build s'arrête sinon) | `true` pour tester le parcours sans PayTech |
 | `APP_API_URL` | vide | vide |
 | `MIGRATIONS_AUTO` | ne pas mettre | `true` seulement avec une branche Neon par prévisualisation |
 
@@ -65,6 +68,22 @@ Dans **Settings › Environment Variables**, ajoutez les variables suivantes. Ch
 
 - Les variables qui commencent par `NEXT_PUBLIC_` sont figées au moment du build. Après en avoir changé une, relancez un déploiement : Deployments › ⋯ › **Redeploy**.
 - Sans `FORM_WEBHOOK_URL`, les demandes de contact et de démo ne sont écrites que dans les journaux de Vercel. Le build l'accepte, mais vous risquez de les manquer.
+
+### Paiement des formules (PayTech)
+
+Les formules Essentiel, Premium et Entreprise se paient par Wave ou Orange Money, via l'agrégateur sénégalais PayTech (un seul contrat pour les deux).
+
+1. Créez un compte marchand sur https://paytech.sn, puis copiez la clé API et la clé secrète (Paramètres › API) dans `PAYTECH_API_KEY` et `PAYTECH_API_SECRET`.
+2. Testez d'abord avec `PAYTECH_ENV=test` : PayTech débite alors 100 à 150 FCFA, quel que soit le prix de la formule.
+3. Pour passer en `prod`, PayTech demande l'activation du compte (e-mail à contact@paytech.sn, objet « Activation Compte PayTech », avec NINEA, pièce d'identité, registre du commerce, statuts, justificatif de domicile et téléphone).
+4. Rien à déclarer chez PayTech pour les adresses : chaque demande de paiement donne l'adresse de notification (`https://liggeey.sn/api/paiements/notification`) et la page de retour (« Abonnement »).
+
+À savoir :
+
+- la formule s'active à la réception de la notification de PayTech, vérifiée par sa signature (HMAC) ; la page de retour seule ne suffit pas ;
+- pas de prélèvement automatique avec Wave et Orange Money : trois jours avant la fin du mois payé, la personne reçoit un message dans « Messages » ; sans nouveau paiement, elle revient à l'Essentiel (offert pendant le pilote) ou, pour une entreprise, à « sans formule » ;
+- « Rembourser », dans l'écran « Abonnements » de l'admin, demande le remboursement à PayTech ;
+- sans clés PayTech en production, le paiement affiche « Le paiement en ligne n'est pas encore ouvert » et renvoie vers WhatsApp.
 
 ## 5. Déployer
 
@@ -98,9 +117,10 @@ DATABASE_URL="postgresql://…adresse directe…" ADMIN_NOM="Prénom Nom" ADMIN_
 
 - [ ] L'accueil, les tarifs, le contact et les pages légales s'affichent en https sur `liggeey.sn`.
 - [ ] Un formulaire de contact envoyé arrive bien sur votre webhook.
-- [ ] `/plateforme/connexion` : la connexion admin marche, sans les boutons « Compte de démonstration ».
+- [ ] `/plateforme/connexion` : la connexion admin marche, et `admin@test.liggeey.sn` n'existe pas.
 - [ ] `/plateforme/admin/offres` ouvert sans être connecté renvoie vers la connexion.
 - [ ] Une inscription de test (chercheur) marche. Supprimez ensuite ce compte dans la base (Neon › Tables › `utilisateurs`).
+- [ ] Avec `PAYTECH_ENV=test`, un passage à Premium débite 100 à 150 FCFA, puis la formule s'active et un reçu arrive dans « Messages ». Remboursez-le depuis l'admin.
 - [ ] Le site se charge correctement sur un vrai téléphone, en 4G.
 
 ## Au quotidien

@@ -47,17 +47,20 @@ export function BulleMessage({ texte, heure, moi = false, nom, photo, montrerAva
 /** Zone de saisie au pied d’une conversation. */
 export function ZoneSaisie({ onEnvoyer, placeholder = 'Écrivez votre message…', onJoindre }) {
   const [texte, setTexte] = useState('');
-  const envoyer = (e) => {
+  // onEnvoyer peut renvoyer false (ou une promesse de false) si l’envoi échoue : le texte est alors remis dans le champ.
+  const envoyer = async (e) => {
     e.preventDefault();
-    if (!texte.trim()) return;
-    onEnvoyer?.(texte.trim());
+    const t = texte.trim();
+    if (!t) return;
     setTexte('');
+    const resultat = await onEnvoyer?.(t);
+    if (resultat === false) setTexte((actuel) => actuel || t);
   };
   return (
     <form onSubmit={envoyer} className="flex items-center gap-2 border-t border-base px-4 py-3">
       <label className="flex-1">
         <span className="sr-only">Message</span>
-        <input value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={placeholder} className="h-11 w-full bg-transparent text-sm text-principal placeholder:text-discret focus:outline-none" />
+        <input value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={2000} placeholder={placeholder} className="h-11 w-full bg-transparent text-sm text-principal placeholder:text-discret focus:outline-none" />
       </label>
       {onJoindre && (
         <button type="button" onClick={onJoindre} aria-label="Joindre un fichier" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-discret hover:bg-doux hover:text-principal">

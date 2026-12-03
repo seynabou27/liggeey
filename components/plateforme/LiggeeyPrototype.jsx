@@ -9,8 +9,12 @@
    - la barre « Mode test » n’est plus affichée (la sauvegarde locale de la démo est conservée) ;
    - liens de retour vers le site public (constante SITE_URL) : logo, « Retour au site » sur la
      connexion et l’inscription, et en bas du menu de l’application ;
-   - comptes réels (props compte / comptesDemo, ServeurContext) : connexion, inscription et déconnexion
-     par l’API app/api/auth/… (components/plateforme/apiComptes.js). Sans ces props (Storybook), tout reste simulé.
+   - comptes réels (prop compte, ServeurContext) : connexion, inscription et déconnexion par l’API app/api/auth/…
+     (components/plateforme/apiComptes.js) ; annuaire de l’admin par app/api/admin/… (apiAdmin.js).
+     Sans la prop compte (Storybook), tout reste simulé.
+   - étape 7 : abonnements et paiements (PayTech, buildPlanApi avec serveur), suivi post-embauche (actionsSuivi,
+     refSuivi), coachings avec les mentors (coachingsFusionnes, onAction) ; constantes déplacées dans lib/abonnements.mjs,
+     lib/suivi.mjs et lib/fixtures/ (abonnements.mjs, suivi.mjs).
    Monté par components/plateforme/Plateforme.jsx sur /plateforme. */
 
 /* =====================================================================
@@ -117,9 +121,33 @@ import * as App from "../app";
 import { site } from "@/lib/site";
 import { lienPartageWhatsApp, lienWhatsApp } from "@/lib/liens";
 import { adressePlateforme, lireAdressePlateforme, lireAdresseNavigateur, ECRANS_AUTH } from "@/lib/routesPlateforme";
-// Comptes réels (API app/api/auth/…) : règles partagées avec le serveur, appels réseau, comptes de démonstration.
+// Comptes réels (API app/api/auth/…) : règles partagées avec le serveur, appels réseau, données de test.
 import { AGE_MAJORITE, AGE_MIN_CAP_METIER, AGE_MIN_PAR_PROFIL, LIENS_PARENT, normaliserTelephone } from "@/lib/comptes.mjs";
-import { COMPTES_DEMO, MOT_DE_PASSE_DEMO } from "@/lib/comptesDemo.mjs";
+import { estPersonnage, estCompteTest } from "@/lib/fixtures/comptes.mjs";
+import { CHERCHEURS_ADMIN_INITIAL, PRESTATAIRES_ADMIN_INITIAL, ENTREPRISES_ADMIN_INITIAL, MENTORAT_ADMIN_INITIAL } from "@/lib/fixtures/annuaire.mjs";
+import { OFFRES_DATA, CANDIDATURES, OFFRES_ENTREPRISE_INITIAL, CANDIDATURES_ENTREPRISE_INITIAL, OFFRES_ADMIN_INITIAL, CANDIDATURES_ADMIN_INITIAL } from "@/lib/fixtures/offres.mjs";
+import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, apiEspaceOffres, apiPostuler, apiCreerOffre, apiModifierOffre, apiStatutCandidature,
+  apiMessagerie, apiEnvoyerMessage, apiMessagesLus, apiRepondreConversation, apiModifierConversation, apiNotifications, apiNotificationsLues,
+  apiProfil, apiModifierProfil, apiEnvoyerFichier,
+  apiPrestations, apiCreerService, apiModifierService, apiArchiverService, apiRepondreMission, apiRechercherPrestataires, apiProposerMission,
+  apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
+  apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor,
+  apiAbonnement, apiResilier, apiPayer, apiPaiement, apiAbonnementsAdmin, apiModifierAbonne, apiModifierTransaction, apiEnregistrerFormules,
+  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching } from "./apiAdmin";
+import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
+import {
+  PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
+  PROFIL_PRESTATAIRE_INITIAL, PRESTATAIRE_DETAILS, PHOTO_PRESTATAIRE, PROFIL_ENTREPRISE_INITIAL, RECRUTEUR_ENTREPRISE, DOCUMENTS_ADMIN_INITIAL,
+} from "@/lib/fixtures/profils.mjs";
+import { SERVICES_INITIAL, MISSIONS_INITIAL, REVIEWS_DATA, PORTFOLIO_REALISATIONS, SERVICES_ADMIN_INITIAL, MISSIONS_ADMIN_INITIAL } from "@/lib/fixtures/prestations.mjs";
+import { PRESTATAIRES_SEARCH, PREMIUM_PRESTATAIRES, PRESTATAIRES_REGULARISES } from "@/lib/fixtures/recherche.mjs";
+import { REGUL_STEPS_INITIAL, REGUL_DEMANDES_AUTRES } from "@/lib/fixtures/regularisation.mjs";
+import { MENTORS, JEUNES_CAP_INITIAL, NOTES_MENTORAT_INITIAL, SEANCES_INITIAL } from "@/lib/fixtures/cap.mjs";
+import { ETAPES_CAP, ATELIERS_CAP, FORMATS_SEANCE, FORMATS_SEANCE_MINEUR, HEURES_SEANCE } from "@/lib/cap.mjs";
+import { FORMULES_PAR_DEFAUT, FORMULE_SANS, formulesDepuisJson, formulesVersJson, numeroMobile } from "@/lib/abonnements.mjs";
+import { SUBS_INITIAL, USAGE_INITIAL, TRANSACTIONS_INITIAL, ABONNES_ADMIN_INITIAL, REVENUS_MOIS } from "@/lib/fixtures/abonnements.mjs";
+import { JALONS, DUREE_ESSAI, OBJECTIFS_INTEGRATION, CHECKIN_QUESTIONS, HUMEURS, TYPES_SIGNALEMENT, TYPES_SIGNALEMENT_ENTREPRISE } from "@/lib/suivi.mjs";
+import { EMBAUCHE_CHERCHEUR, SUIVI_CHERCHEUR_INITIAL, SIGNALEMENTS_INITIAL, RECRUES_INITIAL, PLACEMENTS_AUTRES } from "@/lib/fixtures/suivi.mjs";
 import { apiConnexion, apiInscription, apiDeconnexion } from "./apiComptes";
 import { choisirCampagne, EXEMPLE_ACTIF } from "@/lib/publicites";
 
@@ -188,7 +216,7 @@ const StoreContext = React.createContext(null);
 
 /* Comptes réels : fourni par le composant racine quand la plateforme tourne avec le serveur (/plateforme).
    null dans Storybook : la connexion et l’inscription restent simulées, comme dans le prototype d’origine.
-   { compte, comptesDemo, onConnecte(compte), onDeconnexion() } */
+   { compte, onConnecte(compte), onDeconnexion() } */
 const ServeurContext = React.createContext(null);
 
 function useStore(key, initial) {
@@ -238,8 +266,8 @@ const AUTH_PANNEAU = {
     surtitre: "Espace LIGGEEY",
     titre: "Rendons l’insertion",
     accent: "plus facile et plus juste.",
-    texte: "Retrouvez vos candidatures, vos missions et votre accompagnement là où vous les avez laissés.",
-    liste: [
+    // Un message à la fois, qui défile (AuthMessages)
+    messages: [
       { icon: ShieldCheck, titre: "Offres et profils vérifiés", texte: "Chaque entreprise et chaque offre sont contrôlées avant publication." },
       { icon: HeartHandshake, titre: "Un accompagnement humain", texte: "Sur WhatsApp et au bureau d’accueil de Dakar." },
       { icon: Smartphone, titre: "Pensé pour votre téléphone", texte: "Paiement par Wave ou Orange Money." },
@@ -249,23 +277,90 @@ const AUTH_PANNEAU = {
     surtitre: "Créer votre compte",
     titre: "Un compte,",
     accent: "un parcours pour chacun.",
-    texte: "Choisissez le vôtre : LIGGEEY vous accompagne avant, pendant et après l’embauche.",
-    liste: [
-      { icon: Briefcase, titre: "Talents", texte: "Valorisez vos compétences et postulez à des offres vérifiées." },
-      { icon: Wrench, titre: "Indépendants", texte: "Formalisez votre activité et trouvez des missions." },
-      { icon: Building2, titre: "Entreprises", texte: "Recrutez avec un suivi de vos recrues pendant 90 jours." },
-      { icon: Compass, titre: "Jeunes et mentors", texte: "Cap Métier dès 15 ans pour trouver sa voie, avec des mentors du métier." },
+    // Le message suit le profil choisi dans le formulaire (AuthApercuContext)
+    messages: [
+      { profil: "chercheur", icon: Briefcase, titre: "Talents", texte: "Valorisez vos compétences et postulez à des offres vérifiées." },
+      { profil: "prestataire", icon: Wrench, titre: "Indépendants", texte: "Formalisez votre activité et trouvez des missions." },
+      { profil: "entreprise", icon: Building2, titre: "Entreprises", texte: "Recrutez avec un suivi de vos recrues pendant 90 jours." },
+      { profil: "jeune", icon: Compass, titre: "Cap Métier", texte: "Dès 15 ans, trouvez votre voie avec des mentors du métier." },
+      { profil: "mentor", icon: GraduationCap, titre: "Mentors", texte: "Partagez votre métier et accompagnez des jeunes vers l’emploi." },
     ],
   },
 };
 
-function AuthPanneau({ mode }) {
+/* Profil choisi dans l’inscription, montré par le panneau de gauche */
+const AuthApercuContext = React.createContext(null);
+function useApercuProfil(profil) {
+  const setApercu = React.useContext(AuthApercuContext);
+  useEffect(() => { setApercu?.(profil); }, [profil, setApercu]);
+}
+
+const AUTH_DUREE_MESSAGE = 6000;
+
+/* Un message à la fois. Connexion : défilement toutes les 6 s, avec une barre par message (cliquable),
+   en pause au survol et au clavier, immobile si « moins d’animations ». Inscription : le message du profil choisi. */
+function AuthMessages({ messages, profil }) {
+  const [index, setIndex] = useState(0);
+  const [pause, setPause] = useState(false);
+  const [reduit, setReduit] = useState(false);
+  const suitProfil = messages.some((m) => m.profil);
+  useEffect(() => {
+    setReduit(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false);
+  }, []);
+  useEffect(() => {
+    if (suitProfil || pause || reduit || messages.length < 2) return;
+    const t = setTimeout(() => setIndex((i) => (i + 1) % messages.length), AUTH_DUREE_MESSAGE);
+    return () => clearTimeout(t);
+  }, [index, pause, reduit, suitProfil, messages.length]);
+  const actuel = suitProfil ? Math.max(0, messages.findIndex((m) => m.profil === profil)) : index;
+  const { icon: Icon, titre, texte } = messages[actuel];
+
+  return (
+    <div className="mt-10 max-w-md" onMouseEnter={() => setPause(true)} onMouseLeave={() => setPause(false)} onFocus={() => setPause(true)} onBlur={() => setPause(false)}>
+      <div key={actuel} className="auth-entree flex items-start gap-4">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-marque-vif" style={{ background: "rgb(var(--primaire-500) / 0.14)" }}>
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <span>
+          <span className="block text-lg font-semibold">{titre}</span>
+          <span className="mt-1 block text-[15px] leading-relaxed text-white/75">{texte}</span>
+        </span>
+      </div>
+      {!suitProfil && (
+        <div className="mt-7 flex gap-2">
+          {messages.map((m, i) => (
+            <button
+              key={m.titre}
+              type="button"
+              onClick={() => setIndex(i)}
+              aria-label={`${m.titre} (${i + 1} sur ${messages.length})`}
+              aria-current={i === actuel || undefined}
+              className="group flex h-11 w-12 items-center"
+            >
+              <span className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/15 group-hover:bg-white/25">
+                {i === actuel && (
+                  <span
+                    key={`${actuel}-${reduit}`}
+                    className={`absolute inset-0 origin-left bg-marque ${reduit ? "" : "auth-progres"}`}
+                    style={{ animationDuration: `${AUTH_DUREE_MESSAGE}ms`, animationPlayState: pause ? "paused" : "running" }}
+                  />
+                )}
+                {i < actuel && <span className="absolute inset-0 bg-white/40" />}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AuthPanneau({ mode, profil }) {
   const t = AUTH_PANNEAU[mode] || AUTH_PANNEAU.connexion;
   return (
     <aside
-      className="relative hidden md:flex flex-col overflow-hidden text-sur-sombre px-10 py-10 lg:px-14 lg:py-12"
+      className="relative hidden md:flex h-full flex-col overflow-hidden text-sur-sombre px-10 py-10 lg:px-14 lg:py-12 [@media(max-height:900px)]:py-8 [@media(max-height:820px)]:!py-6"
       style={{
-        minHeight: "100vh",
         background: "linear-gradient(155deg, rgb(var(--neutre-750)) 0%, rgb(var(--neutre-800)) 45%, rgb(var(--neutre-900)) 100%)",
       }}
     >
@@ -285,8 +380,8 @@ function AuthPanneau({ mode }) {
         </a>
       </div>
 
-      {/* Centre : message et points clés */}
-      <div className="relative flex flex-1 flex-col justify-center py-12">
+      {/* Centre : titre et un message à la fois */}
+      <div className="relative flex flex-1 flex-col justify-center py-12 [@media(max-height:900px)]:py-6 [@media(max-height:820px)]:!py-4">
         <p className="flex items-center gap-2.5 text-sm font-semibold uppercase tracking-wider text-marque-vif">
           <span className="h-0.5 w-9 bg-marque" aria-hidden="true" />
           {t.surtitre}
@@ -294,50 +389,37 @@ function AuthPanneau({ mode }) {
         <p className="mt-4 max-w-md text-balance text-[34px] font-semibold leading-[1.15] lg:text-[42px]">
           {t.titre} <span className="text-marque-vif">{t.accent}</span>
         </p>
-        <p className="mt-4 max-w-md text-base leading-relaxed text-white/75">{t.texte}</p>
-
-        <ul className="mt-9 flex max-w-md flex-col gap-3">
-          {t.liste.map(({ icon: Icon, titre, texte }) => (
-            <li key={titre} className="flex items-start gap-4 rounded-lg border border-white/10 bg-white/[0.04] p-4">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-marque-vif" style={{ background: "rgb(var(--primaire-500) / 0.14)" }}>
-                <Icon size={19} aria-hidden="true" />
-              </span>
-              <span>
-                <span className="block font-semibold">{titre}</span>
-                <span className="block text-sm leading-relaxed text-white/70">{texte}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <AuthMessages messages={t.messages} profil={profil} />
       </div>
 
-      {/* Bas : aide et mentions */}
-      <div className="relative flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-          <span>
-            <span className="block text-sm font-semibold">Besoin d’aide pour vous inscrire ?</span>
-            <span className="flex items-center gap-1.5 text-xs text-white/65">
-              <MapPin size={12} aria-hidden="true" /> {site.bureau.adresse}, {site.bureau.ville}
-            </span>
-          </span>
-          <a href={lienWhatsApp()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded border border-white/25 px-4 text-sm font-semibold transition-colors hover:border-whatsapp hover:text-whatsapp">
-            <MessageCircle size={16} aria-hidden="true" /> WhatsApp
-          </a>
-        </div>
-        <p className="text-xs text-white/50">© 2026 LIGGEEY · Insertion professionnelle au Sénégal</p>
-      </div>
+      {/* Bas : aide, sur une ligne */}
+      <p className="relative text-sm text-white/70">
+        Besoin d’aide ?{" "}
+        <a href={lienWhatsApp()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-sur-sombre underline-offset-4 hover:text-whatsapp hover:underline">
+          <MessageCircle size={15} aria-hidden="true" /> Écrivez-nous sur WhatsApp
+        </a>
+      </p>
     </aside>
   );
 }
 
 // Écran partagé par la connexion et l’inscription
-function AuthShell({ children, mode = "connexion" }) {
+// Ordinateur : la page tient dans l’écran ; le panneau reste fixe et seul le formulaire défile s’il est trop long.
+function AuthShell({ children, mode = "connexion", etape }) {
   const t = AUTH_PANNEAU[mode] || AUTH_PANNEAU.connexion;
+  const [apercu, setApercu] = useState("chercheur");
+  const colonneRef = useRef(null);
+  // Changement d’étape : on repart du haut du formulaire (colonne sur ordinateur, page sur mobile)
+  useEffect(() => {
+    if (colonneRef.current) colonneRef.current.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }, [etape]);
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] font-sans">
-      <AuthPanneau mode={mode} />
+    <AuthApercuContext.Provider value={setApercu}>
+    <div className="min-h-screen w-full grid grid-cols-1 md:h-[100dvh] md:min-h-0 md:grid-rows-1 md:overflow-hidden md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] font-sans">
+      <AuthPanneau mode={mode} profil={apercu} />
 
-      <div className="relative flex flex-col bg-surface">
+      <div ref={colonneRef} className="relative flex flex-col bg-surface md:h-full md:overflow-y-auto">
         {/* Conteneur positionné : le bouton garde sa propre classe relative (pastille) */}
         <div className="absolute right-6 top-6 z-20 hidden md:block">
           <App.BoutonTheme />
@@ -368,12 +450,13 @@ function AuthShell({ children, mode = "connexion" }) {
           </p>
         </div>
 
-        <div className="relative z-10 -mt-5 flex flex-1 items-start justify-center rounded-t-xl bg-surface px-5 pt-7 pb-8 md:mt-0 md:items-center md:rounded-none md:px-6 md:py-16">
-          <div className="w-full max-w-md">
-            <a href={SITE_URL} className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] mb-4 text-sm font-medium hover:underline" style={{ color: COLORS.slateLight }}>
+        <div className="relative z-10 -mt-5 flex flex-1 items-start justify-center rounded-t-xl bg-surface px-5 pt-7 pb-8 md:mt-0 md:rounded-none md:px-6 md:py-16 [@media(max-height:900px)]:md:py-10 [@media(max-height:820px)]:md:!py-6">
+          <div className="w-full max-w-md md:my-auto">
+            <a href={SITE_URL} className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] mb-4 [@media(max-height:820px)]:mb-1 text-sm font-medium hover:underline" style={{ color: COLORS.slateLight }}>
               <ArrowLeft size={15} aria-hidden="true" /> Retour au site
             </a>
-            {children}
+            {/* Chaque étape arrive en fondu */}
+            <div key={etape} className="auth-entree">{children}</div>
 
             {/* Mobile : l’aide du panneau, en bas du formulaire (une ligne sur la connexion, encart sur l’inscription) */}
             {mode === "connexion" ? (
@@ -398,6 +481,7 @@ function AuthShell({ children, mode = "connexion" }) {
         </div>
       </div>
     </div>
+    </AuthApercuContext.Provider>
   );
 }
 
@@ -408,7 +492,7 @@ function Stepper({ step }) {
     { n: 3, label: "Confirmation" },
   ];
   return (
-    <ol className="flex items-center mb-10" aria-label="Étapes de l’inscription">
+    <ol className="flex items-center mb-10 [@media(max-height:820px)]:md:mb-6" aria-label="Étapes de l’inscription">
       {steps.map((s, i) => {
         const state = s.n < step ? "done" : s.n === step ? "current" : "upcoming";
         return (
@@ -434,7 +518,7 @@ function Stepper({ step }) {
   );
 }
 
-// masqueeMobile : la connexion, allégée sur téléphone, ne l’affiche qu’à partir de 768 px.
+// Retirée des écrans de connexion et d’inscription le 30 novembre 2026 (allègement) ; gardée pour Storybook.
 function SSLNote({ masqueeMobile = false }) {
   return (
     <p className={`${masqueeMobile ? "hidden md:flex" : "flex"} items-center justify-center gap-1.5 text-xs mt-5`} style={{ color: COLORS.slateLight }}>
@@ -516,6 +600,34 @@ function FilePickerButton({ accept, onPick, className, style, children }) {
   );
 }
 
+/* Sélecteur de fichiers caché, ouvert par un autre bouton : const [input, ouvrir] = useSelecteurFichiers(…). */
+function useSelecteurFichiers({ accept, multiple = false, onPick }) {
+  const ref = useRef(null);
+  const input = (
+    <input ref={ref} type="file" accept={accept} multiple={multiple} className="hidden" aria-hidden="true" tabIndex={-1}
+      onChange={(e) => { const fichiers = Array.from(e.target.files || []); if (fichiers.length) onPick(fichiers); e.target.value = ""; }} />
+  );
+  return [input, () => ref.current && ref.current.click()];
+}
+
+/** Image réduite (côté le plus long ≤ max px) pour l’envoyer légère, en 4G : data URL → Blob JPEG ou PNG. */
+function reduireImage(dataUrl, max = 256) {
+  return new Promise((resoudre, rejeter) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const png = dataUrl.startsWith("data:image/png");
+      c.toBlob((b) => (b ? resoudre(b) : rejeter(new Error("image"))), png ? "image/png" : "image/jpeg", 0.85);
+    };
+    img.onerror = rejeter;
+    img.src = dataUrl;
+  });
+}
+
 /* ---------- Styles partagés des écrans de connexion et d’inscription ----------
    Mêmes règles que la bibliothèque components/app : champs de 48 px, focus orange,
    liens en text-marque (orange lisible sur blanc), sélection en fond orange léger. */
@@ -530,6 +642,9 @@ const AUTH = {
       erreur ? "border-statut-danger" : "border-base hover:border-forte"
     }`,
   aide: (erreur) => `mt-1.5 text-xs ${erreur ? "text-statut-danger" : "text-discret"}`,
+  // Aide montrée seulement quand on est dans le champ (parent « group ») ou en cas d’erreur ; toujours lue par les lecteurs d’écran.
+  aideFocus: (erreur) =>
+    erreur ? AUTH.aide(true) : `${AUTH.aide(false)} sr-only group-focus-within:not-sr-only group-focus-within:block auth-aide`,
   lien: "font-semibold text-marque underline-offset-4 hover:underline",
   principal:
     "inline-flex min-h-[48px] w-full items-center justify-center rounded bg-marque px-6 text-[15px] font-semibold text-sur-marque transition-colors hover:bg-marque-survol active:bg-marque-actif",
@@ -634,17 +749,14 @@ const ESPACES_DEMO = [
   { id: "admin", label: "Admin" },
 ];
 
-/* Compte de démonstration d’un espace (lib/comptesDemo.mjs, créés par npm run db:amorcer). */
-const compteDemo = (espace) => COMPTES_DEMO.find((c) => c.profil === espace);
-
 function ConnexionScreen({ onNavigate }) {
-  /* Avec le serveur : vrai compte (e-mail ou téléphone), vérifié par l’API. Le choix d’espace ne sert qu’à
-     préremplir un compte de démonstration (NEXT_PUBLIC_COMPTES_DEMO). Sans serveur (Storybook) : simulation. */
+  /* Avec le serveur : vrai compte (e-mail ou téléphone), vérifié par l’API ; l’espace ouvert est celui du compte.
+     Sans serveur (Storybook) : simulation, avec le choix de l’espace à ouvrir. */
   const serveur = React.useContext(ServeurContext);
-  const avecDemo = !serveur || serveur.comptesDemo;
+  const avecDemo = !serveur;
   const [mode, setMode] = useState("login"); // login | forgot | sent
-  const [email, setEmail] = useState(!serveur ? "demo@liggeey.sn" : avecDemo ? compteDemo("chercheur").email : "");
-  const [password, setPassword] = useState(avecDemo ? MOT_DE_PASSE_DEMO : "");
+  const [email, setEmail] = useState(serveur ? "" : "demo@liggeey.sn");
+  const [password, setPassword] = useState(serveur ? "" : "demo1234");
   const [espace, setEspace] = useState("chercheur");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
@@ -661,11 +773,6 @@ function ConnexionScreen({ onNavigate }) {
 
   function choisirEspace(id) {
     setEspace(id);
-    if (serveur) {
-      setEmail(compteDemo(id).email);
-      setPassword(MOT_DE_PASSE_DEMO);
-      setErreurServeur("");
-    }
   }
 
   async function handleSubmit(e) {
@@ -731,7 +838,6 @@ function ConnexionScreen({ onNavigate }) {
             <button type="submit" className={AUTH.principal}>Envoyer le lien</button>
           </>
         )}
-        <SSLNote />
       </form>
     );
   }
@@ -751,7 +857,7 @@ function ConnexionScreen({ onNavigate }) {
 
       {avecDemo && (
       <fieldset className="mb-5 md:mb-6">
-        <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-discret">{serveur ? "Compte de démonstration" : "Espace à ouvrir (démo)"}</legend>
+        <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-discret">Espace à ouvrir (démo)</legend>
         <div className="grid grid-cols-3 gap-2">
           {ESPACES_DEMO.map((o) => {
             const actif = espace === o.id;
@@ -773,7 +879,7 @@ function ConnexionScreen({ onNavigate }) {
       </fieldset>
       )}
 
-      <div className="mb-4">
+      <div className="group mb-4">
         <label htmlFor="connexion-email" className={AUTH.libelle}>{serveur ? "E-mail ou téléphone" : "Adresse e-mail"}</label>
         <input
           id="connexion-email"
@@ -788,15 +894,14 @@ function ConnexionScreen({ onNavigate }) {
           aria-describedby="connexion-email-aide"
           className={AUTH.champ(emailErreur)}
         />
-        {/* Sur téléphone, l’aide ne s’affiche qu’en cas d’erreur (elle reste annoncée aux lecteurs d’écran). */}
-        <p id="connexion-email-aide" className={`${AUTH.aide(emailErreur)} ${emailErreur ? "" : "sr-only md:not-sr-only md:block"}`}>
+        <p id="connexion-email-aide" className={AUTH.aideFocus(emailErreur)}>
           {serveur
             ? emailErreur ? "Saisissez une adresse e-mail ou un numéro sénégalais valide." : "L’adresse e-mail ou le numéro utilisé lors de votre inscription"
             : emailErreur ? "Veuillez saisir une adresse e-mail valide." : "Saisissez l’adresse e-mail utilisée lors de votre inscription"}
         </p>
       </div>
 
-      <div className="mb-5">
+      <div className="group mb-5">
         <div className="flex items-center justify-between mb-1.5">
           <label htmlFor="connexion-mdp" className="text-sm font-semibold text-principal">Mot de passe</label>
           <button type="button" onClick={() => setMode("forgot")} className={`text-sm ${AUTH.lien}`}>Mot de passe oublié ?</button>
@@ -817,7 +922,7 @@ function ConnexionScreen({ onNavigate }) {
             {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>
         </div>
-        <p id="connexion-mdp-aide" className={`${AUTH.aide(passwordErreur)} ${passwordErreur ? "" : "sr-only md:not-sr-only md:block"}`}>
+        <p id="connexion-mdp-aide" className={AUTH.aideFocus(passwordErreur)}>
           {passwordErreur ? "8 caractères minimum requis." : "8 caractères minimum"}
         </p>
       </div>
@@ -839,7 +944,6 @@ function ConnexionScreen({ onNavigate }) {
         </div>
       )}
 
-      <SSLNote masqueeMobile />
     </form>
   );
 }
@@ -881,6 +985,7 @@ function ProfileRadioCard({ profile, selected, onSelect }) {
 
 function SignupChoiceScreen({ onNavigate }) {
   const [selected, setSelected] = useState("chercheur");
+  useApercuProfil(selected);
 
   return (
     <div>
@@ -903,7 +1008,6 @@ function SignupChoiceScreen({ onNavigate }) {
         Continuer
       </button>
 
-      <SSLNote />
     </div>
   );
 }
@@ -1030,6 +1134,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
   const [erreursServeur, setErreursServeur] = useState({});
   const [erreurServeur, setErreurServeur] = useState("");
   const [profil, setProfil] = useState(profile);
+  useApercuProfil(profil);
   const meta = PROFILE_META[profil] || PROFILE_META.chercheur;
   const fields = FIELD_CONFIG[profil] || FIELD_CONFIG.chercheur;
 
@@ -1093,10 +1198,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
     <form onSubmit={handleSubmit} noValidate>
       <Stepper step={2} />
       <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full mb-4 bg-marque-doux text-marque-fort">{meta.badge}</span>
-      <h2 className={AUTH.titre}>Créer votre compte</h2>
-      <p className={`${AUTH.intro} mb-6`}>
-        Remplissez les informations suivantes pour finaliser votre inscription {meta.tagline}.
-      </p>
+      <h2 className={`${AUTH.titre} mb-6`}>Créer votre compte</h2>
 
       {fields.map((f) => {
         const val = values[f.name] || "";
@@ -1107,7 +1209,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
         const message = erreurApi || (vide ? "Ce champ est requis." : f.type === "email" ? "Veuillez saisir une adresse e-mail valide." : "Veuillez saisir une date de naissance valide.");
         const id = `inscription-${f.name}`;
         return (
-          <div key={f.name} className="mb-4">
+          <div key={f.name} className="group mb-4">
             <label htmlFor={id} className={AUTH.libelle}>
               {f.label} {!f.optional && <span className="text-statut-danger" aria-hidden="true">*</span>}
             </label>
@@ -1124,7 +1226,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
               aria-describedby={`${id}-aide`}
               className={AUTH.champ(invalid || (estNaissance && tropJeune))}
             />
-            <p id={`${id}-aide`} className={AUTH.aide(invalid)}>
+            <p id={`${id}-aide`} className={AUTH.aideFocus(invalid)}>
               {invalid ? message : f.help}
             </p>
             {estNaissance && tropJeune && <AgeRefus profil={profil} age={age} onCapMetier={passerCapMetier} />}
@@ -1171,7 +1273,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
         </fieldset>
       )}
 
-      <div className="mb-4">
+      <div className="group mb-4">
         <label htmlFor="inscription-mdp" className={AUTH.libelle}>
           Mot de passe <span className="text-statut-danger" aria-hidden="true">*</span>
         </label>
@@ -1192,7 +1294,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
             {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>
         </div>
-        <p id="inscription-mdp-aide" className={AUTH.aide(passwordErreur)}>
+        <p id="inscription-mdp-aide" className={AUTH.aideFocus(passwordErreur)}>
           8 caractères minimum avec au moins un chiffre
         </p>
       </div>
@@ -1232,7 +1334,6 @@ function SignupInfoScreen({ profile, onNavigate }) {
         </button>
       </div>
 
-      <SSLNote />
     </form>
   );
 }
@@ -1242,6 +1343,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
 function ConfirmationScreen({ profile, inscription, onNavigate }) {
   const meta = PROFILE_META[profile] || PROFILE_META.chercheur;
   const estMentor = profile === "mentor";
+  useApercuProfil(profile);
   // Avec le serveur, aucun SMS ni e-mail n’est encore envoyé automatiquement : l’équipe prend contact.
   const serveur = React.useContext(ServeurContext);
   return (
@@ -1273,7 +1375,6 @@ function ConfirmationScreen({ profile, inscription, onNavigate }) {
           Retour à la connexion
         </button>
       </div>
-      <SSLNote />
     </div>
   );
 }
@@ -1475,9 +1576,9 @@ function EncartFormule({ onNavigate }) {
       <span className="mx-auto mb-3 inline-flex h-11 w-11 items-center justify-center rounded-full bg-marque text-sur-marque" aria-hidden="true">
         <Crown size={20} />
       </span>
-      <p className="text-sm font-semibold text-sur-sombre">Formule {currentPlan.nom}</p>
+      <p className="text-sm font-semibold text-sur-sombre">{planApi.sansFormule ? currentPlan.nom : `Formule ${currentPlan.nom}`}</p>
       <p className="mb-3 mt-1 text-xs text-sur-sombre-secondaire">
-        {upgradeTo ? `Passez ${upgradeTo.nom} pour être vu en priorité par les recruteurs.` : "Toutes les fonctions sont ouvertes."}
+        {planApi.sansFormule ? `Passez à la formule ${upgradeTo?.nom} pour publier sans limite.` : upgradeTo ? `Passez ${upgradeTo.nom} pour être vu en priorité par les recruteurs.` : "Toutes les fonctions sont ouvertes."}
       </p>
       <App.Bouton petit pleineLargeur variante={upgradeTo ? "principal" : "clair"} onClick={() => onNavigate("abonnement")}>
         {upgradeTo ? `Passer ${upgradeTo.nom}` : "Gérer ma formule"}
@@ -1569,11 +1670,11 @@ function AppShell({ espace, navItems, active, onNavigate, user, breadcrumb, badg
 
 /* Bannière d’une marque affiliée en bas des tableaux de bord chercheur, prestataire et entreprise
    (content/fr/publicites.js, lib/publicites.js). Seulement pour un vrai compte : ni les comptes de
-   démonstration ni Storybook ne l’affichent, pour que les captures restent identiques.
-   Exception : la campagne d’exemple (NEXT_PUBLIC_PUB_EXEMPLE=true) s’affiche aussi pour les comptes de démonstration. */
+   test (lib/fixtures/comptes.mjs) ni Storybook ne l’affichent, pour que les captures restent identiques.
+   Exception : la campagne d’exemple (NEXT_PUBLIC_PUB_EXEMPLE=true) s’affiche aussi pour les comptes de test. */
 function PubTableauDeBord({ espace }) {
   const compte = React.useContext(ServeurContext)?.compte;
-  const reel = compte && !COMPTES_DEMO.some((c) => c.email === compte.email);
+  const reel = compte && !estCompteTest(compte.email);
   const [campagne] = useState(() => (reel || (compte && EXEMPLE_ACTIF) ? choisirCampagne("tableau-de-bord", { espace }) : null));
   return <App.BannierePub campagne={campagne} />;
 }
@@ -1762,135 +1863,6 @@ function DashboardScreen({ user, onNavigate, todos }) {
 
 /* ---------- Screen 6 : Offres d’emploi ---------- */
 
-const OFFRES_DATA = [
-  {
-    titre: "Développeur full stack",
-    contrat: "CDI",
-    entreprise: "Ndiambour Télécom",
-    secteur: "Télécommunications",
-    localisation: "Dakar, Plateau",
-    experience: "2-5 ans",
-    publieeLe: "2026-10-13",
-    dateLimite: "15 novembre 2026",
-    description:
-      "Vous serez en charge du développement des applications web de l’entreprise, en utilisant des technologies modernes telles que React, Node.js et MongoDB. Vous travaillerez en équipe pour concevoir des interfaces utilisateur fluides et des backends robustes.",
-    missions: [
-      "Développer de nouvelles fonctionnalités, de l’interface jusqu’à l’API.",
-      "Relire le code de l’équipe et écrire des tests.",
-      "Participer aux choix techniques avec le responsable produit.",
-    ],
-    competences: ["React", "Node.js", "MongoDB"],
-  },
-  {
-    titre: "Chargée de clientèle",
-    contrat: "CDD",
-    entreprise: "Banque de la Petite-Côte",
-    secteur: "Finance et banque",
-    localisation: "Dakar",
-    experience: "1-2 ans",
-    publieeLe: "2026-10-12",
-    dateLimite: "31 octobre 2026",
-    description:
-      "Vous accueillez, conseillez et fidélisez un portefeuille de clients particuliers, en veillant à la qualité de service et à l’atteinte des objectifs commerciaux de l’agence.",
-    missions: [
-      "Accueillir et conseiller les clients de l’agence.",
-      "Présenter les produits adaptés à chaque besoin.",
-      "Suivre votre portefeuille et vos objectifs commerciaux.",
-    ],
-    competences: ["Relation client", "Vente", "Sens du service"],
-  },
-  {
-    titre: "Assistante comptable",
-    contrat: "CDI",
-    entreprise: "Siggil Capital",
-    secteur: "Investissement",
-    localisation: "Dakar",
-    experience: "1-2 ans",
-    publieeLe: "2026-10-09",
-    dateLimite: "10 novembre 2026",
-    description:
-      "Vous assurez la saisie comptable, le suivi des factures fournisseurs/clients et participez à la préparation des clôtures mensuelles sous la supervision du responsable financier.",
-    missions: [
-      "Saisir les écritures comptables courantes.",
-      "Suivre les factures des clients et des fournisseurs.",
-      "Préparer les clôtures mensuelles avec le responsable financier.",
-    ],
-    competences: ["Comptabilité", "Excel", "Rigueur"],
-  },
-  {
-    titre: "Responsable marketing digital",
-    contrat: "CDI",
-    entreprise: "Ndimbal Pay",
-    secteur: "Fintech",
-    localisation: "Dakar",
-    experience: "5-10 ans",
-    publieeLe: "2026-10-07",
-    dateLimite: "7 novembre 2026",
-    description:
-      "Vous définissez et pilotez la stratégie d’acquisition digitale (SEO, SEA, réseaux sociaux) et analysez la performance des campagnes pour optimiser le coût d’acquisition.",
-    missions: [
-      "Construire le plan d’acquisition digitale.",
-      "Piloter les campagnes et le budget associé.",
-      "Mesurer les résultats et proposer des améliorations.",
-    ],
-    competences: ["SEO/SEA", "Réseaux sociaux", "Analytics"],
-  },
-  {
-    titre: "Ingénieur réseau",
-    contrat: "Stage",
-    entreprise: "Kayor Mobile",
-    secteur: "Télécommunications",
-    localisation: "Dakar",
-    experience: "Débutant",
-    publieeLe: "2026-10-05",
-    dateLimite: "30 octobre 2026",
-    description:
-      "Vous participez à la supervision et à l’optimisation de l’infrastructure réseau, sous l’encadrement de l’équipe technique.",
-    missions: [
-      "Surveiller l’état du réseau et signaler les incidents.",
-      "Participer aux interventions de maintenance.",
-      "Documenter les procédures avec l’équipe technique.",
-    ],
-    competences: ["Réseaux", "Supervision", "Dépannage"],
-  },
-  {
-    titre: "Chef de projet IT",
-    contrat: "CDI",
-    entreprise: "Dakar Numérique",
-    secteur: "Consulting IT",
-    localisation: "Dakar",
-    experience: "5-10 ans",
-    publieeLe: "2026-10-01",
-    dateLimite: "1er novembre 2026",
-    description:
-      "Vous pilotez des projets d’intégration IT pour des clients grands comptes, de la phase de cadrage jusqu’à la mise en production.",
-    missions: [
-      "Cadrer les besoins avec le client.",
-      "Planifier le projet et coordonner l’équipe.",
-      "Suivre les délais, le budget et la mise en production.",
-    ],
-    competences: ["Gestion de projet", "Agile", "Relation client"],
-  },
-  {
-    titre: "Community manager",
-    contrat: "CDD",
-    entreprise: "Sandaga Shop",
-    secteur: "E-commerce",
-    localisation: "Dakar",
-    experience: "1-2 ans",
-    publieeLe: "2026-09-28",
-    dateLimite: "28 octobre 2026",
-    description:
-      "Vous animez les réseaux sociaux de la marque, créez du contenu engageant et suivez les indicateurs de performance des publications.",
-    missions: [
-      "Publier et animer les réseaux sociaux de la marque.",
-      "Créer les visuels et les textes des publications.",
-      "Suivre les résultats et répondre à la communauté.",
-    ],
-    competences: ["Réseaux sociaux", "Création de contenu", "Reporting"],
-  },
-];
-
 /* Offres d’emploi (modèle JobStock) : liste en cartes horizontales, filtres, offres sauvegardées,
    et fiche détail en page (en-tête, description, aperçu de l’offre, candidature, offres similaires). */
 
@@ -1901,7 +1873,7 @@ const initialesEntreprise = (nom) => nom.split(/\s+/).map((m) => m[0]).join("").
 function publieeIlYa(iso) {
   if (!iso) return null;
   const j = joursDepuis(iso);
-  if (j === 0) return "Publiée aujourd’hui";
+  if (j <= 0) return "Publiée aujourd’hui";
   if (j === 1) return "Publiée hier";
   return `Publiée il y a ${j} jours`;
 }
@@ -2208,17 +2180,25 @@ function OfferCard({ offre, onOpen, applied, saved, onToggleSave }) {
   );
 }
 
-/* Candidature à une offre : quota du profil, enregistrement dans « Mes candidatures ». */
+/* Candidature à une offre : quota du profil, enregistrement dans « Mes candidatures ».
+   Avec le serveur : la candidature est créée par l’API, et l’entreprise la reçoit. */
 function usePostuler(offre) {
+  const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
   const [candidatures, setCandidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const existing = offre ? candidatures.find((c) => c.poste === offre.titre && c.entreprise === offre.entreprise) : null;
   const restantes = planApi ? planApi.remaining("candidatures") : UNLIMITED;
-  function postuler() {
+  async function postuler() {
     if (!offre || existing) return;
     if (planApi && restantes <= 0) { planApi.requestUpgrade("candidatures"); return; }
+    let candidature = { id: `cand-${Date.now()}`, poste: offre.titre, entreprise: offre.entreprise, ville: offre.localisation.split(",")[0], date: frLongDate(demoNow()), statut: "Candidature reçue", step: 1 };
+    if (serveur && offre.id) {
+      const r = await apiPostuler(offre.id);
+      if (!r.ok) { notify(r.erreur || "Candidature impossible pour le moment.", "info"); return; }
+      candidature = r.candidature;
+    }
     if (planApi) planApi.consume("candidatures");
-    setCandidatures((l) => [{ id: `cand-${Date.now()}`, poste: offre.titre, entreprise: offre.entreprise, ville: offre.localisation.split(",")[0], date: frLongDate(demoNow()), statut: "Candidature reçue", step: 1 }, ...l]);
+    setCandidatures((l) => [candidature, ...l]);
     notify("Candidature envoyée. Retrouvez-la dans « Mes candidatures ».");
   }
   return { existing, restantes, planApi, postuler };
@@ -2374,10 +2354,11 @@ function Row({ label, value }) {
 const PAGE_SIZE = 6;
 const OFFRES_PAR_PAGE = 5;
 
-function OffresScreen({ extraOffres = [], onNavigate }) {
+/* offres : liste venue du serveur (offres actives). Sans serveur : offres de l’entreprise de démo + OFFRES_DATA. */
+function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const [sauvegardees, setSauvegardees] = useStore("offres-sauvegardees", []);
-  const ALL_OFFRES = [...extraOffres, ...OFFRES_DATA];
+  const ALL_OFFRES = offres ?? [...extraOffres, ...OFFRES_DATA];
   const [query, setQuery] = useState("");
   const [secteur, setSecteur] = useState("tous");
   const [contrat, setContrat] = useState("tous");
@@ -2505,22 +2486,6 @@ function OffresScreen({ extraOffres = [], onNavigate }) {
 }
 
 /* ---------- Screen 7 : Mes candidatures ---------- */
-
-const CANDIDATURES = [
-  { id: "cand-sonatel", poste: "Chargée de clientèle", entreprise: "Ndiambour Télécom", ville: "Dakar", date: "28 juillet 2026", statut: "Candidature retenue", step: 4, embauche: true },
-  { poste: "Assistante comptable", entreprise: "Siggil Capital", ville: "Dakar", date: "22 juillet 2026", statut: "Vue par le recruteur", step: 2 },
-  {
-    poste: "Chargée de communication",
-    entreprise: "Eaux des Niayes",
-    ville: "Thiès",
-    date: "15 juillet 2026",
-    statut: "Réponse négative",
-    step: 4,
-    negative: true,
-    motif: "Poste pourvu en interne. Votre profil a été conservé pour de prochaines offres similaires.",
-  },
-  { poste: "Assistante RH", entreprise: "Supermarchés Baol", ville: "Dakar", date: "1er août 2026", statut: "Candidature reçue", step: 1 },
-];
 
 const STEP_LABELS = ["Reçue", "Vue", "Entretien", "Réponse"];
 
@@ -3123,28 +3088,6 @@ function FormationsScreen({ initialTab, dataset, userName }) {
 
 /* ---------- Screen 9 : Mentors ---------- */
 
-const MENTORS = [
-  { id: "cheikh-fall", nom: "Cheikh Fall", role: "Responsable RH", exp: 12, photo: "/images/plateforme/portraits/cheikh-fall-cadre.jpg", tagline: "Accompagne des jeunes diplômés depuis 8 ans sur la préparation aux entretiens et la construction de parcours.", competences: ["Préparation entretien", "Rédaction CV", "Orientation professionnelle", "Négociation salariale", "Personal branding", "Réseautage", "Gestion du stress", "Prise de parole"], stats: { mentores: 24, note: "4,8/5", anciennete: "3 ans", heures: 156 }, historique: [
-      { date: "30 juillet 2026", note: "Simulation d’entretien pour le poste de Chargée de clientèle chez Ndiambour Télécom. Point à travailler : structurer les réponses avec la méthode STAR." },
-      { date: "18 juillet 2026", note: "Relecture du CV : mise en avant des compétences Excel et suppression des expériences non pertinentes." },
-      { date: "2 juillet 2026", note: "Premier échange : définition des secteurs ciblés (banque, télécoms) et du rythme de candidatures." },
-    ], documents: [
-      { nom: "Guide de préparation aux entretiens.pdf", meta: "PDF · 15 mars 2026" },
-      { nom: "Template CV professionnel.docx", meta: "DOCX · 2 avril 2026" },
-      { nom: "Liste des entreprises qui recrutent.xlsx", meta: "XLSX · 20 juin 2026" },
-    ], prochainRdv: "Jeudi 11 août 2026 · 15 h – 16 h" },
-  { id: "aminata-ndiaye", nom: "Aminata Ndiaye", role: "Directrice marketing", exp: 15, photo: "/images/plateforme/portraits/aminata-ndiaye-cadre.jpg" },
-  { id: "moussa-diop", nom: "Moussa Diop", role: "Ingénieur logiciel", exp: 10, photo: "/images/plateforme/portraits/moussa-diop-cadre.jpg" },
-  { id: "fatou-sarr", nom: "Fatou Sarr", role: "Consultante finance", exp: 18, photo: "/images/plateforme/portraits/fatou-sarr-cadre.jpg" },
-  { id: "ousmane-ba", nom: "Ousmane Ba", role: "Chef de projet", exp: 8, photo: "/images/plateforme/portraits/ousmane-ba-cadre.jpg" },
-  { id: "mariama-sow", nom: "Mariama Sow", role: "Avocate d’affaires", exp: 14, photo: "/images/plateforme/portraits/mariama-sow-cadre.jpg" },
-  { id: "ibrahima-diallo", nom: "Ibrahima Diallo", role: "Architecte", exp: 20, photo: "/images/plateforme/portraits/ibrahima-diallo-cadre.jpg" },
-  { id: "aissatou-dia", nom: "Aissatou Dia", role: "Data scientist", exp: 7, photo: "/images/plateforme/portraits/aissatou-dia-cadre.jpg" },
-  { id: "papa-seck", nom: "Papa Seck", role: "Entrepreneur", exp: 16, photo: "/images/plateforme/portraits/papa-seck-cadre.jpg" },
-  { id: "khady-toure", nom: "Khady Touré", role: "Journaliste", exp: 11, photo: "/images/plateforme/portraits/khady-toure-cadre.jpg" },
-  { id: "babacar-niang", nom: "Babacar Niang", role: "Médecin", exp: 22, photo: "/images/plateforme/portraits/babacar-niang-cadre.jpg" },
-  { id: "ndeye-mbaye", nom: "Ndèye Mbaye", role: "Comptable", exp: 9, photo: "/images/plateforme/portraits/ndeye-mbaye-cadre.jpg" },
-];
 
 function initials(name) {
   return name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
@@ -3275,15 +3218,33 @@ function MentorsScreen({ initialMentorId, dataset }) {
   const [coachings, setCoachings] = useStore(`coachings-${estPrestataire ? "p" : "c"}`, {});
   const [page, setPage] = useState(1);
   const ouvrir = (m) => { setSelected(m); window.scrollTo(0, 0); };
+  const serveur = React.useContext(ServeurContext);
+  const planApi = usePlan();
 
   if (selected) {
     const current = coachings[selected.id] || defaultCoachings(selected);
+    /* Avec le serveur : chaque action passe par l’API (formule Premium pour réserver), puis les coachings
+       sont recalculés à partir de la réponse (coachingsFusionnes). */
+    const onAction = serveur
+      ? async (action) => {
+          const r = await apiCoaching({ mentorId: selected.id, mentorNom: selected.nom, ...action });
+          if (!r.ok) {
+            if (r.raison && planApi) planApi.requestUpgrade(r.raison);
+            else notify(r.erreur || "Action impossible pour le moment.", "info");
+            return false;
+          }
+          setCoachings(coachingsDepuisServeur(BASE, r.coachings));
+          return true;
+        }
+      : null;
     return (
       <MentorDetail
         key={selected.id}
         mentor={selected}
         coachings={current}
         onUpdate={(fn) => setCoachings((c) => ({ ...c, [selected.id]: fn(c[selected.id] || defaultCoachings(selected)) }))}
+        onAction={onAction}
+        depuis={serveur?.compte && !estPersonnage(serveur.compte.email) ? new Date() : demoNow()}
         onBack={() => setSelected(null)}
       />
     );
@@ -3403,9 +3364,6 @@ function ChiffresProfil({ items }) {
 
 /* ---------- Chercheur d’emploi ---------- */
 
-const CV_CHERCHEUR_INITIAL = { nom: "CV_Absatou_Diallo.pdf", date: "28 juillet 2026" };
-const LANGUES_CHERCHEUR = [{ l: "Français", n: "Courant" }, { l: "Wolof", n: "Langue maternelle" }, { l: "Anglais", n: "Intermédiaire" }];
-const COMPETENCES_CHERCHEUR = ["Relation client", "Communication", "Excel", "Comptabilité de base", "Anglais professionnel"];
 const VERIF_CHERCHEUR = {
   "a-transmettre": { ton: "neutre", label: "Identité à vérifier" },
   "en-cours": { ton: "alerte", label: "Vérification en cours" },
@@ -3419,7 +3377,7 @@ function useCompletionChercheur() {
   const items = [
     { label: "Informations personnelles", fait: ["email", "telephone", "ville", "profession"].every((k) => String(info[k] || "").trim()) },
     { label: "CV", fait: !!cv },
-    { label: "Compétences et langues", fait: COMPETENCES_CHERCHEUR.length > 0 && LANGUES_CHERCHEUR.length > 0 },
+    { label: "Compétences et langues", fait: (info.competences ?? COMPETENCES_CHERCHEUR).length > 0 && (info.langues ?? LANGUES_CHERCHEUR).length > 0 },
     { label: "Vérification d’identité", fait: verif === "verifie" },
   ];
   return { items, valeur: pourcentageFait(items) };
@@ -3427,13 +3385,6 @@ function useCompletionChercheur() {
 
 /* ---------- Prestataire ---------- */
 
-const PRESTATAIRE_DETAILS = {
-  experience: "8 ans",
-  membreDepuis: "Janvier 2024",
-  disponibilite: "Lundi – samedi, 8 h – 18 h · urgences 24 h/24",
-  langues: [{ l: "Wolof", n: "Langue maternelle" }, { l: "Français", n: "Courant" }],
-  certifications: ["CAP Électricité (2018)", "Formation sécurité électrique Énergie du Cap-Vert (2020)", "Attestation installation solaire (2023)"],
-};
 
 function useCompletionPrestataire() {
   const [info] = useStore("profil-prestataire", PROFIL_PRESTATAIRE_INITIAL);
@@ -3443,7 +3394,7 @@ function useCompletionPrestataire() {
   const items = [
     { label: "Informations personnelles", fait: ["metier", "email", "telephone", "localisation"].every((k) => String(info[k] || "").trim()) },
     { label: "Au moins un service", fait: services.length > 0 },
-    { label: "Réalisations", fait: PORTFOLIO_REALISATIONS.length > 0 },
+    { label: "Réalisations", fait: (info?.realisations ?? PORTFOLIO_REALISATIONS).length > 0 },
   ];
   return { items, valeur: pourcentageFait(items), regul };
 }
@@ -3454,7 +3405,6 @@ const CHAMPS_PROFIL_ENTREPRISE = [
   ["nom", "Nom de l’entreprise"], ["secteurPrincipal", "Secteur"], ["ninea", "NINEA"], ["rccm", "RCCM"],
   ["telephone", "Téléphone"], ["email", "E-mail"], ["siteWeb", "Site web"], ["adresse", "Adresse"], ["description", "Présentation"], ["logo", "Logo"],
 ];
-const RECRUTEUR_ENTREPRISE = { fonction: "Responsable du recrutement", telephone: "+221 77 845 21 10", email: "awa.diallo@senegalconstruct.sn" };
 
 function useCompletionEntreprise() {
   const [profile] = useStore("profil-entreprise", PROFIL_ENTREPRISE_INITIAL);
@@ -3485,11 +3435,46 @@ function ChecklistItem({ label, done }) {
   );
 }
 
-function ProfilScreen({ onNavigate }) {
-  const user = USER_BY_ESPACE.chercheur;
+/* Avec le serveur (étape 4), le profil, le CV et la vérification viennent de /api/espace/profil (chargés par le
+   composant racine) ; modifier, remplacer le CV et transmettre ses justificatifs passent par l’API. */
+function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
+  const serveur = React.useContext(ServeurContext);
   const [info, setInfo] = useStore("profil-chercheur", PROFIL_CHERCHEUR_INITIAL);
   const [cv, setCv] = useStore("cv-chercheur", CV_CHERCHEUR_INITIAL);
   const [verif, setVerif] = useStore("verif-chercheur", "a-transmettre");
+  const competences = info.competences ?? COMPETENCES_CHERCHEUR;
+  const langues = info.langues ?? LANGUES_CHERCHEUR;
+  const photo = info.photo !== undefined ? info.photo : PHOTO_CHERCHEUR;
+  const [envoi, setEnvoi] = useState(false);
+
+  async function enregistrer(v) {
+    if (!serveur) { setInfo(v); return; }
+    const r = await apiModifierProfil(v);
+    if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return false; }
+    setInfo(r.profil);
+  }
+  async function remplacerCv(f) {
+    if (!serveur) { setCv({ nom: f.name, date: dateFr(demoNow()) }); notify("CV remplacé."); return; }
+    setEnvoi(true);
+    const r = await apiEnvoyerFichier("cv", f);
+    setEnvoi(false);
+    if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+    setCv(r.document);
+    notify(cv ? "CV remplacé." : "CV ajouté.");
+  }
+  async function transmettre(fichiers) {
+    setEnvoi(true);
+    let verification = null;
+    for (const f of fichiers.slice(0, 5)) {
+      const r = await apiEnvoyerFichier("justificatif", f);
+      if (!r.ok) { setEnvoi(false); notify(`« ${f.name} » : ${r.erreur || "envoi impossible pour le moment."}`, "info"); if (verification) setVerif(verification); return; }
+      verification = r.verification;
+    }
+    setEnvoi(false);
+    setVerif(verification || "en-cours");
+    notify("Documents transmis. Vérification sous 48 h ouvrées.");
+  }
+  const [selecteurJustificatifs, choisirJustificatifs] = useSelecteurFichiers({ accept: ".pdf,image/jpeg,image/png,image/webp", multiple: true, onPick: transmettre });
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const [formationsInscrites] = useStore("formations-inscrites-c", () => FORMATIONS_ALL.filter((f) => f.enrolled).map((f) => f.id));
   const [editing, setEditing] = useState(false);
@@ -3508,13 +3493,13 @@ function ProfilScreen({ onNavigate }) {
           nom={user.name}
           values={info}
           fields={[{ key: "profession", label: "Métier recherché" }, { key: "email", label: "E-mail", type: "email" }, { key: "telephone", label: "Téléphone", type: "tel" }, { key: "ville", label: "Ville" }]}
-          onSave={(v) => { setInfo(v); notify("Profil mis à jour."); }}
+          onSave={enregistrer}
           onClose={() => setEditing(false)}
         />
       )}
 
       <EnTeteFiche
-        visuel={<AvatarListe nom={user.name} photo="/images/plateforme/portraits/absatou-diallo.jpg" taille="lg" />}
+        visuel={<AvatarListe nom={user.name} photo={photo || undefined} taille="lg" />}
         badges={<>
           <ProfileTierBadge />
           <App.Badge ton={etatVerif.ton} taille="moyen">{etatVerif.label}</App.Badge>
@@ -3561,7 +3546,7 @@ function ProfilScreen({ onNavigate }) {
           )}
 
           <App.Carte titre="Compétences">
-            <Etiquettes items={COMPETENCES_CHERCHEUR} />
+            <Etiquettes items={competences} />
           </App.Carte>
 
           <App.Carte titre="Mon CV">
@@ -3569,13 +3554,15 @@ function ProfilScreen({ onNavigate }) {
               <div className="flex min-w-0 items-center gap-3">
                 <App.PastilleIcone icone={FileText} taille="sm" />
                 <div className="min-w-0">
-                  <p className="break-all text-sm font-medium text-principal">{cv ? cv.nom : "Aucun CV"}</p>
+                  {cv?.url
+                    ? <a href={cv.url} target="_blank" rel="noopener noreferrer" className="break-all text-sm font-medium text-principal hover:underline">{cv.nom}</a>
+                    : <p className="break-all text-sm font-medium text-principal">{cv ? cv.nom : "Aucun CV"}</p>}
                   {cv && <p className="text-xs text-discret">Ajouté le {cv.date}</p>}
                 </div>
               </div>
               <FilePickerButton
                 accept=".pdf,.doc,.docx"
-                onPick={(f) => { setCv({ nom: f.name, date: dateFr(demoNow()) }); notify("CV remplacé."); }}
+                onPick={remplacerCv}
                 className="inline-flex min-h-[44px] shrink-0 items-center rounded bg-marque-doux px-4 text-sm font-semibold text-marque-fort hover:bg-marque-doux-survol"
               >
                 {cv ? "Remplacer" : "Ajouter"}
@@ -3596,7 +3583,10 @@ function ProfilScreen({ onNavigate }) {
                   Pour rassurer les employeurs, transmettez une pièce d’identité en cours de validité et vos diplômes.
                 </p>
                 <div className="flex flex-wrap gap-3">
-                  <App.Bouton petit onClick={() => { setVerif("en-cours"); notify("Documents transmis. Vérification sous 48 h ouvrées."); }}>Transmettre mes documents</App.Bouton>
+                  {selecteurJustificatifs}
+                  <App.Bouton petit disabled={envoi} onClick={() => (serveur ? choisirJustificatifs() : (setVerif("en-cours"), notify("Documents transmis. Vérification sous 48 h ouvrées.")))}>
+                    {envoi ? "Envoi en cours…" : "Transmettre mes documents"}
+                  </App.Bouton>
                   <App.Bouton petit variante="neutre" onClick={() => setShowVerifInfo((v) => !v)} aria-expanded={showVerifInfo}>
                     {showVerifInfo ? "Masquer" : "En savoir plus"}
                   </App.Bouton>
@@ -3636,16 +3626,18 @@ function ProfilScreen({ onNavigate }) {
             ]}
           />
           <CarteCompletion completion={completion} />
-          <App.Carte titre="Langues">
-            <ul className="divide-y divide-dashed divide-base">
-              {LANGUES_CHERCHEUR.map((x) => (
-                <li key={x.l} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="font-medium text-principal">{x.l}</span>
-                  <span className="text-secondaire">{x.n}</span>
-                </li>
-              ))}
-            </ul>
-          </App.Carte>
+          {langues.length > 0 && (
+            <App.Carte titre="Langues">
+              <ul className="divide-y divide-dashed divide-base">
+                {langues.map((x) => (
+                  <li key={x.l} className="flex items-center justify-between py-2.5 text-sm">
+                    <span className="font-medium text-principal">{x.l}</span>
+                    <span className="text-secondaire">{x.n}</span>
+                  </li>
+                ))}
+              </ul>
+            </App.Carte>
+          )}
           <ProfileTierCard />
         </>}
       />
@@ -3682,6 +3674,7 @@ function DemandeCard({ d }) {
 
 function PrestataireDashboardScreen({ user, onNavigate, todos }) {
   const COMPLETION = useCompletionPrestataire().valeur;
+  const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
   const [tousServices] = useStore("services", SERVICES_INITIAL);
   const [missions] = useStore("missions", MISSIONS_INITIAL);
   const services = tousServices.filter((sv) => sv.disponible);
@@ -3874,17 +3867,6 @@ function NoteDomaine({ metier, domaine, texte }) {
   );
 }
 
-const SERVICES_INITIAL = [
-  { id: "elec-bat", nom: "Électricité bâtiment", tag: "Installation", tarifBase: "25 000 FCFA", note: 4.5, missions: 15, disponible: true, description: "Installation, réparation et mise aux normes de systèmes électriques résidentiels et commerciaux. Câblage complet, pose de tableaux électriques, installation de prises et éclairage, dépannage urgent.", tarifDeplacement: "5 000 FCFA", tarifSimple: "15 000 - 25 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Pikine, Guédiawaye, Rufisque", disponibilite: "Du lundi au samedi, 8 h – 18 h | Urgences 24 h/7", avis: [{ auteur: "Fatou Sarr", note: 5, commentaire: "Excellent travail, rapide et soigné" }, { auteur: "Ousmane Ba", note: 4, commentaire: "Bon prestataire, ponctuel" }] },
-  { id: "cablage", nom: "Câblage réseau", tag: "Câblage réseau", tarifBase: "50 000 FCFA", note: 4.8, missions: 8, disponible: true, description: "Installation et maintenance de réseaux informatiques et de télécommunication pour bureaux et résidences.", tarifDeplacement: "5 000 FCFA", tarifSimple: "40 000 - 60 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar", disponibilite: "Du lundi au samedi, 8 h – 18 h", avis: [{ auteur: "Aminata Diop", note: 5, commentaire: "Très satisfaite du câblage de mon bureau" }] },
-  { id: "depannage", nom: "Dépannage électrique", tag: "Dépannage", tarifBase: "15 000 FCFA", note: 4.6, missions: 32, disponible: false, description: "Intervention rapide en cas de panne électrique, urgences comprises, 24 h/24 et 7j/7.", tarifDeplacement: "5 000 FCFA", tarifSimple: "10 000 - 20 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Guédiawaye", disponibilite: "Urgences 24 h/7", avis: [{ auteur: "Cheikh Fall", note: 5, commentaire: "Intervention rapide en urgence" }] },
-  { id: "solaire", nom: "Installation solaire", tag: "Énergie solaire", tarifBase: "150 000 FCFA", note: 4.4, missions: 5, disponible: true, description: "Pose et raccordement de panneaux solaires domestiques.", tarifDeplacement: "10 000 FCFA", tarifSimple: "120 000 - 180 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Thiès", disponibilite: "Du lundi au vendredi, 8 h – 17 h", avis: [] },
-  { id: "maintenance", nom: "Maintenance préventive", tag: "Maintenance", tarifBase: "20 000 FCFA", note: 4.7, missions: 12, disponible: false, description: "Contrôle et entretien périodique des installations électriques.", tarifDeplacement: "5 000 FCFA", tarifSimple: "15 000 - 25 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar", disponibilite: "Du lundi au samedi, 8 h – 18 h", avis: [] },
-  { id: "domotique", nom: "Installation domotique", tag: "Domotique", tarifBase: "60 000 FCFA", note: 4.9, missions: 22, disponible: true, description: "Pilotage de l’éclairage, des volets et de la climatisation depuis un téléphone ou un interrupteur central.", tarifDeplacement: "5 000 FCFA", tarifSimple: "60 000 - 90 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Pikine", disponibilite: "Du lundi au samedi, 8 h – 18 h", avis: [] },
-  { id: "eclairage", nom: "Éclairage LED", tag: "Éclairage", tarifBase: "20 000 FCFA", note: 4.3, missions: 18, disponible: true, description: "Remplacement de l’éclairage par des LED basse consommation, à l’intérieur comme à l’extérieur.", tarifDeplacement: "5 000 FCFA", tarifSimple: "20 000 - 45 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar, Thiès", disponibilite: "Du lundi au samedi, 8 h – 18 h", avis: [] },
-  { id: "normes", nom: "Mise aux normes électriques", tag: "Mise aux normes", tarifBase: "40 000 FCFA", note: 4.6, missions: 9, disponible: true, description: "Diagnostic de l’installation et mise en conformité avec la norme NF C 15-100, avec un rapport remis au client.", tarifDeplacement: "5 000 FCFA", tarifSimple: "40 000 - 65 000 FCFA", tarifComplete: "Sur devis", zone: "Dakar", disponibilite: "Du lundi au vendredi, 8 h – 17 h", avis: [] },
-  { id: "formation-elec", nom: "Formation électricité", tag: "Formation", tarifBase: "75 000 FCFA", note: 5.0, missions: 2, disponible: true, description: "Initiation aux normes électriques et aux gestes de sécurité pour particuliers et professionnels.", tarifDeplacement: "—", tarifSimple: "75 000 FCFA / session", tarifComplete: "Sur devis (groupe)", zone: "Dakar", disponibilite: "Sur rendez-vous", avis: [] },
-];
 
 function ServiceCard({ s, onOpen, onEdit, onArchive }) {
   return (
@@ -4112,7 +4094,9 @@ function ServiceDetail({ service, onEdit, onDelete, onBack }) {
   );
 }
 
+/* Avec le serveur (étape 5) : créer, modifier, rendre (in)disponible et archiver passent par l’API. */
 function ServicesScreen({ creer = false }) {
+  const serveur = React.useContext(ServeurContext);
   const [services, setServices] = useStore("services", SERVICES_INITIAL);
   const [query, setQuery] = useState("");
   const [categorie, setCategorie] = useState("toutes");
@@ -4145,7 +4129,14 @@ function ServicesScreen({ creer = false }) {
   const pagination = usePaginationListe(filtered);
   const filtresActifs = q || categorie !== "toutes" || dispo !== "tous";
 
-  function saveService(values) {
+  async function saveService(values) {
+    if (serveur) {
+      const existant = services.some((s) => s.id === values.id);
+      const { id, note, missions, avis, suspendu, ...modif } = values;
+      const r = existant ? await apiModifierService(id, modif) : await apiCreerService(modif);
+      if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+      values = r.service;
+    }
     setServices((list) => {
       const exists = list.some((s) => s.id === values.id);
       return exists ? list.map((s) => (s.id === values.id ? values : s)) : [...list, values];
@@ -4155,7 +4146,11 @@ function ServicesScreen({ creer = false }) {
     notify("Service enregistré.");
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
+    if (serveur) {
+      const r = await apiArchiverService(toDelete.id);
+      if (!r.ok) { notify(r.erreur || "Archivage impossible pour le moment.", "info"); return; }
+    }
     setServices((list) => list.filter((s) => s.id !== toDelete.id));
     setToDelete(null);
     setSelected(null);
@@ -4163,9 +4158,17 @@ function ServicesScreen({ creer = false }) {
     notify("Service archivé.", "info");
   }
 
-  function toggleDisponible(id) {
+  async function toggleDisponible(id) {
+    const avant = services.find((s) => s.id === id);
     setServices((list) => list.map((s) => (s.id === id ? { ...s, disponible: !s.disponible } : s)));
     setSelected((sel) => (sel && sel.id === id ? { ...sel, disponible: !sel.disponible } : sel));
+    if (!serveur || !avant) return;
+    const r = await apiModifierService(id, { disponible: !avant.disponible });
+    if (!r.ok) {
+      setServices((list) => list.map((s) => (s.id === id ? avant : s)));
+      setSelected((sel) => (sel && sel.id === id ? avant : sel));
+      notify(r.erreur || "Modification impossible pour le moment.", "info");
+    }
   }
 
   if (mode === "create") {
@@ -4263,16 +4266,6 @@ function ServicesScreen({ creer = false }) {
 
 /* ---------- Screen 13 : Missions & Clients (Prestataire) ---------- */
 
-const MISSIONS_INITIAL = [
-  { id: "m1", titre: "Installation électrique complète", client: "Fatou Sarr", ville: "Dakar Plateau", budget: "85 000 FCFA", dateDemande: "Aujourd’hui, 10 h 30", statut: "En attente", description: "Le client souhaite une installation électrique complète pour un appartement de 4 pièces. Travaux incluant le câblage, la pose du tableau électrique, l’installation des prises et interrupteurs, et la mise en conformité.", type: "Installation complète", lieu: "Rue 10, Dakar Plateau", dateSouhaitee: "1er septembre 2026", dureeEstimee: "3 jours", telephone: "+221 77 123 45 67", email: "fatou.sarr@email.sn", membreDepuis: "Mars 2025", missionsPrecedentes: 2 },
-  { id: "m2", titre: "Réparation prise défectueuse", client: "Ibrahima Diallo", ville: "Médina", budget: "15 000 FCFA", dateDemande: "Aujourd’hui, 5 h 15", statut: "En attente", description: "Une prise électrique dans la cuisine ne fonctionne plus et présente un léger échauffement. Intervention rapide souhaitée par sécurité.", type: "Dépannage", lieu: "Médina, Dakar", dateSouhaitee: "Dès que possible", dureeEstimee: "2 heures", telephone: "+221 77 456 78 90", email: "ibrahima.diallo@email.sn", membreDepuis: "Janvier 2024", missionsPrecedentes: 5 },
-  { id: "m3", titre: "Câblage bureau 3 pièces", client: "Aminata Diop", ville: "Almadies", budget: "120 000 FCFA", dateDemande: "Hier, 9 h 10", statut: "Acceptée", description: "Câblage réseau et électrique complet pour un bureau de 3 pièces destiné à une petite entreprise.", type: "Câblage réseau", lieu: "Almadies, Dakar", dateSouhaitee: "5 septembre 2026", dureeEstimee: "2 jours", telephone: "+221 76 234 56 78", email: "aminata.diop@email.sn", membreDepuis: "Juin 2024", missionsPrecedentes: 1 },
-  { id: "m4", titre: "Mise aux normes tableau", client: "Cheikh Fall", ville: "Parcelles Assainies", budget: "65 000 FCFA", dateDemande: "Aujourd’hui, 8 h 45", statut: "En cours", description: "Le tableau électrique doit être mis aux normes NF C 15-100 suite à un contrôle d’assurance.", type: "Mise aux normes", lieu: "Parcelles Assainies, Dakar", dateSouhaitee: "En cours", dureeEstimee: "1 jour", telephone: "+221 77 345 67 89", email: "cheikh.fall2@email.sn", membreDepuis: "Février 2023", missionsPrecedentes: 4 },
-  { id: "m5", titre: "Installation éclairage LED", client: "Mariama Sow", ville: "Ouakam", budget: "45 000 FCFA", dateDemande: "Il y a 1 semaine", statut: "Terminée", description: "Remplacement de l’éclairage traditionnel par des LED basse consommation dans toute la maison.", type: "Installation", lieu: "Ouakam, Dakar", dateSouhaitee: "Terminée", dureeEstimee: "1 jour", telephone: "+221 76 567 89 01", email: "mariama.sow@email.sn", membreDepuis: "Mai 2022", missionsPrecedentes: 3 },
-  { id: "m6", titre: "Dépannage urgent tableau", client: "Ousmane Ba", ville: "Médina", budget: "20 000 FCFA", dateDemande: "Il y a 2 jours", statut: "En attente", description: "Coupure générale récurrente sur le tableau électrique, intervention urgente demandée.", type: "Dépannage urgent", lieu: "Médina, Dakar", dateSouhaitee: "Dès que possible", dureeEstimee: "3 heures", telephone: "+221 78 678 90 12", email: "ousmane.ba@email.sn", membreDepuis: "Août 2024", missionsPrecedentes: 0 },
-  { id: "m7", titre: "Maintenance annuelle installation", client: "Khady Touré", ville: "Liberté 6", budget: "30 000 FCFA", dateDemande: "Il y a 3 jours", statut: "Acceptée", description: "Contrôle et entretien annuel de l’installation électrique d’une villa.", type: "Maintenance", lieu: "Liberté 6, Dakar", dateSouhaitee: "10 septembre 2026", dureeEstimee: "1 jour", telephone: "+221 77 789 01 23", email: "khady.toure@email.sn", membreDepuis: "Mars 2021", missionsPrecedentes: 6 },
-  { id: "m8", titre: "Installation panneaux solaires", client: "Babacar Niang", ville: "Ngor", budget: "200 000 FCFA", dateDemande: "Il y a 2 semaines", statut: "Terminée", description: "Installation d’un kit solaire domestique avec raccordement au tableau existant.", type: "Installation", lieu: "Ngor, Dakar", dateSouhaitee: "Terminée", dureeEstimee: "4 jours", telephone: "+221 76 890 12 34", email: "babacar.niang@email.sn", membreDepuis: "Octobre 2023", missionsPrecedentes: 2 },
-];
 
 const MISSION_TABS = [
   { id: "toutes", label: "Toutes" },
@@ -4292,7 +4285,7 @@ function MissionCard({ m, onOpen, onAccept, onRefuse }) {
       sousTitre={`${m.client} · ${m.ville}`}
       meta={<>
         <MetaOffre icone={Wallet}>{m.budget}</MetaOffre>
-        <MetaOffre icone={Clock}>{m.dateDemande}</MetaOffre>
+        <MetaOffre icone={Clock}>{dateDemandeMission(m)}</MetaOffre>
         {m.type && <MetaOffre icone={Wrench}>{m.type}</MetaOffre>}
       </>}
       actions={m.statut === "En attente" ? (
@@ -4324,11 +4317,11 @@ function MissionDetail({ mission, onBack, onAccept, onRefuse, onCounterOffer }) 
           {mission.type && <App.Badge ton="neutre" taille="moyen">{mission.type}</App.Badge>}
         </>}
         titre={mission.titre}
-        sousTitre={`Demande de ${mission.client} · ${mission.dateDemande}`}
+        sousTitre={`Demande de ${mission.client} · ${dateDemandeMission(mission)}`}
         meta={<>
           <MetaOffre icone={MapPin}>{mission.lieu}</MetaOffre>
           <MetaOffre icone={CalendarDays}>{mission.dateSouhaitee}</MetaOffre>
-          <MetaOffre icone={Clock}>{mission.dureeEstimee}</MetaOffre>
+          {mission.dureeEstimee && <MetaOffre icone={Clock}>{mission.dureeEstimee}</MetaOffre>}
         </>}
         actions={enAttente && !counterMode && (
           <>
@@ -4381,7 +4374,7 @@ function MissionDetail({ mission, onBack, onAccept, onRefuse, onCounterOffer }) 
               <AvatarListe nom={mission.client} />
               <div className="min-w-0">
                 <p className="font-semibold text-principal">{mission.client}</p>
-                <p className="text-sm text-discret">Client LIGGEEY depuis {mission.membreDepuis.toLowerCase()}</p>
+                {mission.membreDepuis && <p className="text-sm text-discret">Client LIGGEEY depuis {mission.membreDepuis.toLowerCase()}</p>}
               </div>
             </div>
             <div className="divide-y divide-dashed divide-base">
@@ -4410,7 +4403,9 @@ function MissionDetail({ mission, onBack, onAccept, onRefuse, onCounterOffer }) 
   );
 }
 
+/* Avec le serveur (étape 5) : accepter, refuser et proposer un autre tarif passent par l’API ; l’entreprise est prévenue. */
 function MissionsScreen() {
+  const serveur = React.useContext(ServeurContext);
   const [missions, setMissions] = useStore("missions", MISSIONS_INITIAL);
   const [tab, setTab] = useState("toutes");
   const [query, setQuery] = useState("");
@@ -4423,12 +4418,24 @@ function MissionsScreen() {
   const pagination = usePaginationListe(filtered);
   const selected = missions.find((m) => m.id === selectedId);
 
-  function setStatut(id, statut) {
+  async function setStatut(id, statut) {
+    const avant = missions.find((m) => m.id === id);
     setMissions((list) => list.map((m) => (m.id === id ? { ...m, statut } : m)));
+    if (serveur) {
+      const r = await apiRepondreMission(id, { statut });
+      if (!r.ok) { setMissions((list) => list.map((m) => (m.id === id ? avant : m))); notify(r.erreur || "Réponse impossible pour le moment.", "info"); return; }
+      setMissions((list) => list.map((m) => (m.id === id ? r.mission : m)));
+    }
     notify(statut === "Acceptée" ? "Mission acceptée. Le client est prévenu." : "Mission refusée. Le client est prévenu.", statut === "Acceptée" ? "success" : "info");
   }
-  function setCounterOffer(id, value) {
-    setMissions((list) => list.map((m) => (m.id === id ? { ...m, contreOffre: value } : m)));
+  async function setCounterOffer(id, value) {
+    if (serveur) {
+      const r = await apiRepondreMission(id, { contreOffre: value });
+      if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+      setMissions((list) => list.map((m) => (m.id === id ? r.mission : m)));
+    } else {
+      setMissions((list) => list.map((m) => (m.id === id ? { ...m, contreOffre: value } : m)));
+    }
     notify("Contre-proposition envoyée au client.");
   }
 
@@ -4497,15 +4504,35 @@ function MissionsScreen() {
 
 /* ---------- Screen 14 : Profil Prestataire + Évaluations & Avis ---------- */
 
-const REVIEWS_DATA = [
-  { auteur: "Fatou Sarr", service: "Installation électrique complète", note: 5, date: "il y a 3 jours", commentaire: "Excellent travail, intervention rapide et propre. Je recommande vivement." },
-  { auteur: "Ibrahima Diallo", service: "Réparation prise défectueuse", note: 4, date: "il y a 1 semaine", commentaire: "Bon travail, ponctuel et de bon conseil." },
-  { auteur: "Aminata Diop", service: "Câblage réseau", note: 5, date: "il y a 2 semaines", commentaire: "Très satisfaite, tout fonctionne parfaitement." },
-  { auteur: "Cheikh Fall", service: "Mise aux normes tableau", note: 5, date: "il y a 3 semaines", commentaire: "Sérieux, professionnel et de bon conseil." },
-  { auteur: "Mariama Sow", service: "Installation éclairage LED", note: 5, date: "il y a 1 mois", commentaire: "Rapide et soigné, je referai appel à lui." },
-  { auteur: "Ousmane Ba", service: "Dépannage urgent tableau", note: 3, date: "il y a 2 mois", commentaire: "Correct mais un léger retard sur le planning initial." },
-];
 const AVG_NOTE = (REVIEWS_DATA.reduce((s, r) => s + r.note, 0) / REVIEWS_DATA.length).toFixed(1);
+
+/* Avis du prestataire connecté et note moyenne. Avec le serveur (étape 5), mémoire « avis-prestataire » chargée
+   par le composant racine ; sinon les avis de démo. */
+function useAvisPrestataire() {
+  const [avis] = useStore("avis-prestataire", REVIEWS_DATA);
+  const note = avis.length ? (avis.reduce((s, r) => s + r.note, 0) / avis.length).toFixed(1) : 0;
+  return { avis, note };
+}
+
+/* Réalisations du prestataire connecté : dans son profil avec le serveur, sinon celles de démo. */
+function useRealisations() {
+  const [info] = useStore("profil-prestataire", PROFIL_PRESTATAIRE_INITIAL);
+  return info?.realisations ?? PORTFOLIO_REALISATIONS;
+}
+
+/** Moment d’une demande de mission : texte fixe (démo) ou calculé (« Aujourd’hui, 10 h 30 », « Hier, 9 h 10 », « 3 novembre »). */
+function dateDemandeMission(m) {
+  if (m.dateDemande) return m.dateDemande;
+  if (!m.le) return "";
+  const d = new Date(m.le);
+  const maintenant = new Date();
+  const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}`;
+  if (d.toDateString() === maintenant.toDateString()) return `Aujourd’hui, ${heure}`;
+  const hier = new Date(maintenant);
+  hier.setDate(hier.getDate() - 1);
+  if (d.toDateString() === hier.toDateString()) return `Hier, ${heure}`;
+  return dateFr(d);
+}
 const SOUS_SCORES = [
   { label: "Qualité", value: 4.8 },
   { label: "Ponctualité", value: 4.6 },
@@ -4523,18 +4550,9 @@ function Stars({ note, size = 13 }) {
   );
 }
 
-const PORTFOLIO_REALISATIONS = [
-  { id: "r1", titre: "Installation tableau électrique — Villa Almadies", photo: "/images/plateforme/realisations/realisation-1.jpg", date: "Juillet 2026", lieu: "Almadies, Dakar", description: "Installation complète d’un tableau électrique neuf pour une villa de 5 pièces, avec mise aux normes NF C 15-100." },
-  { id: "r2", titre: "Panneaux solaires — Résidence Ngor", photo: "/images/plateforme/realisations/realisation-2.jpg", date: "Juin 2026", lieu: "Ngor, Dakar", description: "Pose et raccordement d’un kit solaire domestique de 3kW avec onduleur." },
-  { id: "r3", titre: "Câblage réseau — Bureau Plateau", photo: "/images/plateforme/realisations/realisation-3.jpg", date: "Mai 2026", lieu: "Plateau, Dakar", description: "Câblage réseau complet pour un open-space de 12 postes de travail." },
-  { id: "r4", titre: "Mise aux normes — Immeuble Médina", photo: "/images/plateforme/realisations/realisation-4.jpg", date: "Avril 2026", lieu: "Médina, Dakar", description: "Mise en conformité de l’installation électrique d’un immeuble de 4 étages suite à un contrôle d’assurance." },
-  { id: "r5", titre: "Dépannage urgence — Appartement Sacré-Cœur", photo: "/images/plateforme/realisations/realisation-5.jpg", date: "Mars 2026", lieu: "Sacré-Cœur, Dakar", description: "Intervention d’urgence suite à une coupure générale, remplacement du disjoncteur principal." },
-  { id: "r6", titre: "Éclairage extérieur — Villa Ouakam", photo: "/images/plateforme/realisations/realisation-6.jpg", date: "Février 2026", lieu: "Ouakam, Dakar", description: "Installation d’un éclairage extérieur basse consommation pour un jardin et une allée." },
-  { id: "r7", titre: "Installation domotique — Résidence Fann", photo: "/images/plateforme/realisations/realisation-7.jpg", date: "Janvier 2026", lieu: "Fann, Dakar", description: "Mise en place d’un système domotique pour la gestion de l’éclairage et des volets roulants." },
-  { id: "r8", titre: "Rénovation électrique complète — Maison Yoff", photo: "/images/plateforme/realisations/realisation-8.jpg", date: "Décembre 2025", lieu: "Yoff, Dakar", description: "Rénovation complète de l’installation électrique d’une maison ancienne, câblage neuf de bout en bout." },
-];
 
 function RealisationsScreen({ onBack }) {
+  const PORTFOLIO_REALISATIONS = useRealisations();
   return (
     <div>
       <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-sm font-medium mb-5" style={{ color: COLORS.slateLight }}>
@@ -4557,10 +4575,21 @@ function RealisationsScreen({ onBack }) {
   );
 }
 
-function ProfilPrestataireScreen({ onNavigate }) {
-  const user = USER_BY_ESPACE.prestataire;
+function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire }) {
+  const serveur = React.useContext(ServeurContext);
   const [stored, setInfo] = useStore("profil-prestataire", PROFIL_PRESTATAIRE_INITIAL);
-  const info = { ...PROFIL_PRESTATAIRE_INITIAL, ...stored };
+  // Avec le serveur, le profil est complet (personnage) ou construit à partir du compte : pas de valeurs de démo.
+  const info = serveur ? stored : { ...PROFIL_PRESTATAIRE_INITIAL, ...stored };
+  const details = serveur ? { ...info, langues: info.langues ?? [], certifications: info.certifications ?? [] } : PRESTATAIRE_DETAILS;
+  const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
+  const PORTFOLIO_REALISATIONS = useRealisations();
+  const photo = serveur ? info.photo || undefined : PHOTO_PRESTATAIRE;
+  async function enregistrer(v) {
+    if (!serveur) { setInfo(v); return; }
+    const r = await apiModifierProfil(v);
+    if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return false; }
+    setInfo(r.profil);
+  }
   const [services] = useStore("services", SERVICES_INITIAL);
   const [missions] = useStore("missions", MISSIONS_INITIAL);
   const [editing, setEditing] = useState(false);
@@ -4578,24 +4607,24 @@ function ProfilPrestataireScreen({ onNavigate }) {
           nom={user.name}
           values={info}
           fields={[{ key: "metier", label: "Métier" }, { key: "email", label: "E-mail", type: "email" }, { key: "telephone", label: "Téléphone", type: "tel" }, { key: "localisation", label: "Localisation" }]}
-          onSave={(v) => { setInfo(v); notify("Profil mis à jour."); }}
+          onSave={enregistrer}
           onClose={() => setEditing(false)}
         />
       )}
 
       <EnTeteFiche
-        visuel={<AvatarListe nom={user.name} photo="/images/plateforme/portraits/mamadou-ndiaye.jpg" taille="lg" />}
+        visuel={<AvatarListe nom={user.name} photo={photo} taille="lg" />}
         badges={<>
           <ProfileTierBadge />
           <RegulBadge size="sm" />
           <App.Badge ton={actifs.length ? "succes" : "neutre"} point taille="moyen">{actifs.length ? "Disponible pour des missions" : "Aucun service actif"}</App.Badge>
         </>}
         titre={user.name}
-        sousTitre={`${info.metier} · ${PRESTATAIRE_DETAILS.experience} d’expérience`}
+        sousTitre={details.experience ? `${info.metier} · ${details.experience} d’expérience` : info.metier}
         meta={<>
           <MetaOffre icone={MapPin}>{info.localisation}</MetaOffre>
           <MetaOffre icone={Star}>{noteFr(AVG_NOTE)}/5 · {REVIEWS_DATA.length} avis</MetaOffre>
-          <MetaOffre icone={CalendarCheck}>Membre depuis {PRESTATAIRE_DETAILS.membreDepuis.toLowerCase()}</MetaOffre>
+          {details.membreDepuis && <MetaOffre icone={CalendarCheck}>Membre depuis {details.membreDepuis.toLowerCase()}</MetaOffre>}
         </>}
         actions={<>
           <App.Bouton onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" /> Modifier le profil</App.Bouton>
@@ -4634,7 +4663,7 @@ function ProfilPrestataireScreen({ onNavigate }) {
             )}
           </App.Carte>
 
-          <App.Carte titre="Réalisations" sousTitre={`${PORTFOLIO_REALISATIONS.length} réalisations sur votre profil`} actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("realisations")}>Tout voir</App.Bouton>}>
+          {PORTFOLIO_REALISATIONS.length > 0 && <App.Carte titre="Réalisations" sousTitre={`${PORTFOLIO_REALISATIONS.length} réalisations sur votre profil`} actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("realisations")}>Tout voir</App.Bouton>}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {PORTFOLIO_REALISATIONS.slice(0, 4).map((r) => (
                 <div key={r.id}>
@@ -4643,41 +4672,45 @@ function ProfilPrestataireScreen({ onNavigate }) {
                 </div>
               ))}
             </div>
-          </App.Carte>
+          </App.Carte>}
 
           <App.Carte titre="Avis récents" sousTitre={`${REVIEWS_DATA.length} avis · ${noteFr(AVG_NOTE)}/5`} actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("evaluations")}>Mes évaluations</App.Bouton>}>
-            <ListeAvis avis={REVIEWS_DATA.slice(0, 2)} />
+            {REVIEWS_DATA.length > 0 ? <ListeAvis avis={REVIEWS_DATA.slice(0, 2)} /> : <p className="text-sm text-secondaire">Les avis de vos clients apparaîtront ici après vos premières missions.</p>}
           </App.Carte>
 
-          <App.Carte titre="Certifications">
-            <ListeCoches items={PRESTATAIRE_DETAILS.certifications} />
-          </App.Carte>
+          {details.certifications.length > 0 && (
+            <App.Carte titre="Certifications">
+              <ListeCoches items={details.certifications} />
+            </App.Carte>
+          )}
         </>}
         cote={<>
           <ApercuFiche
             titre="Mes informations"
             items={[
               { icone: Wrench, libelle: "Métier", valeur: info.metier },
-              { icone: TrendingUp, libelle: "Expérience", valeur: PRESTATAIRE_DETAILS.experience },
+              { icone: TrendingUp, libelle: "Expérience", valeur: details.experience },
               { icone: Mail, libelle: "E-mail", valeur: info.email },
               { icone: Phone, libelle: "Téléphone", valeur: info.telephone },
               { icone: MapPin, libelle: "Localisation", valeur: info.localisation },
-              { icone: Clock, libelle: "Disponibilité", valeur: PRESTATAIRE_DETAILS.disponibilite },
+              { icone: Clock, libelle: "Disponibilité", valeur: details.disponibilite },
             ]}
           />
           <App.Carte titre="Zone d’intervention" sousTitre="D’après vos services">
             <Etiquettes items={zones} />
           </App.Carte>
-          <App.Carte titre="Langues">
-            <ul className="divide-y divide-dashed divide-base">
-              {PRESTATAIRE_DETAILS.langues.map((x) => (
-                <li key={x.l} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="font-medium text-principal">{x.l}</span>
-                  <span className="text-secondaire">{x.n}</span>
-                </li>
-              ))}
-            </ul>
-          </App.Carte>
+          {details.langues.length > 0 && (
+            <App.Carte titre="Langues">
+              <ul className="divide-y divide-dashed divide-base">
+                {details.langues.map((x) => (
+                  <li key={x.l} className="flex items-center justify-between py-2.5 text-sm">
+                    <span className="font-medium text-principal">{x.l}</span>
+                    <span className="text-secondaire">{x.n}</span>
+                  </li>
+                ))}
+              </ul>
+            </App.Carte>
+          )}
           <CarteCompletion completion={completion} />
           <CarteRegularisationProfil onNavigate={onNavigate} />
           <ProfileTierCard />
@@ -4688,6 +4721,7 @@ function ProfilPrestataireScreen({ onNavigate }) {
 }
 
 function EvaluationsScreen({ onNavigate }) {
+  const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
   const [filter, setFilter] = useState("tous");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -4783,32 +4817,6 @@ function EvaluationsScreen({ onNavigate }) {
 
 /* Entreprise connectée dans la démo : ses offres passent par la vérification de l’admin. */
 const ENTREPRISE_DEMO_NOM = "Senegal Construction SARL";
-
-const OFFRES_ENTREPRISE_INITIAL = [
-  { id: "off1", titre: "Chef d’équipe électricité", categorie: "BTP", contrat: "CDI", salaire: "350 000 FCFA/mois", localisation: "Dakar, Plateau", statut: "Active", nbCandidatures: 12, experience: "5-10 ans", dateLimite: "30 novembre 2026", description: "Nous recherchons un Chef d’équipe électricité expérimenté pour superviser nos chantiers résidentiels et tertiaires à Dakar. Vous serez garant de la conformité réglementaire (normes NF C 15-100) et animerez une équipe d’électriciens qualifiés.", competences: ["Normes NF C 15-100", "Lecture de plans", "Management d’équipe"], candidats: [
-    { nom: "Moussa Diop", metier: "Électricien bâtiment", date: "15/08", statut: "Nouveau", photo: "/images/plateforme/portraits/moussa-diop.jpg" },
-    { nom: "Fatou Sarr", metier: "Plombière", date: "14/08", statut: "En cours", photo: "/images/plateforme/portraits/fatou-sarr.jpg" },
-    { nom: "Ibrahima Diallo", metier: "Soudeur", date: "12/08", statut: "Retenu", photo: "/images/plateforme/portraits/ibrahima-diallo.jpg" },
-    { nom: "Aminata Ndiaye", metier: "Couturière", date: "10/08", statut: "Rejeté", photo: "/images/plateforme/portraits/aminata-ndiaye.jpg" },
-  ] },
-  { id: "off2", titre: "Technicienne plomberie", categorie: "Plomberie", contrat: "CDD", salaire: "250 000 FCFA/mois", localisation: "Dakar, Médina", statut: "Active", nbCandidatures: 8, experience: "2-5 ans", dateLimite: "15 novembre 2026", description: "Poste de technicienne plomberie pour l’entretien et l’installation de systèmes sanitaires sur nos chantiers.", competences: ["Plomberie sanitaire", "Diagnostic de panne"], candidats: [
-    { nom: "Fatou Mbaye", metier: "Plombière sanitaire", date: "13/08", statut: "Nouveau", photo: "/images/plateforme/portraits/fatou-mbaye.jpg" },
-  ] },
-  { id: "off3", titre: "Soudeur TIG/MIG", categorie: "Industrie", contrat: "CDI", salaire: "300 000 FCFA/mois", localisation: "Thiès", statut: "Active", nbCandidatures: 15, experience: "3-8 ans", dateLimite: "10 décembre 2026", description: "Soudeur qualifié TIG/MIG pour la fabrication et l’assemblage de structures métalliques industrielles.", competences: ["Soudure TIG", "Soudure MIG", "Lecture de plans"], candidats: [
-    { nom: "Ibrahima Diallo", metier: "Soudeur industriel", date: "11/08", statut: "Retenu", photo: "/images/plateforme/portraits/ibrahima-diallo.jpg" },
-    { nom: "Ousmane Diaw", metier: "Soudeur TIG/MIG", date: "09/08", statut: "En cours", photo: "/images/plateforme/portraits/ousmane-diaw.jpg" },
-  ] },
-  { id: "off4", titre: "Carreleur expérimenté", categorie: "BTP", contrat: "CDD", salaire: "280 000 FCFA/mois", localisation: "Dakar, Almadies", statut: "En pause", nbCandidatures: 6, experience: "3-6 ans", dateLimite: "5 novembre 2026", description: "Carreleur expérimenté pour la finition de villas haut standing aux Almadies.", competences: ["Pose de carrelage", "Finitions"], candidats: [
-    { nom: "Mariama Tall", metier: "Carreleuse", date: "07/08", statut: "En cours", photo: "/images/plateforme/portraits/mariama-tall.jpg" },
-  ] },
-  { id: "off5", titre: "Menuisier ébéniste", categorie: "Artisanat", contrat: "CDI", salaire: "300 000 FCFA/mois", localisation: "Saint-Louis", statut: "Clôturée", nbCandidatures: 5, experience: "5+ ans", dateLimite: "1er août 2026", description: "Menuisier ébéniste pour la fabrication de mobilier sur mesure.", competences: ["Menuiserie", "Ébénisterie"], candidats: [
-    { nom: "Ousmane Ba", metier: "Menuisier ébéniste", date: "28/07", statut: "Nouveau", photo: "/images/plateforme/portraits/ousmane-ba.jpg" },
-  ] },
-  { id: "off6", titre: "Peintre bâtiment", categorie: "BTP", contrat: "CDD", salaire: "220 000 FCFA/mois", localisation: "Dakar, Parcelles", statut: "Active", nbCandidatures: 9, experience: "1-3 ans", dateLimite: "20 novembre 2026", description: "Peintre bâtiment pour travaux de finition sur nos chantiers résidentiels.", competences: ["Peinture intérieure/extérieure", "Enduits"], candidats: [
-    { nom: "Abdoulaye Sow", metier: "Peintre bâtiment", date: "18/08", statut: "Nouveau", photo: "/images/plateforme/portraits/abdoulaye-sow.jpg" },
-  ] },
-  { id: "off7", titre: "Aide-électricien (apprenti)", categorie: "BTP", contrat: "CDD", salaire: "120 000 FCFA/mois", localisation: "Dakar, Pikine", statut: "En vérification", soumiseLe: "18 octobre 2026", nbCandidatures: 0, experience: "Débutant accepté", dateLimite: "15 décembre 2026", description: "Nous recherchons un aide-électricien pour accompagner nos chefs d’équipe sur des chantiers résidentiels. Formation assurée sur le terrain, encadrement par un électricien confirmé.", competences: ["Motivation", "Travail en équipe", "Bases en électricité"], candidats: [] },
-];
 
 function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
   const [candidaturesRecues] = useStore("candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
@@ -5140,6 +5148,7 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
   const [selectedId, setSelectedId] = useState(null);
   const [mode, setMode] = useState("view");
 
+  const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
   const offresRestantes = planApi ? planApi.remaining("offres") : UNLIMITED;
   function openCreate() {
@@ -5148,9 +5157,18 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
   }
   // Ouvert depuis le raccourci « Publier une offre » de la barre d’icônes.
   useEffect(() => { if (creer) openCreate(); }, []);
+  /* Avec le serveur : modification enregistrée par l’API ; en cas d’échec, l’offre revient à son état d’avant. */
+  function modifier(id, modif, message, ton) {
+    const avant = offres.find((o) => o.id === id);
+    setOffres((list) => list.map((o) => (o.id === id ? { ...o, ...modif } : o)));
+    if (!serveur) { notify(message, ton); return; }
+    apiModifierOffre(id, modif).then((r) => {
+      if (r.ok) { setOffres((list) => list.map((o) => (o.id === id ? r.offre : o))); notify(message, ton); }
+      else { setOffres((list) => list.map((o) => (o.id === id ? avant : o))); notify(r.erreur || "Modification impossible pour le moment.", "info"); }
+    });
+  }
   function sponsoriser(id) {
-    setOffres((list) => list.map((o) => (o.id === id ? { ...o, sponsorisee: true } : o)));
-    notify("Offre sponsorisée : elle apparaît en tête des résultats pendant 7 jours.");
+    modifier(id, { sponsorisee: true }, "Offre sponsorisée : elle apparaît en tête des résultats pendant 7 jours.");
   }
   const q = sansAccents(query.trim());
   const filtered = offres.filter((o) =>
@@ -5160,8 +5178,14 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
   const pagination = usePaginationListe(filtered);
   const selected = offres.find((o) => o.id === selectedId);
 
-  function saveOffre(values) {
-    if (planApi && !offres.some((o) => o.id === values.id)) planApi.consume("offres");
+  async function saveOffre(values) {
+    const nouvelle = !offres.some((o) => o.id === values.id);
+    if (serveur) {
+      const r = nouvelle ? await apiCreerOffre(values) : await apiModifierOffre(values.id, values);
+      if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+      values = r.offre;
+    }
+    if (planApi && nouvelle) planApi.consume("offres");
     setOffres((list) => {
       const exists = list.some((o) => o.id === values.id);
       return exists ? list.map((o) => (o.id === values.id ? values : o)) : [values, ...list];
@@ -5171,8 +5195,7 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
     notify(values.statut === "En vérification" ? "Offre envoyée à l’équipe LIGGEEY. Elle sera publiée après vérification." : "Offre enregistrée.");
   }
   function cloturer(id) {
-    setOffres((list) => list.map((o) => (o.id === id ? { ...o, statut: "Clôturée" } : o)));
-    notify("Offre clôturée.", "info");
+    modifier(id, { statut: "Clôturée" }, "Offre clôturée.", "info");
   }
 
   if (mode === "create") {
@@ -5252,17 +5275,6 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
 }
 
 /* ---------- Screen 16 : Candidatures & Recrutement (Entreprise) ---------- */
-
-const CANDIDATURES_ENTREPRISE_INITIAL = [
-  { id: "c1", nom: "Moussa Diop", metier: "Électricien bâtiment", localisation: "Dakar", offre: "Chef d’équipe électricité", date: "15 août 2026", statut: "Nouveau", experience: "8 ans d’expérience", telephone: "+221 77 123 45 67", email: "moussa.diop@email.sn", lettre: "Bonjour, je suis très intéressé par votre offre de Chef d’équipe électricité. Fort de mes 8 ans d’expérience sur divers chantiers à Dakar et Thiès, je maîtrise l’installation électrique complète, le câblage industriel et l’encadrement des équipes sur le terrain dans le respect strict des normes NF C 15-100. Motivé et rigoureux, je suis disponible immédiatement.", competences: ["Normes NF C 15-100", "Lecture de plans", "Management d’équipe", "Habilitation B2V"], documents: [{ nom: "CV_Moussa_Diop.pdf", taille: "1,2 Mo" }, { nom: "Certificat_Habilitation.pdf", taille: "850 Ko" }] },
-  { id: "c2", nom: "Fatou Sarr", metier: "Plombière sanitaire", localisation: "Dakar", offre: "Technicienne plomberie", date: "14 août 2026", statut: "En cours", experience: "5 ans d’expérience", telephone: "+221 76 234 56 78", email: "fatou.sarr@email.sn", lettre: "Madame, Monsieur, je souhaite postuler au poste de technicienne plomberie. J’ai travaillé 5 ans sur des chantiers résidentiels et je maîtrise le diagnostic de panne et l’installation sanitaire complète.", competences: ["Plomberie sanitaire", "Diagnostic de panne"], documents: [{ nom: "CV_Fatou_Sarr.pdf", taille: "1,0 Mo" }] },
-  { id: "c3", nom: "Ibrahima Diallo", metier: "Soudeur industriel", localisation: "Dakar", offre: "Soudeur TIG/MIG", date: "12 août 2026", statut: "Retenu", experience: "6 ans d’expérience", telephone: "+221 78 345 67 89", email: "ibrahima.diallo@email.sn", lettre: "Je suis soudeur industriel qualifié TIG et MIG, avec 6 ans d’expérience dans la fabrication de structures métalliques. Je souhaite mettre mon expertise au service de votre équipe.", competences: ["Soudure TIG", "Soudure MIG", "Lecture de plans"], documents: [{ nom: "CV_Ibrahima_Diallo.pdf", taille: "980 Ko" }, { nom: "Certificat_Soudure.pdf", taille: "620 Ko" }] },
-  { id: "c4", nom: "Aminata Ndiaye", metier: "Couturière", localisation: "Dakar", offre: "Responsable atelier couture", date: "10 août 2026", statut: "Rejeté", experience: "10 ans d’expérience", telephone: "+221 77 456 78 90", email: "aminata.ndiaye@email.sn", lettre: "Couturière expérimentée, je gère depuis 10 ans un petit atelier et souhaite rejoindre une structure plus importante pour développer mes compétences en gestion d’équipe.", competences: ["Couture sur mesure", "Gestion d’atelier"], documents: [{ nom: "CV_Aminata_Ndiaye.pdf", taille: "1,1 Mo" }] },
-  { id: "c5", nom: "Ousmane Ba", metier: "Menuisier ébéniste", localisation: "Saint-Louis", offre: "Menuisier ébéniste", date: "9 août 2026", statut: "Nouveau", experience: "12 ans d’expérience", telephone: "+221 76 567 89 01", email: "ousmane.ba@email.sn", lettre: "Menuisier ébéniste depuis 12 ans, spécialisé dans le mobilier sur mesure, je suis disponible pour rejoindre votre atelier à Saint-Louis.", competences: ["Menuiserie", "Ébénisterie"], documents: [{ nom: "CV_Ousmane_Ba.pdf", taille: "900 Ko" }] },
-  { id: "c6", nom: "Mariama Tall", metier: "Carreleur", localisation: "Dakar", offre: "Carreleur expérimenté", date: "8 août 2026", statut: "En cours", experience: "4 ans d’expérience", telephone: "+221 78 678 90 12", email: "mariama.tall@email.sn", lettre: "Carreleuse spécialisée dans les finitions haut de gamme, je souhaite intégrer votre équipe pour vos chantiers résidentiels aux Almadies.", competences: ["Pose de carrelage", "Finitions"], documents: [{ nom: "CV_Mariama_Tall.pdf", taille: "1,0 Mo" }] },
-  { id: "c7", nom: "Abdoulaye Sow", metier: "Peintre bâtiment", localisation: "Dakar", offre: "Peintre bâtiment", date: "7 août 2026", statut: "Nouveau", experience: "3 ans d’expérience", telephone: "+221 77 789 01 23", email: "abdoulaye.sow@email.sn", lettre: "Peintre en bâtiment depuis 3 ans, je maîtrise les enduits et les finitions intérieures/extérieures. Disponible rapidement.", competences: ["Peinture intérieure/extérieure", "Enduits"], documents: [{ nom: "CV_Abdoulaye_Sow.pdf", taille: "870 Ko" }] },
-  { id: "c8", nom: "Aissatou Gueye", metier: "Électricienne", localisation: "Dakar", offre: "Chef d’équipe électricité", date: "6 août 2026", statut: "Retenu", experience: "7 ans d’expérience", telephone: "+221 76 890 12 34", email: "aissatou.gueye@email.sn", lettre: "Électricienne qualifiée avec 7 ans d’expérience en encadrement de chantier, je suis particulièrement intéressée par un poste à responsabilités.", competences: ["Normes NF C 15-100", "Management d’équipe", "Habilitation B2V"], documents: [{ nom: "CV_Aissatou_Gueye.pdf", taille: "1,3 Mo" }] },
-];
 
 function CandidatureEntrepriseRow({ c, onOpen }) {
   const premium = PREMIUM_CANDIDATS.has(c.id);
@@ -5352,7 +5364,7 @@ function CandidatureEntrepriseDetail({ candidat, onDecide, onBack }) {
                     </span>
                   </span>
                   {coordOk ? (
-                    <App.BoutonIcone icone={Download} label={`Télécharger ${d.nom}`} onClick={() => notify(`${d.nom} téléchargé.`)} />
+                    <App.BoutonIcone icone={Download} label={`Télécharger ${d.nom}`} onClick={() => (d.fichierId ? window.open(`/api/fichiers/${d.fichierId}?telecharger=1`, "_blank", "noopener") : notify(`${d.nom} téléchargé.`))} />
                   ) : (
                     <App.BoutonIcone icone={Lock} label={`Débloquer ${d.nom}`} onClick={unlock} />
                   )}
@@ -5389,6 +5401,7 @@ const LIBELLES_STATUT_CANDIDATURE = { Tous: "Toutes", Nouveau: "Nouvelles", "En 
 
 function CandidaturesEntrepriseScreen() {
   const [candidats, setCandidats] = useStore("candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
+  const serveurCandidats = React.useContext(ServeurContext);
   const [query, setQuery] = useState("");
   const [offreFilter, setOffreFilter] = useState("toutes");
   const [statutFilter, setStatutFilter] = useState("Tous");
@@ -5405,8 +5418,15 @@ function CandidaturesEntrepriseScreen() {
   const selected = candidats.find((c) => c.id === selectedId);
 
   function decide(id, statut) {
+    const avant = candidats.find((c) => c.id === id);
     setCandidats((list) => list.map((c) => (c.id === id ? { ...c, statut } : c)));
-    notify({ Retenu: "Candidature retenue.", "En cours": "Candidature passée en entretien.", Rejeté: "Candidature rejetée." }[statut] || "Candidature mise à jour.", statut === "Rejeté" ? "info" : "success");
+    const message = () => notify({ Retenu: "Candidature retenue.", "En cours": "Candidature passée en entretien.", Rejeté: "Candidature rejetée." }[statut] || "Candidature mise à jour.", statut === "Rejeté" ? "info" : "success");
+    if (!serveurCandidats) { message(); return; }
+    // Avec le serveur : le candidat voit aussitôt la nouvelle étape dans « Mes candidatures ».
+    apiStatutCandidature(id, statut).then((r) => {
+      if (r.ok) message();
+      else { setCandidats((list) => list.map((c) => (c.id === id ? avant : c))); notify(r.erreur || "Modification impossible pour le moment.", "info"); }
+    });
   }
 
   if (selected) {
@@ -5465,34 +5485,12 @@ function CandidaturesEntrepriseScreen() {
 
 /* ---------- Screen 17 : Recherche de Prestataires (Entreprise) ---------- */
 
-const PRESTATAIRES_SEARCH = [
-  {
-    id: "p1", nom: "Amadou Niang", metier: "Électricien bâtiment", localisation: "Dakar, Plateau", experience: "10 ans d’expérience", note: 4.8, disponible: true,
-    telephone: "+221 76 456 78 90", email: "amadou.niang@email.sn",
-    timeline: [
-      { poste: "Chef d’équipe électricité", periode: "2020 – Présent", lieu: "Senegal Construction", description: "Supervision des chantiers de câblage résidentiels et gestion d’une équipe de 5 électriciens." },
-      { poste: "Électricien senior", periode: "2016 – 2020", lieu: "BTP Dakar", description: "Diagnostic de pannes complexes et réalisation de plans électriques pour bâtiments tertiaires." },
-      { poste: "Électricien", periode: "2014 – 2016", lieu: "Artisan Elec", description: "Travaux d’installation courants forts et faibles en rénovation immobilière." },
-    ],
-    competences: ["Installation électrique", "Normes NF C 15-100", "Câblage industriel", "Domotique", "Lecture de plans", "Habilitation B2V"],
-    avis: [
-      { auteur: "Moussa Sy", date: "12 mai 2026", note: 5, commentaire: "Excellent travail sur mon chantier à Mermoz. Amadou est très professionnel et respecte les normes." },
-      { auteur: "Fatoumata Diop", date: "28 avril 2026", note: 5, commentaire: "Disponible et compétent. A rapidement résolu un problème de court-circuit complexe." },
-    ],
-    certifications: ["Habilitation électrique B2V / BR / BC", "CAP électricien – Lycée technique de Dakar", "Attestation de formation sécurité chantier BTP"],
-  },
-  { id: "p2", nom: "Fatou Mbaye", metier: "Plombière sanitaire", localisation: "Thiès", experience: "6 ans d’expérience", note: 4.5, disponible: true, telephone: "+221 77 567 89 01", email: "fatou.mbaye@email.sn", timeline: [{ poste: "Plombière sanitaire", periode: "2020 – Présent", lieu: "Indépendante", description: "Installation et dépannage sanitaire pour particuliers et professionnels." }], competences: ["Plomberie sanitaire", "Diagnostic de panne"], avis: [{ auteur: "Cheikh Ba", date: "3 mai 2026", note: 5, commentaire: "Très efficace et de bon conseil." }], certifications: ["CAP Plomberie sanitaire et thermique"] },
-  { id: "p3", nom: "Cheikh Fall", metier: "Électricien industriel", localisation: "Dakar, Plateau", experience: "12 ans d’expérience", note: 4.9, disponible: false, telephone: "+221 78 678 90 12", email: "cheikh.fall3@email.sn", timeline: [{ poste: "Électricien industriel", periode: "2018 – Présent", lieu: "Industries Sénégal", description: "Maintenance électrique de lignes de production industrielles." }], competences: ["Électricité industrielle", "Automatisme", "Normes NF C 15-100"], avis: [{ auteur: "Senegal Construction SARL", date: "20 avril 2026", note: 5, commentaire: "Intervention rapide et de très haute qualité." }], certifications: ["BTS électrotechnique", "Habilitation B2V/BR"] },
-  { id: "p4", nom: "Mariama Seck", metier: "Couturière", localisation: "Saint-Louis", experience: "8 ans d’expérience", note: 4.7, disponible: true, telephone: "+221 76 789 01 23", email: "mariama.seck@email.sn", timeline: [{ poste: "Couturière", periode: "2017 – Présent", lieu: "Atelier Seck", description: "Confection et retouche de vêtements sur mesure." }], competences: ["Couture sur mesure", "Retouches"], avis: [{ auteur: "Awa Diallo", date: "15 avril 2026", note: 5, commentaire: "Travail soigné et délais respectés." }], certifications: ["Certificat de qualification professionnelle en couture"] },
-  { id: "p5", nom: "Ibrahima Gueye", metier: "Menuisier ébéniste", localisation: "Dakar, Plateau", experience: "15 ans d’expérience", note: 4.6, disponible: true, telephone: "+221 77 890 12 34", email: "ibrahima.gueye@email.sn", timeline: [{ poste: "Menuisier ébéniste", periode: "2015 – Présent", lieu: "Atelier Gueye", description: "Fabrication de mobilier sur mesure pour particuliers et entreprises." }], competences: ["Menuiserie", "Ébénisterie", "Finitions bois"], avis: [{ auteur: "Khady Touré", date: "2 avril 2026", note: 5, commentaire: "Un vrai artisan, travail impeccable." }], certifications: ["CAP Menuiserie du bâtiment"] },
-  { id: "p6", nom: "Ousmane Diaw", metier: "Soudeur TIG/MIG", localisation: "Thiès", experience: "7 ans d’expérience", note: 4.4, disponible: false, telephone: "+221 78 901 23 45", email: "ousmane.diaw@email.sn", timeline: [{ poste: "Soudeur TIG/MIG", periode: "2019 – Présent", lieu: "Industries Sénégal", description: "Soudure de structures métalliques industrielles." }], competences: ["Soudure TIG", "Soudure MIG"], avis: [{ auteur: "Babacar Niang", date: "18 mars 2026", note: 4, commentaire: "Bon travail, quelques retards sur le planning." }], certifications: ["Certificat de soudage industriel"] },
-];
 
 function BadgesPrestataire({ p }) {
   return (
     <>
-      {PREMIUM_PRESTATAIRES.has(p.id) && <TierBadge premium size="sm" />}
-      {PRESTATAIRES_REGULARISES.has(p.id) && <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Activité régularisée</App.Badge>}
+      {(p.premium ?? PREMIUM_PRESTATAIRES.has(p.id)) && <TierBadge premium size="sm" />}
+      {(p.regularise ?? PRESTATAIRES_REGULARISES.has(p.id)) && <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Activité régularisée</App.Badge>}
     </>
   );
 }
@@ -5501,7 +5499,7 @@ function PrestataireSearchCard({ p, onOpen }) {
   return (
     <CarteListe
       onOpen={() => onOpen(p)}
-      accent={PREMIUM_PRESTATAIRES.has(p.id)}
+      accent={p.premium ?? PREMIUM_PRESTATAIRES.has(p.id)}
       visuel={<AvatarListe nom={p.nom} photo={p.photo} />}
       titre={p.nom}
       badges={<BadgesPrestataire p={p} />}
@@ -5520,11 +5518,75 @@ function PrestataireSearchCard({ p, onOpen }) {
   );
 }
 
-function PrestataireProfilDetail({ p, onBack }) {
+/* Proposition de mission (étape 5) : court formulaire avant l’envoi. Avec le serveur, le prestataire la reçoit
+   dans « Missions » et l’entreprise est prévenue de sa réponse par la messagerie. */
+function PropositionMissionModal({ prestataire, onEnvoyer, onClose }) {
+  const vide = (x) => !String(x || "").trim();
+  const f = useFormulaire({ titre: "", description: "", lieu: "", dateSouhaitee: "", budget: "" }, (v) => ({
+    titre: vide(v.titre) && "Donnez un intitulé à la mission.",
+    description: vide(v.description) && "Décrivez le travail à réaliser.",
+    lieu: vide(v.lieu) && "Indiquez le lieu de la mission.",
+    budget: vide(v.budget) && "Indiquez le budget proposé.",
+  }));
+  const [envoi, setEnvoi] = useState(false);
+  async function envoyer(v) {
+    setEnvoi(true);
+    const ok = await onEnvoyer(v);
+    setEnvoi(false);
+    if (ok !== false) onClose();
+  }
+  const texte = (k, label, props = {}) => (
+    <Champ id={`mission-${k}`} label={label} requis={props.requis} erreur={f.err(k)} aide={props.aide}>
+      <input {...f.attrs(`mission-${k}`, k, { requis: props.requis, aide: props.aide })} type="text" inputMode={props.inputMode} placeholder={props.placeholder} className={FORM.champ(f.err(k))} />
+    </Champ>
+  );
+  return (
+    <ModalFrame onClose={onClose} labelledBy="proposition-mission-titre">
+      <form onSubmit={f.soumettre(envoyer)} noValidate className="p-6">
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h3 id="proposition-mission-titre" className="text-lg font-semibold text-principal">Proposer une mission</h3>
+            <p className="mt-0.5 text-sm text-secondaire">À {prestataire.nom} · {prestataire.metier}. Il pourra accepter, refuser ou proposer un autre tarif.</p>
+          </div>
+          <App.BoutonIcone icone={X} label="Fermer" onClick={onClose} />
+        </div>
+        <div className="space-y-5">
+          {texte("titre", "Intitulé de la mission", { requis: true, placeholder: "Ex. : Installation électrique d’un bureau" })}
+          <Champ id="mission-description" label="Description" requis erreur={f.err("description")} aide="Le travail à réaliser, les contraintes, le matériel fourni.">
+            <textarea {...f.attrs("mission-description", "description", { requis: true, aide: true })} rows={4} className={FORM.zone(f.err("description"))} />
+          </Champ>
+          <div className={FORM.grille}>
+            {texte("lieu", "Lieu", { requis: true, placeholder: "Ex. : Almadies, Dakar" })}
+            {texte("dateSouhaitee", "Date souhaitée", { placeholder: "Ex. : 15 décembre 2026" })}
+          </div>
+          {texte("budget", "Budget proposé (FCFA)", { requis: true, inputMode: "numeric", placeholder: "Ex. : 85 000" })}
+        </div>
+        <AlerteFormulaire visible={f.essai && f.invalide}>Complétez les champs signalés pour envoyer la proposition.</AlerteFormulaire>
+        <div className={FORM.actions}>
+          <App.Bouton variante="neutre" onClick={onClose}>Annuler</App.Bouton>
+          <App.Bouton type="submit" disabled={envoi}><Send size={16} aria-hidden="true" /> {envoi ? "Envoi…" : "Envoyer la proposition"}</App.Bouton>
+        </div>
+      </form>
+    </ModalFrame>
+  );
+}
+
+function PrestataireProfilDetail({ p, onBack, onPropose }) {
+  const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
   const contactOk = !planApi || planApi.can("contactPrestataires");
   const gateContact = (fn) => (planApi ? planApi.gate("contactPrestataires", fn) : fn());
-  const [proposed, setProposed] = useState(false);
+  const [proposed, setProposed] = useState(!!p.missionProposee);
+  const [formulaire, setFormulaire] = useState(false);
+  async function proposer(v) {
+    if (serveur) {
+      const r = await apiProposerMission(p.id, v);
+      if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+    }
+    setProposed(true);
+    onPropose?.(p.id);
+    notify(`Mission proposée à ${p.nom}. Vous serez prévenu(e) de sa réponse.`);
+  }
   const [contactOpen, setContactOpen] = useState(false);
   const [message, setMessage] = useState("");
   return (
@@ -5550,12 +5612,14 @@ function PrestataireProfilDetail({ p, onBack }) {
             <App.Bouton variante="neutre" onClick={() => gateContact(() => setContactOpen((o) => !o))} aria-expanded={contactOpen}>
               {contactOk ? <MessageCircle size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />} Contacter
             </App.Bouton>
-            <App.Bouton onClick={() => gateContact(() => { setProposed(true); notify(`Mission proposée à ${p.nom}. Vous serez prévenu(e) de sa réponse.`); })}>
+            <App.Bouton onClick={() => gateContact(() => setFormulaire(true))}>
               {contactOk ? <Send size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />} Proposer une mission
             </App.Bouton>
           </>
         )}
       />
+
+      {formulaire && <PropositionMissionModal prestataire={p} onEnvoyer={proposer} onClose={() => setFormulaire(false)} />}
 
       {contactOpen && (
         <App.Carte titre={`Message à ${p.nom}`}>
@@ -5572,11 +5636,13 @@ function PrestataireProfilDetail({ p, onBack }) {
 
       <MiseEnPageFiche
         principal={<>
-          <App.Carte titre="Expérience professionnelle">
-            <FriseParcours etapes={p.timeline.map((t) => ({ poste: t.poste, structure: t.lieu, periode: t.periode, description: t.description }))} />
-          </App.Carte>
+          {p.timeline.length > 0 && (
+            <App.Carte titre="Expérience professionnelle">
+              <FriseParcours etapes={p.timeline.map((t) => ({ poste: t.poste, structure: t.lieu, periode: t.periode, description: t.description }))} />
+            </App.Carte>
+          )}
           <App.Carte titre="Avis clients" sousTitre={`${p.avis.length} avis · note moyenne ${noteFr(p.note)}/5`}>
-            <ListeAvis avis={p.avis} />
+            {p.avis.length > 0 ? <ListeAvis avis={p.avis} /> : <p className="text-sm text-secondaire">Pas encore d’avis : ce prestataire vient d’arriver sur LIGGEEY.</p>}
           </App.Carte>
         </>}
         cote={<>
@@ -5594,37 +5660,63 @@ function PrestataireProfilDetail({ p, onBack }) {
           <App.Carte titre="Compétences">
             <Etiquettes items={p.competences} />
           </App.Carte>
-          <App.Carte titre="Certifications">
-            <ListeCoches items={p.certifications} />
-          </App.Carte>
+          {p.certifications.length > 0 && (
+            <App.Carte titre="Certifications">
+              <ListeCoches items={p.certifications} />
+            </App.Carte>
+          )}
         </>}
       />
     </div>
   );
 }
 
+/* Avec le serveur (étape 5) : prestataires lus par /api/prestataires (profils de test, puis les vrais inscrits). */
 function PrestatairesSearchScreen() {
+  const serveur = React.useContext(ServeurContext);
+  const [listeServeur, setListe] = useState(serveur ? null : PRESTATAIRES_SEARCH);
+  const PRESTATAIRES_SEARCH_LISTE = listeServeur || [];
+  useEffect(() => {
+    if (!serveur) return undefined;
+    let actif = true;
+    apiRechercherPrestataires().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement des prestataires impossible pour le moment.", "info");
+      setListe(r.prestataires || []);
+    });
+    return () => { actif = false; };
+  }, [serveur]);
   const [query, setQuery] = useState("");
   const [metier, setMetier] = useState("tous");
   const [dispo, setDispo] = useState("tous");
   const [selectedId, setSelectedId] = useState(null);
 
-  const metiers = Array.from(new Set(PRESTATAIRES_SEARCH.map((p) => p.metier))).sort();
+  const metiers = Array.from(new Set(PRESTATAIRES_SEARCH_LISTE.map((p) => p.metier))).sort();
   const DISPOS = [
     { id: "tous", label: "Tous", test: () => true },
     { id: "disponibles", label: "Disponibles", test: (p) => p.disponible },
     { id: "occupes", label: "Occupés", test: (p) => !p.disponible },
   ];
   const q = sansAccents(query.trim());
-  const filtered = PRESTATAIRES_SEARCH.filter((p) =>
+  const filtered = PRESTATAIRES_SEARCH_LISTE.filter((p) =>
     (!q || sansAccents([p.nom, p.metier, p.localisation, ...p.competences].join(" ")).includes(q)) &&
     (metier === "tous" || p.metier === metier) &&
     DISPOS.find((d) => d.id === dispo).test(p)
-  ).sort(premiumFirst((p) => PREMIUM_PRESTATAIRES.has(p.id)));
+  ).sort(premiumFirst((p) => p.premium ?? PREMIUM_PRESTATAIRES.has(p.id)));
   const pagination = usePaginationListe(filtered);
-  const selected = PRESTATAIRES_SEARCH.find((p) => p.id === selectedId);
+  const selected = PRESTATAIRES_SEARCH_LISTE.find((p) => p.id === selectedId);
 
-  if (selected) return <PrestataireProfilDetail key={selected.id} p={selected} onBack={() => setSelectedId(null)} />;
+  if (selected) {
+    return (
+      <PrestataireProfilDetail
+        key={selected.id}
+        p={selected}
+        onBack={() => setSelectedId(null)}
+        onPropose={(id) => setListe((l) => (l || []).map((x) => (x.id === id ? { ...x, missionProposee: true } : x)))}
+      />
+    );
+  }
+  if (listeServeur === null) return <p className="py-10 text-center text-sm text-secondaire" role="status">Chargement…</p>;
 
   return (
     <div className="space-y-6">
@@ -5653,7 +5745,7 @@ function PrestatairesSearchScreen() {
           label="Disponibilité"
           actif={dispo}
           onChange={(v) => { setDispo(v); pagination.setPage(1); }}
-          options={DISPOS.map((d) => ({ id: d.id, label: `${d.label} (${PRESTATAIRES_SEARCH.filter(d.test).length})` }))}
+          options={DISPOS.map((d) => ({ id: d.id, label: `${d.label} (${PRESTATAIRES_SEARCH_LISTE.filter(d.test).length})` }))}
         />
         <CompteResultats n={filtered.length} nom="prestataire" />
       </div>
@@ -5677,22 +5769,6 @@ function PrestatairesSearchScreen() {
 
 /* ---------- Screen 18 : Profil Entreprise ---------- */
 
-const PROFIL_ENTREPRISE_INITIAL = {
-  nom: "Senegal Construction SARL",
-  secteurPrincipal: "BTP et construction",
-  ninea: "2938472 2G3",
-  rccm: "SN-DKR-2008-B-1120",
-  taille: "45-50 employés",
-  chiffreAffaires: "500 millions à 1 milliard de FCFA",
-  telephone: "+221 33 824 55 99",
-  email: "contact@senegalconstruct.sn",
-  siteWeb: "www.senegalconstruct.sn",
-  adresse: "Avenue Cheikh Anta Diop, Dakar",
-  fondee: "2008",
-  ville: "Dakar, Sénégal",
-  description: "Senegal Construction SARL est un acteur leader du BTP au Sénégal depuis plus de 15 ans. Nous intervenons sur des projets d’envergure nationale, résidentiels et industriels, en garantissant des standards de qualité et de sécurité internationaux. Notre force réside dans nos équipes locales hautement qualifiées.",
-  secteurs: ["BTP", "Électricité", "Plomberie", "Maçonnerie", "Métallerie"],
-};
 
 function EditableTags({ tags, onChange }) {
   const [input, setInput] = useState("");
@@ -5816,9 +5892,29 @@ function ProfilEntrepriseEdit({ profile, onSave, onCancel }) {
   );
 }
 
-function ProfilEntrepriseScreen({ offres, onNavigate }) {
-  const user = USER_BY_ESPACE.entreprise;
+function ProfilEntrepriseScreen({ offres, onNavigate, user = USER_BY_ESPACE.entreprise }) {
+  const serveur = React.useContext(ServeurContext);
   const [profile, setProfile] = useStore("profil-entreprise", PROFIL_ENTREPRISE_INITIAL);
+  const recruteur = profile.recruteur ?? RECRUTEUR_ENTREPRISE;
+
+  /* Avec le serveur : le nouveau logo (image choisie, en data URL) est réduit à 256 px et envoyé, puis le profil enregistré. */
+  async function enregistrer(v) {
+    if (!serveur) { setProfile(v); setEditing(false); notify("Profil de l’entreprise mis à jour."); return; }
+    const { recruteur: _r, chiffreAffaires: _c, fondee: _f, ville: _v, ...modif } = v;
+    if (typeof modif.logo === "string" && modif.logo.startsWith("data:")) {
+      let image;
+      try { image = await reduireImage(modif.logo); } catch { notify("Cette image ne peut pas être lue. Choisissez un fichier JPG ou PNG.", "info"); return; }
+      const r = await apiEnvoyerFichier("logo", image, `logo.${image.type === "image/png" ? "png" : "jpg"}`);
+      if (!r.ok) { notify(r.erreur || "Envoi du logo impossible pour le moment.", "info"); return; }
+      modif.logo = r.document.url;
+    }
+    if (!modif.logo) delete modif.logo;
+    const r = await apiModifierProfil(modif);
+    if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+    setProfile(r.profil);
+    setEditing(false);
+    notify("Profil de l’entreprise mis à jour.");
+  }
   const [candidats] = useStore("candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
   const [editing, setEditing] = useState(false);
   const completion = useCompletionEntreprise();
@@ -5830,7 +5926,7 @@ function ProfilEntrepriseScreen({ offres, onNavigate }) {
         <ProfilEntrepriseEdit
           profile={profile}
           onCancel={() => setEditing(false)}
-          onSave={(v) => { setProfile(v); setEditing(false); notify("Profil de l’entreprise mis à jour."); }}
+          onSave={enregistrer}
         />
       </div>
     );
@@ -5851,9 +5947,9 @@ function ProfilEntrepriseScreen({ offres, onNavigate }) {
           <App.Badge ton="marque" taille="moyen">{profile.secteurPrincipal}</App.Badge>
         </>}
         titre={profile.nom}
-        sousTitre={`${profile.taille} · fondée en ${profile.fondee}`}
+        sousTitre={[profile.taille, profile.fondee && `fondée en ${profile.fondee}`].filter(Boolean).join(" · ")}
         meta={<>
-          <MetaOffre icone={MapPin}>{profile.ville}</MetaOffre>
+          {profile.ville && <MetaOffre icone={MapPin}>{profile.ville}</MetaOffre>}
           <MetaOffre icone={Briefcase}>{actives.length} offre{actives.length > 1 ? "s" : ""} active{actives.length > 1 ? "s" : ""}</MetaOffre>
           {profile.siteWeb && <MetaOffre icone={Building2}>{profile.siteWeb}</MetaOffre>}
         </>}
@@ -5907,12 +6003,12 @@ function ProfilEntrepriseScreen({ offres, onNavigate }) {
               <AvatarListe nom={user.name} />
               <div className="min-w-0">
                 <p className="font-semibold text-principal">{user.name}</p>
-                <p className="text-sm text-discret">{RECRUTEUR_ENTREPRISE.fonction}</p>
+                <p className="text-sm text-discret">{recruteur.fonction}</p>
               </div>
             </div>
             <div className="divide-y divide-dashed divide-base">
-              <App.LigneInfo icone={Phone} libelle="Téléphone">{RECRUTEUR_ENTREPRISE.telephone}</App.LigneInfo>
-              <App.LigneInfo icone={Mail} libelle="E-mail">{RECRUTEUR_ENTREPRISE.email}</App.LigneInfo>
+              <App.LigneInfo icone={Phone} libelle="Téléphone">{recruteur.telephone}</App.LigneInfo>
+              <App.LigneInfo icone={Mail} libelle="E-mail">{recruteur.email}</App.LigneInfo>
             </div>
           </App.Carte>
           <ApercuFiche
@@ -5985,8 +6081,15 @@ function AdminInfoCard({ title, rows }) {
   );
 }
 
-function AdminEntityModule({ title, subtitle, columns, filters, initialData, searchKeys, renderDetail, exportExtra = [] }) {
-  const [data, setData] = useState(initialData);
+/* Liste de l’admin. Avec source ({ ressource: "utilisateurs", profil } | { ressource: "offres" } | { ressource: "candidatures" })
+   et le serveur : les lignes viennent de la base (/api/admin/…) et chaque modification y est enregistrée ; en cas d’échec,
+   la ligne revient à son état d’avant. Sans serveur (Storybook) ou sans source : données locales (initialData).
+   Les options d’un filtre peuvent être une fonction des lignes chargées. */
+function AdminEntityModule({ title, subtitle, columns, filters, initialData, searchKeys, renderDetail, exportExtra = [], source = null }) {
+  const viaServeur = !!React.useContext(ServeurContext) && !!source;
+  const [data, setData] = useState(viaServeur ? [] : initialData);
+  const [chargement, setChargement] = useState(viaServeur);
+  const [erreurChargement, setErreurChargement] = useState("");
   const [query, setQuery] = useState("");
   const [filterValues, setFilterValues] = useState(() => Object.fromEntries(filters.map((f) => [f.key, "all"])));
   const [page, setPage] = useState(1);
@@ -5994,12 +6097,40 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
 
   const selected = data.find((d) => d.id === selectedId);
 
+  useEffect(() => {
+    if (!viaServeur) return undefined;
+    let actif = true;
+    apiListeAdmin(source).then((r) => {
+      if (!actif) return;
+      if (r.ok) setData(r.lignes);
+      else setErreurChargement(r.erreur || "Chargement impossible pour le moment.");
+      setChargement(false);
+    });
+    return () => { actif = false; };
+  }, [viaServeur, source?.ressource, source?.profil]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function update(id, patch) {
+    const avant = data.find((d) => d.id === id);
     setData((list) => list.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+    if (!viaServeur) return;
+    apiModifierAdmin(source, id, patch).then((r) => {
+      if (r.ok) setData((list) => list.map((d) => (d.id === id ? r.ligne : d)));
+      else {
+        setData((list) => list.map((d) => (d.id === id ? avant : d)));
+        notify(r.erreur || "Modification impossible pour le moment.", "info");
+      }
+    });
   }
   function remove(id) {
+    const avant = data;
     setData((list) => list.filter((d) => d.id !== id));
     setSelectedId(null);
+    if (!viaServeur) return;
+    apiSupprimerAdmin(source, id).then((r) => {
+      if (r.ok) return;
+      setData(avant);
+      notify(r.erreur || "Suppression impossible pour le moment.", "info");
+    });
   }
 
   if (selected) {
@@ -6047,7 +6178,7 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
     <div>
       {subtitle && <p className="mb-6 text-sm text-secondaire">{subtitle}</p>}
 
-      <App.Carte titre={title} sousTitre={`${filtered.length} ${filtered.length > 1 ? "éléments" : "élément"}`} flush>
+      <App.Carte titre={title} sousTitre={chargement ? "Chargement…" : `${filtered.length} ${filtered.length > 1 ? "éléments" : "élément"}`} flush>
         <div className="flex flex-wrap items-center gap-3 px-6 pb-4 pt-2">
           <App.ChampRecherche
             variante="carre"
@@ -6064,12 +6195,12 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
               label={f.label}
               valeur={filterValues[f.key]}
               onChange={(v) => { setFilterValues((fv) => ({ ...fv, [f.key]: v })); setPage(1); }}
-              options={[{ id: "all", label: f.label }, ...f.options.map((o) => ({ id: o, label: o }))]}
+              options={[{ id: "all", label: f.label }, ...(typeof f.options === "function" ? f.options(data) : f.options).map((o) => ({ id: o, label: o }))]}
             />
           ))}
           <ExportAdmin titre={title} colonnes={colonnesExport} lignes={filtered} filtres={filtresActifs} className="ml-auto" />
         </div>
-        <App.Tableau colonnes={colonnes} lignes={paged} onLigne={(row) => setSelectedId(row.id)} vide="Aucun résultat pour cette recherche." legende={title} className="px-6" />
+        <App.Tableau colonnes={colonnes} lignes={paged} onLigne={(row) => setSelectedId(row.id)} vide={chargement ? "Chargement…" : erreurChargement || (data.length === 0 ? "Aucun compte pour le moment." : "Aucun résultat pour cette recherche.")} legende={title} className="px-6" />
         <div className="px-6 py-4">
           <App.PaginationApp page={page} total={filtered.length} parPage={ADMIN_PAGE_SIZE} onChange={setPage} />
         </div>
@@ -6244,17 +6375,6 @@ function AdminDashboardScreen({ onNavigate, todos }) {
 
 /* ---------- Chercheurs (Admin) ---------- */
 
-const CHERCHEURS_ADMIN_INITIAL = [
-  { id: "ch1", nom: "Moussa Diop", photo: "/images/plateforme/portraits/moussa-diop.jpg", metier: "Électricien bâtiment", ville: "Dakar", date: "12 juin 2025", statut: "Actif", email: "moussa.diop@email.sn", telephone: "+221 77 123 45 67", naissance: "15 mars 1992", genre: "Homme", experience: "8 ans d’expérience", competences: ["Normes NF C 15-100", "Lecture de plans", "Management d’équipe", "Habilitation B2V"], inscritLe: "12 juin 2025", derniereConnexion: "25 août 2026", candidatures: [{ title: "Chef d’équipe électricité", sub: "Senegal Construction", badge: "En cours" }, { title: "Technicien maintenance", sub: "Dakar Services", badge: "Retenu" }, { title: "Électricien chantier", sub: "Mbour Construction", badge: "Rejeté" }], formations: [{ title: "Sécurité électrique", badge: "Certifié" }, { title: "Lecture de plans BTP", badge: "En cours d’apprentissage" }] },
-  { id: "ch2", nom: "Fatou Sarr", photo: "/images/plateforme/portraits/fatou-sarr.jpg", metier: "Plombière sanitaire", ville: "Thiès", date: "14 août 2025", statut: "En attente", email: "fatou.sarr@email.sn", telephone: "+221 76 234 56 78", naissance: "2 juillet 1995", genre: "Femme", experience: "5 ans d’expérience", competences: ["Plomberie sanitaire", "Diagnostic de panne"], inscritLe: "14 août 2025", derniereConnexion: "20 août 2026", candidatures: [{ title: "Plombier qualifié", sub: "Diallo & Fils", badge: "En cours" }], formations: [] },
-  { id: "ch3", nom: "Ibrahima Diallo", photo: "/images/plateforme/portraits/ibrahima-diallo.jpg", metier: "Soudeur industriel", ville: "Saint-Louis", date: "20 septembre 2025", statut: "Actif", email: "ibrahima.diallo@email.sn", telephone: "+221 78 345 67 89", naissance: "22 novembre 1990", genre: "Homme", experience: "6 ans d’expérience", competences: ["Soudure TIG", "Soudure MIG"], inscritLe: "20 septembre 2025", derniereConnexion: "23 août 2026", candidatures: [{ title: "Technicien maintenance", sub: "Dakar Services Pro", badge: "Retenu" }], formations: [{ title: "Soudure TIG-MIG", badge: "Certifié" }] },
-  { id: "ch4", nom: "Aminata Ndiaye", photo: "/images/plateforme/portraits/aminata-ndiaye.jpg", metier: "Couturière", ville: "Dakar", date: "3 novembre 2025", statut: "Vérifié", email: "aminata.ndiaye@email.sn", telephone: "+221 77 456 78 90", naissance: "10 janvier 1988", genre: "Femme", experience: "10 ans d’expérience", competences: ["Couture sur mesure", "Gestion d’atelier"], inscritLe: "3 novembre 2025", derniereConnexion: "22 août 2026", candidatures: [{ title: "Couturière atelier", sub: "Atelier Couture", badge: "Rejeté" }], formations: [] },
-  { id: "ch5", nom: "Ousmane Ba", photo: "/images/plateforme/portraits/ousmane-ba.jpg", metier: "Menuisier ébéniste", ville: "Kaolack", date: "18 janvier 2026", statut: "Suspendu", email: "ousmane.ba@email.sn", telephone: "+221 76 567 89 01", naissance: "5 mai 1993", genre: "Homme", experience: "4 ans d’expérience", competences: ["Menuiserie", "Ébénisterie"], inscritLe: "18 janvier 2026", derniereConnexion: "10 juin 2026", candidatures: [{ title: "Menuisier ébéniste", sub: "Ndiaye Menuiserie", badge: "En cours" }], formations: [] },
-  { id: "ch6", nom: "Mariama Tall", photo: "/images/plateforme/portraits/mariama-tall.jpg", metier: "Carreleur", ville: "Rufisque", date: "25 mars 2026", statut: "Actif", email: "mariama.tall@email.sn", telephone: "+221 78 678 90 12", naissance: "18 septembre 1994", genre: "Femme", experience: "4 ans d’expérience", competences: ["Pose de carrelage", "Finitions"], inscritLe: "25 mars 2026", derniereConnexion: "21 août 2026", candidatures: [{ title: "Carreleur intérieur", sub: "Senegal Construction", badge: "Nouveau" }], formations: [] },
-  { id: "ch7", nom: "Abdoulaye Sow", photo: "/images/plateforme/portraits/abdoulaye-sow.jpg", metier: "Peintre bâtiment", ville: "Ziguinchor", date: "10 mai 2026", statut: "Nouveau", email: "abdoulaye.sow@email.sn", telephone: "+221 77 789 01 23", naissance: "30 décembre 1996", genre: "Homme", experience: "3 ans d’expérience", competences: ["Peinture intérieure/extérieure", "Enduits"], inscritLe: "10 mai 2026", derniereConnexion: "19 août 2026", candidatures: [{ title: "Peintre bâtiment", sub: "Rufisque Bâtiment", badge: "En cours" }], formations: [] },
-  { id: "ch8", nom: "Aissatou Gueye", photo: "/images/plateforme/portraits/aissatou-gueye.jpg", metier: "Électricienne", ville: "Mbour", date: "2 juillet 2026", statut: "En attente", email: "aissatou.gueye@email.sn", telephone: "+221 76 890 12 34", naissance: "14 février 1991", genre: "Femme", experience: "7 ans d’expérience", competences: ["Normes NF C 15-100", "Management d’équipe", "Habilitation B2V"], inscritLe: "2 juillet 2026", derniereConnexion: "24 août 2026", candidatures: [{ title: "Électricien chantier", sub: "Thiès Électrique", badge: "Nouveau" }], formations: [] },
-];
-
 function ChercheursAdminDetail(row, { onBack, update, remove }) {
   return (
     <div>
@@ -6300,6 +6420,7 @@ function ChercheursAdminScreen() {
       title="Chercheurs d’emploi"
       subtitle="Gérez et suivez les profils des chercheurs d’emploi inscrits sur LIGGEEY."
       initialData={CHERCHEURS_ADMIN_INITIAL}
+      source={{ ressource: "utilisateurs", profil: "chercheur" }}
       searchKeys={["nom", "metier", "ville"]}
       filters={[
         { key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v },
@@ -6319,17 +6440,6 @@ function ChercheursAdminScreen() {
 }
 
 /* ---------- Prestataires (Admin) ---------- */
-
-const PRESTATAIRES_ADMIN_INITIAL = [
-  { id: "pa1", nom: "Cheikh Fall", photo: "/images/plateforme/portraits/cheikh-fall.jpg", metier: "Électricité générale", ville: "Dakar", missions: 47, note: 4.8, statut: "Vérifié", telephone: "+221 76 543 21 09", email: "cheikh.fall@email.sn", ninea: "12345678", anneesActivite: "12 ans", competences: ["Installation électrique", "Dépannage", "Câblage industriel"], inscritLe: "18 février 2026", derniereConnexion: "24 août 2026", missionsRecentes: [{ title: "Installation de tableau de bord", sub: "Senegal Construction", badge: "Terminée" }, { title: "Dépannage réseau triphasé", sub: "Particulier (Plateau)", badge: "En cours" }, { title: "Rénovation électrique complète", sub: "Thiès Électrique", badge: "Terminée" }], avis: [{ title: "Alassane Diop", sub: "Travail très soigné, ponctuel et respectueux des normes.", value: "★ 5,0" }, { title: "Mariama Ndiaye", sub: "Installation rapide et efficace de nos nouveaux luminaires.", value: "★ 4,5" }] },
-  { id: "pa2", nom: "Awa Diallo", photo: "/images/plateforme/portraits/awa-diallo.jpg", metier: "Plomberie", ville: "Thiès", missions: 32, note: 4.6, statut: "Actif", telephone: "+221 77 123 98 76", email: "awa.diallo@email.sn", ninea: "23456789", anneesActivite: "6 ans", competences: ["Plomberie sanitaire"], inscritLe: "10 mars 2026", derniereConnexion: "20 août 2026", missionsRecentes: [{ title: "Installation sanitaire", sub: "Particulier", badge: "Terminée" }], avis: [{ title: "Cheikh Ba", sub: "Très efficace.", value: "★ 5,0" }] },
-  { id: "pa3", nom: "Mamadou Sy", photo: "/images/plateforme/portraits/mamadou-sy.jpg", metier: "Maçonnerie", ville: "Dakar", missions: 65, note: 4.9, statut: "Vérifié", telephone: "+221 78 234 56 78", email: "mamadou.sy@email.sn", ninea: "34567890", anneesActivite: "15 ans", competences: ["Maçonnerie générale", "Fondations"], inscritLe: "5 janvier 2026", derniereConnexion: "25 août 2026", missionsRecentes: [{ title: "Construction villa", sub: "Modou Fall", badge: "En cours" }], avis: [{ title: "Awa Ndiaye", sub: "Excellent maçon.", value: "★ 5,0" }] },
-  { id: "pa4", nom: "Ndèye Fatou Mbaye", photo: "/images/plateforme/portraits/ndeye-fatou-mbaye.jpg", metier: "Couture/Textile", ville: "Kaolack", missions: 28, note: 4.7, statut: "Actif", telephone: "+221 76 345 67 89", email: "ndeye.mbaye@email.sn", ninea: "45678901", anneesActivite: "9 ans", competences: ["Couture sur mesure"], inscritLe: "12 février 2026", derniereConnexion: "18 août 2026", missionsRecentes: [], avis: [] },
-  { id: "pa5", nom: "Alioune Ndiaye", photo: "/images/plateforme/portraits/alioune-ndiaye.jpg", metier: "Menuiserie", ville: "Saint-Louis", missions: 41, note: 4.5, statut: "En attente", telephone: "+221 77 456 78 90", email: "alioune.ndiaye@email.sn", ninea: "56789012", anneesActivite: "10 ans", competences: ["Menuiserie", "Ébénisterie"], inscritLe: "20 avril 2026", derniereConnexion: "15 août 2026", missionsRecentes: [], avis: [] },
-  { id: "pa6", nom: "Sokhna Dieng", photo: "/images/plateforme/portraits/sokhna-dieng.jpg", metier: "Peinture", ville: "Dakar", missions: 19, note: 4.3, statut: "Nouveau", telephone: "+221 78 567 89 01", email: "sokhna.dieng@email.sn", ninea: "67890123", anneesActivite: "3 ans", competences: ["Peinture intérieure"], inscritLe: "1er juillet 2026", derniereConnexion: "22 août 2026", missionsRecentes: [], avis: [] },
-  { id: "pa7", nom: "Babacar Faye", photo: "/images/plateforme/portraits/babacar-faye.jpg", metier: "Carrelage", ville: "Rufisque", missions: 53, note: 4.8, statut: "Vérifié", telephone: "+221 76 678 90 12", email: "babacar.faye@email.sn", ninea: "78901234", anneesActivite: "11 ans", competences: ["Pose de carrelage"], inscritLe: "15 janvier 2026", derniereConnexion: "23 août 2026", missionsRecentes: [], avis: [] },
-  { id: "pa8", nom: "Khady Thiam", photo: "/images/plateforme/portraits/khady-thiam.jpg", metier: "Électricité", ville: "Mbour", missions: 22, note: 4.4, statut: "Suspendu", telephone: "+221 77 789 01 23", email: "khady.thiam@email.sn", ninea: "89012345", anneesActivite: "5 ans", competences: ["Électricité domestique"], inscritLe: "8 mars 2026", derniereConnexion: "1er juillet 2026", missionsRecentes: [], avis: [] },
-];
 
 function PrestatairesAdminDetail(row, { onBack, update, remove }) {
   return (
@@ -6376,6 +6486,7 @@ function PrestatairesAdminScreen() {
       title="Prestataires"
       subtitle="Gérez et suivez les prestataires de services inscrits sur LIGGEEY."
       initialData={PRESTATAIRES_ADMIN_INITIAL}
+      source={{ ressource: "utilisateurs", profil: "prestataire" }}
       searchKeys={["nom", "metier", "ville"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "prestataire") === v }]}
       columns={[
@@ -6393,17 +6504,6 @@ function PrestatairesAdminScreen() {
 }
 
 /* ---------- Entreprises (Admin) ---------- */
-
-const ENTREPRISES_ADMIN_INITIAL = [
-  { id: "ea1", nom: "Senegal Construction SARL", secteur: "BTP", ville: "Dakar", offresActives: 12, employes: "45-50 emp.", statut: "Actif", ninea: "2938472 2G3", rccm: "SN-DKR-2008-B-1120", telephone: "+221 33 821 45 67", email: "contact@senegalconstruct.sn", siteWeb: "www.senegalconstruct.sn", secteurs: ["BTP", "Électricité", "Plomberie", "Maçonnerie"], inscritLe: "10 janvier 2026", derniereActivite: "26 août 2026", offresListe: [{ title: "Chef d’équipe électricité", value: "5 candidatures" }, { title: "Maçon qualifié", value: "12 candidatures" }, { title: "Plombier chantier", value: "3 candidatures" }], recrutements: [{ title: "Moussa Diop", sub: "Embauché le 20 août 2026" }, { title: "Fatou Sarr", sub: "Embauchée le 15 juillet 2026" }] },
-  { id: "ea2", nom: "Thiès Électrique", secteur: "Électricité", ville: "Thiès", offresActives: 5, employes: "15-20 emp.", statut: "Vérifié", ninea: "1122334 4G5", rccm: "SN-THS-2015-B-0234", telephone: "+221 33 951 23 45", email: "contact@thieselectrique.sn", siteWeb: "www.thieselectrique.sn", secteurs: ["Électricité"], inscritLe: "22 mai 2025", derniereActivite: "20 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea3", nom: "Diallo & Fils Plomberie", secteur: "Plomberie", ville: "Saint-Louis", offresActives: 3, employes: "8-10 emp.", statut: "Actif", ninea: "5566778 8G9", rccm: "SN-STL-2012-B-0456", telephone: "+221 33 961 34 56", email: "contact@dialloplomberie.sn", siteWeb: "", secteurs: ["Plomberie"], inscritLe: "14 mars 2024", derniereActivite: "18 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea4", nom: "Ndiaye Menuiserie", secteur: "Menuiserie", ville: "Kaolack", offresActives: 7, employes: "20-25 emp.", statut: "En attente", ninea: "9900112 2G3", rccm: "SN-KLK-2018-B-0678", telephone: "+221 33 941 45 67", email: "contact@ndiayemenuiserie.sn", siteWeb: "", secteurs: ["Menuiserie"], inscritLe: "5 juin 2026", derniereActivite: "10 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea5", nom: "Dakar Services Pro", secteur: "Multi-services", ville: "Dakar", offresActives: 15, employes: "100+ emp.", statut: "Vérifié", ninea: "3344556 6G7", rccm: "SN-DKR-2010-B-0890", telephone: "+221 33 823 56 78", email: "contact@dakarservicespro.sn", siteWeb: "www.dakarservicespro.sn", secteurs: ["Multi-services"], inscritLe: "1er février 2024", derniereActivite: "26 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea6", nom: "Mbour Construction", secteur: "BTP", ville: "Mbour", offresActives: 4, employes: "30-35 emp.", statut: "Nouveau", ninea: "7788990 0G1", rccm: "SN-MBR-2023-B-0123", telephone: "+221 33 957 67 89", email: "contact@mbourconstruction.sn", siteWeb: "", secteurs: ["BTP"], inscritLe: "15 juillet 2026", derniereActivite: "24 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea7", nom: "Atelier Couture Nationale", secteur: "Textile", ville: "Dakar", offresActives: 6, employes: "12-15 emp.", statut: "Actif", ninea: "1234567 8G9", rccm: "SN-DKR-2016-B-0345", telephone: "+221 33 825 78 90", email: "contact@ateliercouture.sn", siteWeb: "", secteurs: ["Textile"], inscritLe: "10 septembre 2025", derniereActivite: "19 août 2026", offresListe: [], recrutements: [] },
-  { id: "ea8", nom: "Rufisque Bâtiment", secteur: "BTP", ville: "Rufisque", offresActives: 8, employes: "25-30 emp.", statut: "Suspendu", ninea: "2233445 5G6", rccm: "SN-RFQ-2014-B-0567", telephone: "+221 33 836 89 01", email: "contact@rufisquebatiment.sn", siteWeb: "", secteurs: ["BTP"], inscritLe: "18 novembre 2024", derniereActivite: "2 juillet 2026", offresListe: [], recrutements: [] },
-];
 
 function EntreprisesAdminDetail(row, { onBack, update, remove }) {
   return (
@@ -6451,6 +6551,7 @@ function EntreprisesAdminScreen() {
       title="Entreprises"
       subtitle="Gérez et suivez les entreprises et recruteurs inscrits sur LIGGEEY."
       initialData={ENTREPRISES_ADMIN_INITIAL}
+      source={{ ressource: "utilisateurs", profil: "entreprise" }}
       searchKeys={["nom", "secteur", "ville"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Sans formule", "Entreprise"], matcher: (r, v) => adminTier(r.nom, "entreprise") === v }]}
       columns={[
@@ -6468,17 +6569,6 @@ function EntreprisesAdminScreen() {
 }
 
 /* ---------- Offres (Admin) ---------- */
-
-const OFFRES_ADMIN_INITIAL = [
-  { id: "oa1", titre: "Chef d’équipe électricité", entreprise: "Senegal Construction SARL", secteur: "BTP et construction", candidatures: 5, date: "15 juillet 2026", statut: "Active", localisation: "Dakar, Plateau", contrat: "CDI", experience: "5+ ans", salaire: "350 000 - 450 000 FCFA/mois", description: "Nous recherchons un Chef d’équipe électricité expérimenté pour superviser nos chantiers de construction résidentiels et tertiaires à Dakar. Vous serez responsable de la gestion d’une équipe d’électriciens, de la planification des travaux et du respect rigoureux des consignes de sécurité sur le terrain.", competences: ["Normes NF C 15-100", "Management d’équipe", "Lecture de plans", "Câblage industriel"], publieeLe: "15 juillet 2026", expireLe: "15 septembre 2026", candidatsRecents: [{ title: "Moussa Diop", sub: "Électricien bâtiment", badge: "En cours" }, { title: "Fatou Sarr", sub: "Plombière sanitaire", badge: "Retenu" }, { title: "Ibrahima Diallo", sub: "Soudeur industriel", badge: "Rejeté" }] },
-  { id: "oa2", titre: "Plombier qualifié", entreprise: "Diallo & Fils", secteur: "Plomberie", candidatures: 8, date: "10 juillet 2026", statut: "Active", localisation: "Saint-Louis", contrat: "CDD", experience: "2-5 ans", salaire: "200 000 - 250 000 FCFA/mois", description: "Poste de plombier qualifié pour l’entretien et l’installation de systèmes sanitaires.", competences: ["Plomberie sanitaire"], publieeLe: "10 juillet 2026", expireLe: "10 septembre 2026", candidatsRecents: [] },
-  { id: "oa3", titre: "Menuisier ébéniste", entreprise: "Ndiaye Menuiserie", secteur: "Menuiserie", candidatures: 12, date: "5 juillet 2026", statut: "Active", localisation: "Kaolack", contrat: "CDI", experience: "5+ ans", salaire: "280 000 - 320 000 FCFA/mois", description: "Fabrication de mobilier sur mesure.", competences: ["Menuiserie", "Ébénisterie"], publieeLe: "5 juillet 2026", expireLe: "5 septembre 2026", candidatsRecents: [] },
-  { id: "oa4", titre: "Technicien maintenance", entreprise: "Dakar Services Pro", secteur: "Multi-services", candidatures: 3, date: "1er juillet 2026", statut: "En vérification", localisation: "Dakar", contrat: "CDI", experience: "3-5 ans", salaire: "250 000 FCFA/mois", description: "Maintenance générale de bâtiments tertiaires.", competences: ["Maintenance générale"], publieeLe: "1er juillet 2026", expireLe: "1er septembre 2026", candidatsRecents: [] },
-  { id: "oa5", titre: "Maçon qualifié", entreprise: "Mbour Construction", secteur: "BTP", candidatures: 15, date: "25 juin 2026", statut: "Active", localisation: "Mbour", contrat: "CDD", experience: "3-8 ans", salaire: "250 000 - 300 000 FCFA/mois", description: "Travaux de maçonnerie générale sur chantiers résidentiels.", competences: ["Maçonnerie", "Fondations"], publieeLe: "25 juin 2026", expireLe: "25 août 2026", candidatsRecents: [] },
-  { id: "oa6", titre: "Électricien chantier", entreprise: "Thiès Électrique", secteur: "Électricité", candidatures: 0, date: "20 juin 2026", statut: "Expirée", localisation: "Thiès", contrat: "CDD", experience: "1-3 ans", salaire: "180 000 FCFA/mois", description: "Installation électrique sur chantier.", competences: ["Électricité de base"], publieeLe: "20 juin 2026", expireLe: "20 août 2026", candidatsRecents: [] },
-  { id: "oa7", titre: "Peintre bâtiment", entreprise: "Rufisque Bâtiment", secteur: "BTP", candidatures: 7, date: "15 juin 2026", statut: "Suspendue", localisation: "Rufisque", contrat: "CDD", experience: "1-3 ans", salaire: "180 000 - 220 000 FCFA/mois", description: "Travaux de peinture sur chantiers résidentiels.", competences: ["Peinture", "Enduits"], publieeLe: "15 juin 2026", expireLe: "15 août 2026", candidatsRecents: [] },
-  { id: "oa8", titre: "Carreleur intérieur", entreprise: "Senegal Construction", secteur: "BTP", candidatures: 4, date: "10 juin 2026", statut: "Active", localisation: "Dakar", contrat: "CDD", experience: "2-4 ans", salaire: "230 000 FCFA/mois", description: "Pose de carrelage sur chantiers résidentiels.", competences: ["Pose de carrelage"], publieeLe: "10 juin 2026", expireLe: "10 août 2026", candidatsRecents: [] },
-];
 
 function OffresAdminDetail(row, { onBack, update, remove }) {
   return (
@@ -6618,14 +6708,22 @@ function OffreAVerifierCard({ offre, entreprise, onDecide }) {
 }
 
 /* Offres créées par les entreprises : vérifiées par l’admin avant d’être visibles des candidats. */
-function VerificationOffresAdmin({ offres, setOffres, entreprise }) {
+/* Offres à vérifier. Avec le serveur : toutes les entreprises (o.entreprise), décision enregistrée par l’API ;
+   onDecision prévient l’écran pour recharger la liste complète. */
+function VerificationOffresAdmin({ offres, setOffres, entreprise, onDecision }) {
+  const serveur = React.useContext(ServeurContext);
   const aVerifier = offres.filter((o) => o.statut === "En vérification");
   const traitees = offres.filter((o) => o.decision);
 
   function decide(o, statut, motif) {
     const le = dateFr(demoNow());
     setOffres((l) => l.map((x) => (x.id === o.id ? { ...x, statut, motifRefus: motif || null, decision: { statut, le, motif: motif || null } } : x)));
-    notify(statut === "Active" ? `Offre « ${o.titre} » validée : elle est maintenant visible des candidats.` : `Offre « ${o.titre} » refusée. L’entreprise est prévenue.`, statut === "Active" ? "success" : "info");
+    const message = () => notify(statut === "Active" ? `Offre « ${o.titre} » validée : elle est maintenant visible des candidats.` : `Offre « ${o.titre} » refusée. L’entreprise est prévenue.`, statut === "Active" ? "success" : "info");
+    if (!serveur) { message(); return; }
+    apiDeciderOffre(o.id, statut, motif).then((r) => {
+      if (r.ok) { setOffres((l) => l.map((x) => (x.id === o.id ? r.offre : x))); message(); onDecision?.(); }
+      else { setOffres((l) => l.map((x) => (x.id === o.id ? o : x))); notify(r.erreur || "Décision impossible pour le moment.", "info"); }
+    });
   }
 
   return (
@@ -6650,14 +6748,14 @@ function VerificationOffresAdmin({ offres, setOffres, entreprise }) {
         {aVerifier.length === 0 && (
           <div className="rounded-lg border border-base bg-surface p-6 text-sm text-secondaire">Aucune offre en attente. Les nouvelles offres des entreprises apparaîtront ici avant leur publication.</div>
         )}
-        {aVerifier.map((o) => <OffreAVerifierCard key={o.id} offre={o} entreprise={entreprise} onDecide={(statut, motif) => decide(o, statut, motif)} />)}
+        {aVerifier.map((o) => <OffreAVerifierCard key={o.id} offre={o} entreprise={o.entreprise || entreprise} onDecide={(statut, motif) => decide(o, statut, motif)} />)}
       </div>
       {traitees.length > 0 && (<>
         <h3 className="mb-2 mt-6 text-sm font-semibold text-principal">Vérifiées récemment</h3>
         <div className="flex flex-col gap-2">
           {traitees.map((o) => (
             <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-base bg-surface px-4 py-3">
-              <span className="text-sm text-principal">{o.titre} · {entreprise}<span className="text-discret"> · le {o.decision.le}{o.decision.motif ? ` · ${o.decision.motif}` : ""}</span></span>
+              <span className="text-sm text-principal">{o.titre} · {o.entreprise || entreprise}<span className="text-discret"> · le {o.decision.le}{o.decision.motif ? ` · ${o.decision.motif}` : ""}</span></span>
               <StatusBadge status={o.decision.statut === "Active" ? "Validé" : "Refusé"} />
             </div>
           ))}
@@ -6668,23 +6766,26 @@ function VerificationOffresAdmin({ offres, setOffres, entreprise }) {
 }
 
 function OffresAdminScreen({ offresEntreprise, setOffresEntreprise }) {
+  const [version, setVersion] = useState(0); // après une décision, la liste complète est rechargée
   return (
     <>
     {/* Phrase d’introduction en tête de page, comme sur les autres écrans, avant le bloc « Offres à vérifier » */}
     <p className="mb-6 text-sm text-secondaire">Gérez toutes les offres d’emploi publiées sur la plateforme LIGGEEY.</p>
-    {offresEntreprise && <VerificationOffresAdmin offres={offresEntreprise} setOffres={setOffresEntreprise} entreprise={ENTREPRISE_DEMO_NOM} />}
+    {offresEntreprise && <VerificationOffresAdmin offres={offresEntreprise} setOffres={setOffresEntreprise} entreprise={ENTREPRISE_DEMO_NOM} onDecision={() => setVersion((v) => v + 1)} />}
     <AdminEntityModule
+      key={version}
       title="Offres d’emploi"
       initialData={OFFRES_ADMIN_INITIAL}
+      source={{ ressource: "offres" }}
       searchKeys={["titre", "entreprise", "secteur"]}
       filters={[
-        { key: "statut", label: "Tous les statuts", options: ["Active", "En vérification", "Expirée", "Suspendue"], matcher: (r, v) => r.statut === v },
-        { key: "secteur", label: "Tous les secteurs", options: Array.from(new Set(OFFRES_ADMIN_INITIAL.map((o) => o.secteur))), matcher: (r, v) => r.secteur === v },
+        { key: "statut", label: "Tous les statuts", options: (lignes) => Array.from(new Set(lignes.map((o) => o.statut))), matcher: (r, v) => r.statut === v },
+        { key: "secteur", label: "Tous les secteurs", options: (lignes) => Array.from(new Set(lignes.map((o) => o.secteur))), matcher: (r, v) => r.secteur === v },
       ]}
       columns={[
         { key: "titre", label: "Offre", flex: 2, render: (r) => <IdentityCell nom={r.titre} sub={r.entreprise} />, exportSub: { label: "Entreprise", key: "entreprise" } },
         { key: "secteur", label: "Secteur", flex: 1 },
-        { key: "candidatures", label: "Candidatures", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.candidatures} candidatures</span> },
+        { key: "candidatures", label: "Candidatures", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.candidatures} candidature{r.candidatures > 1 ? "s" : ""}</span> },
         { key: "date", label: "Date de publication", flex: 1 },
         { key: "statut", label: "Statut", flex: 1, render: (r) => <StatusBadge status={r.statut} /> },
       ]}
@@ -6777,17 +6878,6 @@ function FormationsAdminScreen() {
 
 /* ---------- Mentorat (Admin) ---------- */
 
-const MENTORAT_ADMIN_INITIAL = [
-  { id: "ma1", nom: "Cheikh Fall", photo: "/images/plateforme/portraits/cheikh-fall.jpg", metier: "Électricien", mentoresActifs: 3, specialite: "Électricité générale", note: 4.9, statut: "Actif", telephone: "+221 77 654 32 10", email: "cheikh.fall@email.sn", experience: "12 ans d’expérience", ninea: "1234567 2G3", competences: ["Installation électrique", "Dépannage rapide", "Câblage industriel"], certifications: [{ title: "Habilitation électrique B2V", badge: "Validé" }, { title: "Sécurité sur chantier BTP", badge: "Validé" }], totalAccompagnes: 5, membresActuels: [{ title: "Moussa Diop", sub: "Depuis le 1er juin 2026", badge: "Mentoré" }, { title: "Abdoulaye Sow", sub: "Depuis le 15 juillet 2026", badge: "Mentoré" }, { title: "Aissatou Gueye", sub: "Depuis le 1er août 2026", badge: "Mentoré" }] },
-  { id: "ma2", nom: "Mamadou Sy", photo: "/images/plateforme/portraits/mamadou-sy.jpg", metier: "Maçon", mentoresActifs: 5, specialite: "Maçonnerie", note: 4.8, statut: "Actif", telephone: "+221 78 765 43 21", email: "mamadou.sy@email.sn", experience: "15 ans d’expérience", ninea: "2345678 3G4", competences: ["Maçonnerie générale"], certifications: [], totalAccompagnes: 8, membresActuels: [] },
-  { id: "ma3", nom: "Awa Diallo", photo: "/images/plateforme/portraits/awa-diallo.jpg", metier: "Plombière", mentoresActifs: 2, specialite: "Plomberie", note: 4.7, statut: "Actif", telephone: "+221 76 876 54 32", email: "awa.diallo@email.sn", experience: "9 ans d’expérience", ninea: "3456789 4G5", competences: ["Plomberie sanitaire"], certifications: [], totalAccompagnes: 4, membresActuels: [] },
-  { id: "ma4", nom: "Babacar Faye", photo: "/images/plateforme/portraits/babacar-faye.jpg", metier: "Carreleur", mentoresActifs: 4, specialite: "Carrelage", note: 4.6, statut: "Actif", telephone: "+221 77 987 65 43", email: "babacar.faye@email.sn", experience: "11 ans d’expérience", ninea: "4567890 5G6", competences: ["Pose de carrelage"], certifications: [], totalAccompagnes: 6, membresActuels: [] },
-  { id: "ma5", nom: "Ndèye Mbaye", photo: "/images/plateforme/portraits/ndeye-mbaye.jpg", metier: "Couturière", mentoresActifs: 1, specialite: "Couture", note: 4.5, statut: "En attente", telephone: "+221 78 098 76 54", email: "ndeye.mbaye@email.sn", experience: "9 ans d’expérience", ninea: "5678901 6G7", competences: ["Couture sur mesure"], certifications: [], totalAccompagnes: 1, membresActuels: [] },
-  { id: "ma6", nom: "Alioune Ndiaye", photo: "/images/plateforme/portraits/alioune-ndiaye.jpg", metier: "Menuisier", mentoresActifs: 3, specialite: "Menuiserie", note: 4.4, statut: "Inactif", telephone: "+221 76 109 87 65", email: "alioune.ndiaye@email.sn", experience: "10 ans d’expérience", ninea: "6789012 7G8", competences: ["Menuiserie"], certifications: [], totalAccompagnes: 5, membresActuels: [] },
-  { id: "ma7", nom: "Sokhna Dieng", photo: "/images/plateforme/portraits/sokhna-dieng.jpg", metier: "Peintre", mentoresActifs: 2, specialite: "Peinture", note: 4.3, statut: "Actif", telephone: "+221 77 210 98 76", email: "sokhna.dieng@email.sn", experience: "3 ans d’expérience", ninea: "7890123 8G9", competences: ["Peinture intérieure"], certifications: [], totalAccompagnes: 2, membresActuels: [] },
-  { id: "ma8", nom: "Khady Thiam", photo: "/images/plateforme/portraits/khady-thiam.jpg", metier: "Électricienne", mentoresActifs: 0, specialite: "Électricité", note: 0, statut: "En attente", telephone: "+221 78 321 09 87", email: "khady.thiam@email.sn", experience: "5 ans d’expérience", ninea: "8901234 9G0", competences: ["Électricité domestique"], certifications: [], totalAccompagnes: 0, membresActuels: [] },
-];
-
 function MentoratAdminDetail(row, { onBack, update, remove }) {
   return (
     <div>
@@ -6841,6 +6931,7 @@ function MentoratAdminScreen() {
       title="Mentorat"
       subtitle="Gérez les mentors et relations de mentorat sur LIGGEEY."
       initialData={MENTORAT_ADMIN_INITIAL}
+      source={{ ressource: "utilisateurs", profil: "mentor" }}
       searchKeys={["nom", "metier", "specialite"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Inactif"], matcher: (r, v) => r.statut === v }]}
       columns={[
@@ -6858,16 +6949,6 @@ function MentoratAdminScreen() {
 
 /* ---------- Services (Admin) ---------- */
 
-const SERVICES_ADMIN_INITIAL = [
-  { id: "sa1", prestataire: "Moussa Diop", service: "Plomberie générale", categorie: "Plomberie", tarif: "15 000 FCFA/h", statut: "Actif", date: "12 avril 2026", metier: "Plombier qualifié", experience: "5 ans d’expérience", description: "Service complet d’installation, de réparation et de dépannage de plomberie générale. Intervention sur fuites d’eau, débouchage de canalisations, pose de sanitaires, chauffe-eau et raccordements divers. Travail soigné et respect des normes de sécurité.", tarifHoraire: "15 000 FCFA / heure", forfaitInstallation: "45 000 FCFA", zones: ["Dakar Ville", "Pikine", "Guédiawaye", "Rufisque"], devisRecus: 47, missionsTerminees: 38, note: 4.5, avis: [{ title: "Amadou Bamba", sub: "Intervention rapide pour une fuite d’eau urgente. Très professionnel !", value: "5/5" }, { title: "Khady Sy", sub: "Installation propre du nouveau lavabo. Service fiable et courtois.", value: "4/5" }] },
-  { id: "sa2", prestataire: "Fatou Cissé", service: "Couture traditionnelle", categorie: "Couture", tarif: "25 000 FCFA/forfait", statut: "Actif", date: "8 avril 2026", metier: "Couturière", experience: "10 ans d’expérience", description: "Confection de vêtements traditionnels sur mesure.", tarifHoraire: "—", forfaitInstallation: "25 000 FCFA / pièce", zones: ["Dakar"], devisRecus: 30, missionsTerminees: 25, note: 4.7, avis: [] },
-  { id: "sa3", prestataire: "Ibrahima Diallo", service: "Installation & dépannage électrique", categorie: "Électricité", tarif: "12 000 FCFA/h", statut: "En pause", date: "5 avril 2026", metier: "Électricien", experience: "6 ans d’expérience", description: "Installation et dépannage électrique résidentiel.", tarifHoraire: "12 000 FCFA / heure", forfaitInstallation: "—", zones: ["Saint-Louis"], devisRecus: 20, missionsTerminees: 15, note: 4.6, avis: [] },
-  { id: "sa4", prestataire: "Amadou Sow", service: "Rénovation de maison", categorie: "Maçonnerie", tarif: "35 000 FCFA/jour", statut: "Actif", date: "30 mars 2026", metier: "Maçon", experience: "8 ans d’expérience", description: "Travaux de rénovation complète de maisons.", tarifHoraire: "—", forfaitInstallation: "35 000 FCFA / jour", zones: ["Dakar"], devisRecus: 25, missionsTerminees: 20, note: 4.8, avis: [] },
-  { id: "sa5", prestataire: "Khady Ndiaye", service: "Tresses & soins capillaires", categorie: "Esthétique", tarif: "10 000 FCFA/forfait", statut: "Actif", date: "24 mars 2026", metier: "Coiffeuse", experience: "7 ans d’expérience", description: "Tresses, soins et coiffures pour femmes.", tarifHoraire: "—", forfaitInstallation: "10 000 FCFA / prestation", zones: ["Dakar"], devisRecus: 40, missionsTerminees: 35, note: 4.9, avis: [] },
-  { id: "sa6", prestataire: "Ousmane Fall", service: "Fabrication de meubles", categorie: "Menuiserie", tarif: "150 000 FCFA/forfait", statut: "Suspendu", date: "15 mars 2026", metier: "Menuisier", experience: "12 ans d’expérience", description: "Fabrication de meubles sur mesure.", tarifHoraire: "—", forfaitInstallation: "150 000 FCFA / meuble", zones: ["Dakar"], devisRecus: 10, missionsTerminees: 8, note: 4.5, avis: [] },
-  { id: "sa7", prestataire: "Babacar Gueye", service: "Peinture intérieure/extérieure", categorie: "Peinture", tarif: "8 000 FCFA/h", statut: "Actif", date: "10 mars 2026", metier: "Peintre", experience: "5 ans d’expérience", description: "Peinture intérieure et extérieure de bâtiments.", tarifHoraire: "8 000 FCFA / heure", forfaitInstallation: "—", zones: ["Dakar"], devisRecus: 18, missionsTerminees: 14, note: 4.4, avis: [] },
-  { id: "sa8", prestataire: "Mariama Sarr", service: "Entretien & réparation climatisation", categorie: "Froid et climatisation", tarif: "20 000 FCFA/forfait", statut: "En pause", date: "2 mars 2026", metier: "Technicienne froid", experience: "6 ans d’expérience", description: "Entretien et réparation de climatiseurs.", tarifHoraire: "—", forfaitInstallation: "20 000 FCFA / intervention", zones: ["Dakar"], devisRecus: 22, missionsTerminees: 18, note: 4.6, avis: [] },
-];
 
 function ServicesAdminDetail(row, { onBack, update }) {
   return (
@@ -6914,10 +6995,11 @@ function ServicesAdminScreen() {
       title="Services"
       subtitle="Gérez tous les services proposés par les prestataires sur la plateforme LIGGEEY."
       initialData={SERVICES_ADMIN_INITIAL}
+      source={{ ressource: "services" }}
       searchKeys={["prestataire", "service", "categorie"]}
       filters={[
         { key: "statut", label: "Tous les statuts", options: ["Actif", "En pause", "Suspendu"], matcher: (r, v) => r.statut === v },
-        { key: "categorie", label: "Toutes les catégories", options: Array.from(new Set(SERVICES_ADMIN_INITIAL.map((s) => s.categorie))), matcher: (r, v) => r.categorie === v },
+        { key: "categorie", label: "Toutes les catégories", options: (lignes) => Array.from(new Set(lignes.map((s) => s.categorie))), matcher: (r, v) => r.categorie === v },
       ]}
       columns={[
         { key: "prestataire", label: "Prestataire", flex: 2, render: (r) => <IdentityCell nom={r.prestataire} sub={r.metier} />, exportSub: { label: "Métier", key: "metier" } },
@@ -6933,17 +7015,6 @@ function ServicesAdminScreen() {
 }
 
 /* ---------- Candidatures (Admin) — custom detail ---------- */
-
-const CANDIDATURES_ADMIN_INITIAL = [
-  { id: "cda1", nom: "Moussa Diop", metier: "Électricien", offre: "Chef d’équipe électricité", entreprise: "Senegal Construction", date: "15 août 2026", statut: "Nouveau", localisation: "Dakar", experience: "8 ans d’expérience", telephone: "+221 77 123 45 67", email: "moussa.diop@email.sn", lettre: "Je me permets de postuler à votre offre de chef d’équipe en électricité. Fort de mes 8 années d’expérience en électricité de bâtiment, j’ai supervisé plusieurs chantiers d’envergure à Dakar, assurant à la fois le respect des délais et des strictes normes réglementaires. Dynamique et rigoureux, je souhaite mettre mes compétences de meneur d’hommes au service de Senegal Construction.", competences: ["Normes NF C 15-100", "Lecture de plans", "Management d’équipe", "Habilitation B2V"], documents: [{ nom: "CV_Moussa_Diop.pdf" }, { nom: "Certificat_NF_C15.pdf" }] },
-  { id: "cda2", nom: "Fatou Sarr", metier: "Plombière", offre: "Plombier qualifié", entreprise: "Diallo & Fils", date: "14 août 2026", statut: "En cours", localisation: "Thiès", experience: "5 ans d’expérience", telephone: "+221 76 234 56 78", email: "fatou.sarr@email.sn", lettre: "Je souhaite postuler au poste de plombier qualifié. J’ai 5 ans d’expérience en installation et dépannage sanitaire.", competences: ["Plomberie sanitaire"], documents: [{ nom: "CV_Fatou_Sarr.pdf" }] },
-  { id: "cda3", nom: "Ibrahima Diallo", metier: "Soudeur", offre: "Technicien maintenance", entreprise: "Dakar Services Pro", date: "12 août 2026", statut: "Retenu", localisation: "Saint-Louis", experience: "6 ans d’expérience", telephone: "+221 78 345 67 89", email: "ibrahima.diallo@email.sn", lettre: "Soudeur industriel qualifié, je souhaite intégrer votre équipe de maintenance.", competences: ["Soudure TIG", "Soudure MIG"], documents: [{ nom: "CV_Ibrahima_Diallo.pdf" }] },
-  { id: "cda4", nom: "Aminata Ndiaye", metier: "Couturière", offre: "Couturière atelier", entreprise: "Atelier Couture", date: "10 août 2026", statut: "Rejeté", localisation: "Dakar", experience: "10 ans d’expérience", telephone: "+221 77 456 78 90", email: "aminata.ndiaye@email.sn", lettre: "Couturière expérimentée, je gère un atelier depuis 10 ans.", competences: ["Couture sur mesure"], documents: [{ nom: "CV_Aminata_Ndiaye.pdf" }] },
-  { id: "cda5", nom: "Ousmane Ba", metier: "Menuisier", offre: "Menuisier ébéniste", entreprise: "Ndiaye Menuiserie", date: "9 août 2026", statut: "En cours", localisation: "Kaolack", experience: "12 ans d’expérience", telephone: "+221 76 567 89 01", email: "ousmane.ba@email.sn", lettre: "Menuisier ébéniste depuis 12 ans, spécialisé dans le mobilier sur mesure.", competences: ["Menuiserie", "Ébénisterie"], documents: [{ nom: "CV_Ousmane_Ba.pdf" }] },
-  { id: "cda6", nom: "Mariama Tall", metier: "Carreleur", offre: "Carreleur intérieur", entreprise: "Senegal Construction", date: "8 août 2026", statut: "Nouveau", localisation: "Rufisque", experience: "4 ans d’expérience", telephone: "+221 78 678 90 12", email: "mariama.tall@email.sn", lettre: "Carreleuse spécialisée dans les finitions haut de gamme.", competences: ["Pose de carrelage"], documents: [{ nom: "CV_Mariama_Tall.pdf" }] },
-  { id: "cda7", nom: "Abdoulaye Sow", metier: "Peintre", offre: "Peintre bâtiment", entreprise: "Rufisque Bâtiment", date: "7 août 2026", statut: "En cours", localisation: "Ziguinchor", experience: "3 ans d’expérience", telephone: "+221 77 789 01 23", email: "abdoulaye.sow@email.sn", lettre: "Peintre en bâtiment depuis 3 ans, disponible rapidement.", competences: ["Peinture", "Enduits"], documents: [{ nom: "CV_Abdoulaye_Sow.pdf" }] },
-  { id: "cda8", nom: "Aissatou Gueye", metier: "Électricienne", offre: "Électricien chantier", entreprise: "Thiès Électrique", date: "5 août 2026", statut: "Nouveau", localisation: "Mbour", experience: "7 ans d’expérience", telephone: "+221 76 890 12 34", email: "aissatou.gueye@email.sn", lettre: "Électricienne qualifiée avec 7 ans d’expérience en encadrement de chantier.", competences: ["Normes NF C 15-100", "Management d’équipe"], documents: [{ nom: "CV_Aissatou_Gueye.pdf" }] },
-];
 
 function CandidaturesAdminDetail(row, { onBack, update, remove }) {
   return (
@@ -7005,6 +7076,7 @@ function CandidaturesAdminScreen() {
       title="Candidatures"
       subtitle="Suivez toutes les candidatures déposées sur la plateforme LIGGEEY."
       initialData={CANDIDATURES_ADMIN_INITIAL}
+      source={{ ressource: "candidatures" }}
       searchKeys={["nom", "offre", "entreprise"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["Nouveau", "En cours", "Retenu", "Rejeté"], matcher: (r, v) => r.statut === v }]}
       columns={[
@@ -7022,16 +7094,6 @@ function CandidaturesAdminScreen() {
 
 /* ---------- Missions (Admin) — custom detail ---------- */
 
-const MISSIONS_ADMIN_INITIAL = [
-  { id: "mia1", refId: "M-2026-041", description: "Réparation fuite d’eau urgente", prestataire: "Moussa Diop", client: "Alioune Sow", service: "Plomberie", statut: "En cours", montant: "45 000 FCFA", dateDebut: "15 avril 2026 à 9 h", dateFin: "15 avril 2026 à 13 h", duree: "4 heures", statutPaiement: "En attente", historique: [{ label: "Mission créée et devis validé", meta: "14 avril 2026 à 15 h 30 · Par Alioune Sow" }, { label: "Prestataire assigné", meta: "14 avril 2026 à 16 h · Moussa Diop" }, { label: "Début des travaux validé", meta: "15 avril 2026 à 9 h 15 · Par le prestataire" }] },
-  { id: "mia2", refId: "M-2026-039", description: "Couture de rideaux sur mesure", prestataire: "Fatou Cissé", client: "Awa Ndiaye", service: "Couture", statut: "Terminée", montant: "65 000 FCFA", dateDebut: "10 avril 2026 à 10 h", dateFin: "12 avril 2026 à 17 h", duree: "2 jours", statutPaiement: "Payé", historique: [{ label: "Mission créée et devis validé", meta: "9 avril 2026 à 11 h · Par Awa Ndiaye" }, { label: "Mission terminée", meta: "12 avril 2026 à 17 h · Par le prestataire" }] },
-  { id: "mia3", refId: "M-2026-038", description: "Installation tableau électrique", prestataire: "Ibrahima Diallo", client: "Dakar Bâtiment", service: "Électricité", statut: "Terminée", montant: "80 000 FCFA", dateDebut: "5 avril 2026 à 8 h", dateFin: "5 avril 2026 à 16 h", duree: "8 heures", statutPaiement: "Payé", historique: [] },
-  { id: "mia4", refId: "M-2026-035", description: "Construction mur de clôture", prestataire: "Amadou Sow", client: "Modou Fall", service: "Maçonnerie", statut: "En attente", montant: "120 000 FCFA", dateDebut: "20 avril 2026 à 8 h", dateFin: "25 avril 2026 à 18 h", duree: "5 jours", statutPaiement: "En attente", historique: [] },
-  { id: "mia5", refId: "M-2026-032", description: "Peinture façade extérieure", prestataire: "Babacar Gueye", client: "Seynabou Diop", service: "Peinture", statut: "Annulée", montant: "35 000 FCFA", dateDebut: "—", dateFin: "—", duree: "—", statutPaiement: "Annulé", historique: [] },
-  { id: "mia6", refId: "M-2026-030", description: "Entretien climatiseur split", prestataire: "Mariama Sarr", client: "Pathé Gueye", service: "Climatisation", statut: "Terminée", montant: "20 000 FCFA", dateDebut: "1er avril 2026 à 9 h", dateFin: "1er avril 2026 à 11 h", duree: "2 heures", statutPaiement: "Payé", historique: [] },
-  { id: "mia7", refId: "M-2026-027", description: "Soudure structure métallique", prestataire: "Cheikh Ndiaye", client: "Gorgui Diouf", service: "Soudure", statut: "Terminée", montant: "45 000 FCFA", dateDebut: "20 mars 2026 à 8 h", dateFin: "21 mars 2026 à 17 h", duree: "2 jours", statutPaiement: "Payé", historique: [] },
-  { id: "mia8", refId: "M-2026-025", description: "Tresses et soins capillaires", prestataire: "Khady Ndiaye", client: "Aicha Cissé", service: "Esthétique", statut: "Terminée", montant: "10 000 FCFA", dateDebut: "15 mars 2026 à 10 h", dateFin: "15 mars 2026 à 12 h", duree: "2 heures", statutPaiement: "Payé", historique: [] },
-];
 
 function MissionsAdminDetail(row, { onBack, update }) {
   return (
@@ -7091,6 +7153,7 @@ function MissionsAdminScreen() {
       title="Missions"
       subtitle="Suivez toutes les missions de service en cours et terminées sur la plateforme LIGGEEY."
       initialData={MISSIONS_ADMIN_INITIAL}
+      source={{ ressource: "missions" }}
       searchKeys={["refId", "prestataire", "client", "service"]}
       filters={[{ key: "statut", label: "Tous les statuts", options: ["En cours", "Terminée", "En attente", "Annulée"], matcher: (r, v) => r.statut === v }]}
       columns={[
@@ -7109,16 +7172,6 @@ function MissionsAdminScreen() {
 
 /* ---------- Vérification CV & Diplômes (Admin) ---------- */
 
-const DOCUMENTS_ADMIN_INITIAL = [
-  { id: "da1", nom: "Moustapha Diop", metier: "Électricien BTP", document: "Diplôme d’État (CAP)", fichier: "CAP_Electricite_Diop.pdf", date: "14 août 2026", statut: "En attente", taille: "2.4 MB", pages: 2, correspondance: 85 },
-  { id: "da2", nom: "Fatoumata Diallo", metier: "Couturière styliste", document: "Certificat de couture", fichier: "Attestation_Diallo.pdf", date: "14 août 2026", statut: "En attente", taille: "1.1 MB", pages: 1, correspondance: 72 },
-  { id: "da3", nom: "Amadou Sow", metier: "Maçon applicateur", document: "CV technique", fichier: "CV_Sow_Macon.pdf", date: "13 août 2026", statut: "En cours", taille: "0.8 MB", pages: 2, correspondance: 60 },
-  { id: "da4", nom: "Aissatou Ndiaye", metier: "Coiffeuse esthéticienne", document: "Certificat Pro", fichier: "Certif_Salon.pdf", date: "12 août 2026", statut: "Validé", taille: "1.5 MB", pages: 1, correspondance: 90 },
-  { id: "da5", nom: "Ibrahima Fall", metier: "Mécanicien auto", document: "CAP mécanique", fichier: "CAP_Meca_Fall.pdf", date: "11 août 2026", statut: "Validé", taille: "2.0 MB", pages: 2, correspondance: 88 },
-  { id: "da6", nom: "Mariama Sarr", metier: "Transformateur agroalimentaire", document: "Attestation", fichier: "Attestation_Sarr.pdf", date: "10 août 2026", statut: "Rejeté", taille: "0.9 MB", pages: 1, correspondance: 40 },
-  { id: "da7", nom: "Ousmane Cissé", metier: "Plombier sanitaire", document: "CV technique", fichier: "CV_Cisse_Plomberie.pdf", date: "9 août 2026", statut: "Validé", taille: "1.2 MB", pages: 2, correspondance: 82 },
-  { id: "da8", nom: "Aminata Gueye", metier: "Teinturière artisanale", document: "Attestation", fichier: "Certif_Teinture.pdf", date: "8 août 2026", statut: "En attente", taille: "1.0 MB", pages: 1, correspondance: 65 },
-];
 
 function DocumentControlScreen({ doc, onBack, onDecide }) {
   const [zoom, setZoom] = useState(100);
@@ -7137,7 +7190,7 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
           <div className="rounded-lg border bg-surface px-4 py-3 mb-3 flex items-center justify-between" style={{ borderColor: COLORS.border }}>
             <div>
               <p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{doc.fichier}</p>
-              <p className="text-xs" style={{ color: COLORS.slateLight }}>{doc.taille} · {doc.pages} pages</p>
+              <p className="text-xs" style={{ color: COLORS.slateLight }}>{doc.pages ? `${doc.taille} · ${doc.pages} pages` : doc.taille}</p>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => setZoom((z) => Math.max(60, z - 10))} className="w-7 h-7 rounded border flex items-center justify-center" style={{ borderColor: COLORS.border }}><ZoomOut size={13} /></button>
@@ -7145,6 +7198,16 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
               <button type="button" onClick={() => setZoom((z) => Math.min(150, z + 10))} className="w-7 h-7 rounded border flex items-center justify-center" style={{ borderColor: COLORS.border }}><ZoomIn size={13} /></button>
             </div>
           </div>
+          {doc.url ? (
+            /* Document réel envoyé par le compte (servi par /api/fichiers, réservé à l’admin et au propriétaire). */
+            <div className="rounded-lg border bg-surface p-4 flex items-center justify-center overflow-auto" style={{ borderColor: COLORS.border, minHeight: 480 }}>
+              {doc.mime === "application/pdf" ? (
+                <iframe src={doc.url} title={`Document ${doc.fichier}`} className="w-full rounded" style={{ height: 600 }} />
+              ) : (
+                <img src={doc.url} alt={`Document ${doc.fichier} de ${doc.nom}`} style={{ transform: `scale(${zoom / 100})`, transition: "transform 0.15s", maxWidth: "100%" }} />
+              )}
+            </div>
+          ) : (
           <div className="rounded-lg border bg-surface p-10 flex items-center justify-center" style={{ borderColor: COLORS.border, minHeight: 480 }}>
             {/* Fac-similé d’un document papier : il reste clair, quel que soit le thème. */}
             <div
@@ -7163,19 +7226,26 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
               <p className="text-xs" style={{ color: "#9A8F7A" }}>Le Directeur<br />Dakar, le 18 juillet 2025</p>
             </div>
           </div>
+          )}
+          {doc.url && (
+            <a href={`${doc.url}?telecharger=1`} className="mt-3 inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-marque">
+              <Download size={15} aria-hidden="true" /> Télécharger le document
+            </a>
+          )}
         </div>
 
         <div className="flex flex-col gap-4">
           <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
             <div className="flex items-center gap-2.5 mb-3">
               <div className="w-10 h-10 rounded-full flex items-center justify-center text-xs font-semibold" style={{ background: COLORS.orangeSoft, color: COLORS.orangeStrong }}>{initials(doc.nom)}</div>
-              <div><p className="font-semibold" style={{ color: COLORS.slate }}>{doc.nom}</p><p className="text-xs" style={{ color: COLORS.slateLight }}>{doc.metier} · Dakar</p></div>
+              <div><p className="font-semibold" style={{ color: COLORS.slate }}>{doc.nom}</p><p className="text-xs" style={{ color: COLORS.slateLight }}>{doc.url ? [doc.metier, doc.ville].filter(Boolean).join(" · ") : `${doc.metier} · Dakar`}</p></div>
             </div>
             <Row label="Type de document" value={doc.document} /><div className="h-2" />
             <Row label="Soumis le" value={doc.date} /><div className="h-2" />
-            <Row label="N° de dossier" value={`LIG-2026-${doc.id.slice(2).padStart(4, "0")}`} />
+            <Row label="N° de dossier" value={doc.dossier ?? `LIG-2026-${doc.id.slice(2).padStart(4, "0")}`} />
           </div>
 
+          {doc.correspondance !== undefined && (
           <div className="rounded-lg p-4" style={{ background: COLORS.successSoft }}>
             <div className="flex items-center justify-between mb-1.5">
               <p className="text-sm font-semibold" style={{ color: COLORS.success }}>Correspondance profil</p>
@@ -7183,6 +7253,7 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
             </div>
             <p className="text-xs" style={{ color: COLORS.success }}>Le diplôme et la spécialité correspondent aux compétences déclarées sur le profil.</p>
           </div>
+          )}
 
           <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
             <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>Points de contrôle</h3>
@@ -7206,8 +7277,22 @@ function DocumentControlScreen({ doc, onBack, onDecide }) {
   );
 }
 
+/* Avec le serveur (étape 4) : justificatifs lus par /api/admin/documents ; la décision est enregistrée et le compte
+   prévenu par la messagerie. Les documents de test n’ont pas de fichier : leur page montre le fac-similé. */
 function VerificationCVScreen() {
-  const [docs, setDocs] = useState(DOCUMENTS_ADMIN_INITIAL);
+  const serveur = React.useContext(ServeurContext);
+  const [docsServeur, setDocs] = useState(serveur ? null : DOCUMENTS_ADMIN_INITIAL);
+  const docs = docsServeur || [];
+  useEffect(() => {
+    if (!serveur) return undefined;
+    let actif = true;
+    apiListeAdmin({ ressource: "documents" }).then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement des documents impossible pour le moment.", "info");
+      setDocs(r.lignes || []);
+    });
+    return () => { actif = false; };
+  }, [serveur]);
   const [tab, setTab] = useState("Tous");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(null);
@@ -7227,9 +7312,14 @@ function VerificationCVScreen() {
   const paged = filtered.slice((page - 1) * ADMIN_PAGE_SIZE, page * ADMIN_PAGE_SIZE);
   const selected = docs.find((d) => d.id === selectedId);
 
-  function decide(id, statut) {
+  async function decide(id, statut) {
+    const avant = docs.find((d) => d.id === id);
     setDocs((list) => list.map((d) => (d.id === id ? { ...d, statut } : d)));
     setSelectedId(null);
+    if (!serveur) return;
+    const r = await apiModifierAdmin({ ressource: "documents" }, id, { statut });
+    if (r.ok) { setDocs((list) => list.map((d) => (d.id === id ? r.ligne : d))); notify(statut === "Validé" ? `Document de ${avant.nom} validé.` : `Document de ${avant.nom} rejeté. ${avant.url ? "La personne est prévenue." : ""}`.trim(), statut === "Validé" ? "success" : "info"); }
+    else { setDocs((list) => list.map((d) => (d.id === id ? avant : d))); notify(r.erreur || "Décision impossible pour le moment.", "info"); }
   }
 
   if (selected) {
@@ -7283,7 +7373,7 @@ function VerificationCVScreen() {
             <button type="button" onClick={() => setSelectedId(d.id)} className="w-20 text-right text-sm font-semibold shrink-0" style={{ color: COLORS.orangeText }}>Consulter</button>
           </div>
         ))}
-        {paged.length === 0 && <p className="text-sm p-5" style={{ color: COLORS.slateLight }}>Aucun document.</p>}
+        {paged.length === 0 && <p className="text-sm p-5" style={{ color: COLORS.slateLight }} role="status">{docsServeur === null ? "Chargement…" : "Aucun document."}</p>}
         </div>
       </div>
 
@@ -7295,59 +7385,35 @@ function VerificationCVScreen() {
 /* ---------- Messagerie (Admin et profils) ----------
    Une seule messagerie : chaque profil échange avec l’équipe LIGGEEY, et l’admin répond depuis
    Communication › Messagerie. Les conversations sont partagées (mémoire « conversations »).
+   Données de démo : CONVERSATIONS_INITIAL (lib/fixtures/messagerie.mjs).
    - de : "moi" = l’équipe LIGGEEY (admin), "eux" = le profil ;
    - espace : rattache la conversation au profil connecté de cet espace (démo) ;
-   - nonLu : messages non lus par l’admin ; nonLuProfil : non lus par le profil. */
+   - nonLu : messages non lus par l’admin ; nonLuProfil : non lus par le profil.
+   Avec le serveur (étape 3), le composant racine charge les conversations (/api/espace/messages) dans cette
+   mémoire et les recharge toutes les minutes ; l’envoi, la lecture et l’archivage passent par l’API. */
 
-const CONVERSATIONS_INITIAL = [
-  {
-    id: "c1", nom: "Moustapha Diop", role: "Prestataire · Électricien", nonLu: 2,
-    messages: [
-      { de: "eux", texte: "Bonjour, j’ai envoyé mon diplôme CAP électricité hier. Pouvez-vous me dire si le format convient ?", heure: "09:12" },
-      { de: "moi", texte: "Bonjour Moustapha, nous l’avons bien reçu. Le scan est un peu flou en bas de page.", heure: "09:40" },
-      { de: "eux", texte: "D’accord, je peux le renvoyer en meilleure qualité ce soir.", heure: "10:02" },
-      { de: "eux", texte: "Faut-il aussi l’attestation de stage ?", heure: "10:03" },
-    ],
-  },
-  {
-    id: "c2", espace: "entreprise", nom: "Senegal Construction SARL", role: "Entreprise · BTP", nonLu: 1,
-    messages: [
-      { de: "eux", texte: "Notre offre « Chef de chantier » a été signalée. Pouvons-nous savoir pourquoi ?", heure: "Hier" },
-    ],
-  },
-  {
-    id: "c3", espace: "chercheur", nom: "Absatou Diallo", role: "Chercheuse d’emploi", nonLu: 0, nonLuProfil: 1,
-    messages: [
-      { de: "eux", texte: "Merci pour la mise en relation avec Cheikh Fall, la première séance s’est très bien passée.", heure: "Lun." },
-      { de: "moi", texte: "Avec plaisir Absatou ! N’hésitez pas à revenir vers nous après la simulation d’entretien.", heure: "Lun." },
-    ],
-  },
-  {
-    id: "c6", espace: "prestataire", nom: "Mamadou Ndiaye", role: "Prestataire · Électricien", nonLu: 0, nonLuProfil: 1,
-    messages: [
-      { de: "moi", texte: "Bonjour Mamadou, bienvenue sur LIGGEEY ! Si un jour vous souhaitez régulariser votre activité, nous pouvons vous accompagner : tout est expliqué dans l’écran Régularisation. Ce n’est pas obligatoire.", heure: "Hier" },
-    ],
-  },
-  {
-    id: "c4", nom: "Fatou Sow", role: "Prestataire · Couturière", nonLu: 0,
-    messages: [
-      { de: "moi", texte: "Bonjour Fatou, il reste 3 places pour l’atelier couture de Pikine. Souhaitez-vous animer la seconde session ?", heure: "28 sept." },
-      { de: "eux", texte: "Oui, avec plaisir. Je suis disponible le samedi.", heure: "28 sept." },
-    ],
-  },
-  {
-    id: "c5", nom: "Diallo & Fils", role: "Client · Particulier", nonLu: 0,
-    messages: [
-      { de: "eux", texte: "La mission de plomberie est terminée et réglée. Comment laisser un avis au prestataire ?", heure: "25 sept." },
-      { de: "moi", texte: "Depuis l’onglet Missions, cliquez sur la mission terminée puis sur « Laisser un avis ».", heure: "25 sept." },
-    ],
-  },
-];
+/** Heure d’un message : texte fixe (données de démo) ou calculée depuis sa date (« 09:12 », « Hier », « 3 novembre »). */
+function heureMessage(m) {
+  if (!m) return "";
+  if (m.heure) return m.heure;
+  if (!m.le) return "";
+  const d = new Date(m.le);
+  const maintenant = new Date();
+  if (d.toDateString() === maintenant.toDateString()) return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const hier = new Date(maintenant);
+  hier.setDate(hier.getDate() - 1);
+  if (d.toDateString() === hier.toDateString()) return "Hier";
+  return d.getFullYear() === maintenant.getFullYear() ? `${d.getDate() === 1 ? "1er" : d.getDate()} ${MOIS_LONGS[d.getMonth()]}` : dateFr(d);
+}
+
+/** Message ajouté tout de suite à l’écran, avant la réponse du serveur. */
+const messageImmediat = (de, texte) => ({ de, texte, heure: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) });
 
 function MessagerieTab() {
+  const serveur = React.useContext(ServeurContext);
   const [convs, setConvs] = useStore("conversations", CONVERSATIONS_INITIAL);
   // Sur ordinateur, la première conversation est ouverte d’emblée ; sur mobile, on part de la liste.
-  const [activeId, setActiveId] = useState(() => (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(min-width: 768px)").matches ? CONVERSATIONS_INITIAL[0]?.id ?? null : null));
+  const [activeId, setActiveId] = useState(() => (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(min-width: 768px)").matches ? convs[0]?.id ?? null : null));
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
   const endRef = useRef(null);
@@ -7362,21 +7428,39 @@ function MessagerieTab() {
 
   function open(id) {
     setActiveId(id);
+    const avaitNonLus = (convs.find((c) => c.id === id)?.nonLu || 0) > 0;
     setConvs((list) => list.map((c) => (c.id === id ? { ...c, nonLu: 0 } : c)));
+    if (serveur && avaitNonLus) apiModifierConversation(id, { lu: true });
   }
 
-  function send(contenu) {
+  async function send(contenu) {
     const texte = (contenu ?? draft).trim();
     if (!texte || !active) return;
-    const heure = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    setConvs((list) => list.map((c) => (c.id === active.id ? { ...c, messages: [...c.messages, { de: "moi", texte, heure }], nonLuProfil: (c.nonLuProfil || 0) + 1 } : c)));
+    const id = active.id;
+    setConvs((list) => list.map((c) => (c.id === id ? { ...c, messages: [...c.messages, messageImmediat("moi", texte)], nonLuProfil: (c.nonLuProfil || 0) + 1 } : c)));
     setDraft("");
+    if (!serveur) return;
+    const r = await apiRepondreConversation(id, texte);
+    if (r.ok) { setConvs((list) => list.map((c) => (c.id === id ? r.conversation : c))); return; }
+    setConvs((list) => list.map((c) => (c.id === id ? { ...c, messages: c.messages.slice(0, -1), nonLuProfil: Math.max(0, (c.nonLuProfil || 0) - 1) } : c)));
+    notify(r.erreur || "Message non envoyé. Réessayez dans un instant.", "info");
+    return false;
   }
 
-  function archive() {
-    setConvs((list) => list.filter((c) => c.id !== active.id));
-    notify(`Conversation avec ${active.nom} archivée.`);
+  async function archive() {
+    const conv = active;
+    const index = convs.findIndex((c) => c.id === conv.id);
+    setConvs((list) => list.filter((c) => c.id !== conv.id));
     setActiveId(null);
+    if (serveur) {
+      const r = await apiModifierConversation(conv.id, { archivee: true });
+      if (!r.ok) {
+        setConvs((list) => [...list.slice(0, index), conv, ...list.slice(index)]);
+        notify(r.erreur || "Archivage impossible pour le moment.", "info");
+        return;
+      }
+    }
+    notify(`Conversation avec ${conv.nom} archivée.`);
   }
 
   return (
@@ -7391,7 +7475,7 @@ function MessagerieTab() {
                 key={c.id}
                 nom={c.nom}
                 apercu={last ? (last.de === "moi" ? "Vous : " : "") + last.texte : c.role}
-                heure={last ? last.heure : ""}
+                heure={heureMessage(last)}
                 nonLus={c.nonLu}
                 actif={c.id === activeId}
                 onClick={() => open(c.id)}
@@ -7422,7 +7506,7 @@ function MessagerieTab() {
                 <App.BulleMessage
                   key={i}
                   texte={m.texte}
-                  heure={m.heure}
+                  heure={heureMessage(m)}
                   moi={m.de === "moi"}
                   nom={m.de === "moi" ? "Admin LIGGEEY" : active.nom}
                   montrerAvatar={!suivant || suivant.de !== m.de}
@@ -7447,6 +7531,7 @@ function MessagerieTab() {
 const ROLE_CONVERSATION = { chercheur: "Chercheur d’emploi", prestataire: "Prestataire", entreprise: "Entreprise", jeune: "Cap Métier", mentor: "Mentor" };
 
 function MessagesScreen({ espace, user }) {
+  const serveur = React.useContext(ServeurContext);
   const [convs, setConvs] = useStore("conversations", CONVERSATIONS_INITIAL);
   const conv = convs.find((c) => c.espace === espace);
   const messages = conv?.messages || [];
@@ -7454,21 +7539,30 @@ function MessagesScreen({ espace, user }) {
   const nonLus = conv?.nonLuProfil || 0;
 
   useEffect(() => {
-    if (nonLus > 0) setConvs((l) => l.map((c) => (c.espace === espace ? { ...c, nonLuProfil: 0 } : c)));
-  }, [nonLus]);
+    if (nonLus === 0) return;
+    setConvs((l) => l.map((c) => (c.espace === espace ? { ...c, nonLuProfil: 0 } : c)));
+    if (serveur) apiMessagesLus();
+  }, [nonLus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (endRef.current && endRef.current.scrollIntoView) endRef.current.scrollIntoView({ block: "end" });
   }, [messages.length]);
 
-  function envoyer(texte) {
+  async function envoyer(texte) {
     const t = texte.trim();
     if (!t) return;
-    const msg = { de: "eux", texte: t, heure: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) };
+    const avant = convs;
+    const msg = messageImmediat("eux", t);
     setConvs((l) =>
       l.some((c) => c.espace === espace)
         ? l.map((c) => (c.espace === espace ? { ...c, messages: [...c.messages, msg], nonLu: (c.nonLu || 0) + 1 } : c))
         : [{ id: `conv-${espace}`, espace, nom: espace === "entreprise" ? user.role : user.name, role: ROLE_CONVERSATION[espace], nonLu: 1, nonLuProfil: 0, messages: [msg] }, ...l]
     );
+    if (!serveur) return;
+    const r = await apiEnvoyerMessage(t);
+    if (r.ok) { setConvs((l) => [r.conversation, ...l.filter((c) => c.espace !== espace)]); return; }
+    setConvs(avant);
+    notify(r.erreur || "Message non envoyé. Réessayez dans un instant.", "info");
+    return false;
   }
 
   return (
@@ -7491,7 +7585,7 @@ function MessagesScreen({ espace, user }) {
                 <App.BulleMessage
                   key={i}
                   texte={m.texte}
-                  heure={m.heure}
+                  heure={heureMessage(m)}
                   moi={m.de === "eux"}
                   nom={m.de === "eux" ? user.name : "Équipe LIGGEEY"}
                   photo={m.de === "eux" ? undefined : "/logo/monogramme-orange.svg"}
@@ -7861,18 +7955,50 @@ function PlanningScreen() {
 
 /* ---------- Centre de communication (Admin) ---------- */
 
-const NOTIFICATIONS_INITIAL = [
-  { id: "n1", titre: "Nouveau profil en attente de vérification", badge: "Utilisateurs", description: "Moustapha Diop a soumis un document d’électricien CAP.", temps: "Il y a 5 min", lu: false, icon: UserPlus, target: "verifications" },
-  { id: "n2", titre: "Signalement reçu – Offre #2847", badge: "Système", description: "Offre signalée pour motif d’informations suspicieuses par un utilisateur.", temps: "Il y a 2 heures", lu: false, icon: AlertCircle, target: "offres" },
-  { id: "n3", titre: "Formation complétée par 15 participants", badge: "Système", description: "La formation « Électricité Pro » s’est achevée avec succès.", temps: "Il y a 4 heures", lu: true, icon: CheckCircle2, target: "formations" },
-  { id: "n4", titre: "Mission #M-2024-0892 terminée", badge: "Système", description: "Diallo & Fils a marqué le travail de plomberie comme payé.", temps: "Hier", lu: true, icon: CheckCircle2, target: "missions" },
-  { id: "n5", titre: "3 nouveaux avis à modérer", badge: "Utilisateurs", description: "Les avis d’utilisateurs sur les prestataires de Pikine attendent approbation.", temps: "Hier", lu: true, icon: AlertCircle, target: "prestataires" },
-];
+/* Notifications de l’admin. Données de démo : NOTIFICATIONS_INITIAL (lib/fixtures/messagerie.mjs).
+   Avec le serveur (étape 3), elles sont lues par l’API : données de test, plus les vraies
+   (nouvelle inscription, offre à vérifier). « Gérer » et « Tout marquer comme lu » sont enregistrés. */
+const ICONES_NOTIFICATION = { UserPlus, AlertCircle, CheckCircle2, Briefcase, Building2, Compass, Heart, FileText };
+
+/** Moment d’une notification : texte fixe (données de démo) ou calculé depuis sa date. */
+function tempsNotification(n) {
+  if (n.temps) return n.temps;
+  const d = new Date(n.le);
+  const minutes = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (minutes < 1) return "À l’instant";
+  if (minutes < 60) return `Il y a ${minutes} min`;
+  const heures = Math.floor(minutes / 60);
+  if (heures < 24) return `Il y a ${heures} heure${heures > 1 ? "s" : ""}`;
+  const hier = new Date();
+  hier.setDate(hier.getDate() - 1);
+  return d.toDateString() === hier.toDateString() ? "Hier" : dateFr(d);
+}
 
 function CommunicationScreen({ onNavigate, ongletInitial }) {
+  const serveur = React.useContext(ServeurContext);
   const [mainTab, setMainTab] = useState(ongletInitial || "Notifications");
   const [subTab, setSubTab] = useState("Toutes");
-  const [notifs, setNotifs] = useState(NOTIFICATIONS_INITIAL);
+  const [notifsServeur, setNotifs] = useState(serveur ? null : NOTIFICATIONS_INITIAL); // null : en cours de chargement
+  const notifs = notifsServeur || [];
+  useEffect(() => {
+    if (!serveur) return undefined;
+    let actif = true;
+    apiNotifications().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement des notifications impossible pour le moment.", "info");
+      setNotifs(r.notifications || []);
+    });
+    return () => { actif = false; };
+  }, [serveur]);
+
+  function toutMarquerLu() {
+    setNotifs((list) => (list || []).map((n) => ({ ...n, lu: true })));
+    if (serveur) apiNotificationsLues();
+  }
+  function gerer(n) {
+    if (serveur && !n.lu) apiNotificationsLues(n.id);
+    onNavigate(n.target);
+  }
 
   const nonLues = notifs.filter((n) => !n.lu).length;
   const filtered = notifs.filter((n) => {
@@ -7903,13 +8029,14 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => setNotifs((list) => list.map((n) => ({ ...n, lu: true })))} className="rounded px-3 py-1.5 text-xs font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>
+              <button type="button" onClick={toutMarquerLu} className="rounded px-3 py-1.5 text-xs font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>
                 Tout marquer comme lu
               </button>
             </div>
 
+            {notifsServeur === null && <p className="py-6 text-center text-sm text-secondaire" role="status">Chargement…</p>}
             {filtered.map((n) => {
-              const Icon = n.icon;
+              const Icon = ICONES_NOTIFICATION[n.icone] || Bell;
               return (
                 <div key={n.id} className="rounded-lg border p-4 mb-3 flex items-start gap-3" style={{ borderColor: COLORS.border, background: n.lu ? COLORS.surface : COLORS.orangeSubtle }}>
                   {!n.lu && <span className="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style={{ background: COLORS.orange }} />}
@@ -7922,8 +8049,8 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
                     <p className="text-sm" style={{ color: COLORS.slateLight }}>{n.description}</p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-xs mb-1" style={{ color: COLORS.slateLight }}>{n.temps}</p>
-                    <button type="button" onClick={() => onNavigate(n.target)} className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>Gérer</button>
+                    <p className="text-xs mb-1" style={{ color: COLORS.slateLight }}>{tempsNotification(n)}</p>
+                    <button type="button" onClick={() => gerer(n)} className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>Gérer</button>
                   </div>
                 </div>
               );
@@ -8087,19 +8214,8 @@ function todayFr(offsetMonths = 0) {
   return dateFr(d);
 }
 
-const PLANS_INITIAL = {
-  chercheur: [
-    { id: "essentiel", nom: "Essentiel", prixMensuel: 1500, description: "Les fonctionnalités essentielles pour démarrer votre recherche.", limits: { candidatures: 5 }, features: {}, avantages: ["Profil complet et badge « Profil vérifié »", "Offres vérifiées", "5 candidatures par mois", "Suivi des candidatures", "Formations gratuites avec certificat"] },
-    { id: "premium", nom: "Premium", prixMensuel: 3000, recommande: true, description: "Pour aller plus loin : fonctionnalités avancées, mentorat, certaines formations.", limits: { candidatures: UNLIMITED }, features: { formationsPremium: true, mentorat: true, miseEnAvant: true }, avantages: ["Tout le Pack Essentiel", "Candidatures illimitées", "Profil mis en avant auprès des recruteurs", "Sessions de mentorat collectives", "Formations premium incluses", "Voir qui a consulté votre profil"] },
-  ],
-  prestataire: [
-    { id: "essentiel", nom: "Essentiel", prixMensuel: 1500, description: "Les fonctionnalités essentielles pour proposer vos services.", limits: { services: 10 }, features: {}, avantages: ["Profil complet et badge « Profil vérifié »", "Jusqu’à 10 services publiés", "Formations gratuites avec certificat", "Guide de formalisation en ligne"] },
-    { id: "premium", nom: "Premium", prixMensuel: 3000, recommande: true, description: "Pour aller plus loin : fonctionnalités avancées, mentorat, certaines formations.", limits: { services: UNLIMITED }, features: { formationsPremium: true, mentorat: true, contreOffre: true, badgePro: true, accompagnementRegularisation: true }, avantages: ["Tout le Pack Essentiel", "Services illimités", "Profil prioritaire et badge Premium", "Contre-propositions de tarif aux clients", "Sessions de mentorat collectives", "Formations premium incluses"] },
-  ],
-  entreprise: [
-    { id: "premium", nom: "Entreprise", prixMensuel: 40000, description: "Publication d’offres, sélection et short-list des profils par LIGGEEY.", limits: { offres: UNLIMITED }, features: { coordonnees: true, contactPrestataires: true, sponsoring: true }, avantages: ["Offres illimitées", "Sélection et short-list des profils par LIGGEEY", "Coordonnées et CV des candidats", "Contact direct et missions aux prestataires", "Offres sponsorisées en tête de liste"] },
-  ],
-};
+// Formules : lib/abonnements.mjs (FORMULES_PAR_DEFAUT), partagées avec le serveur.
+const PLANS_INITIAL = FORMULES_PAR_DEFAUT;
 
 const ESPACE_LABELS = { chercheur: "Chercheur d’emploi", prestataire: "Prestataire", entreprise: "Entreprise" };
 
@@ -8124,17 +8240,8 @@ const UPGRADE_REASONS = {
 
 const PREMIUM_FORMATIONS = new Set(["devweb", "excel", "leadership", "entrepreneuriat", "peinture-moderne", "soudure-tech", "solaire-pv"]);
 
-const SUBS_INITIAL = {
-  chercheur: { planId: "essentiel", cycle: "mensuel", moyen: "Wave", depuis: "1er septembre 2026", prochain: "1er novembre 2026" },
-  prestataire: { planId: "essentiel", cycle: "mensuel", moyen: "Orange Money", depuis: "15 août 2026", prochain: "15 octobre 2026" },
-  entreprise: { planId: "premium", cycle: "mensuel", moyen: "Wave", depuis: "3 septembre 2026", prochain: "3 novembre 2026" },
-};
 
-const USAGE_INITIAL = {
-  chercheur: { candidatures: 3 },
-  prestataire: { services: 9 },
-  entreprise: { offres: 0 },
-};
+// Abonnements de démonstration (SUBS_INITIAL, USAGE_INITIAL, TRANSACTIONS_INITIAL, ABONNES_ADMIN_INITIAL, REVENUS_MOIS) : lib/fixtures/abonnements.mjs.
 
 const PAYMENT_METHODS = [
   { id: "wave", nom: "Wave", couleur: "#1DC8F2", type: "mobile" },
@@ -8146,59 +8253,19 @@ function clientPaiement(espace, user) {
   return espace === "entreprise" ? user.role : user.name;
 }
 
-const TRANSACTIONS_INITIAL = [
-  { id: "t1", ref: "LIG-26-10-0418", date: "7 octobre 2026", client: "Ndiambour Télécom SA", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Orange Money", statut: "Payé" },
-  { id: "t2", ref: "LIG-26-10-0417", date: "6 octobre 2026", client: "Fatou Cissé", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Payé" },
-  { id: "t3", ref: "LIG-26-10-0415", date: "5 octobre 2026", client: "Moussa Diop", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Payé" },
-  { id: "t4", ref: "LIG-26-10-0411", date: "4 octobre 2026", client: "Eaux des Niayes", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Échoué" },
-  { id: "t11", ref: "LIG-26-10-0410", date: "3 octobre 2026", client: "Senegal Construction SARL", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
-  { id: "t5", ref: "LIG-26-10-0409", date: "3 octobre 2026", client: "Ibrahima Diallo", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Orange Money", statut: "Payé" },
-  { id: "t6", ref: "LIG-26-10-0402", date: "2 octobre 2026", client: "Aïcha Ndoye", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Orange Money", statut: "Payé" },
-  { id: "t12", ref: "LIG-26-10-0398", date: "1er octobre 2026", client: "Absatou Diallo", espace: "chercheur", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Wave", statut: "Payé" },
-  { id: "t7", ref: "LIG-26-10-0397", date: "1er octobre 2026", client: "Siggil Capital", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
-  { id: "t8", ref: "LIG-26-09-0388", date: "29 septembre 2026", client: "Khady Ndiaye", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Remboursé" },
-  { id: "t9", ref: "LIG-26-09-0381", date: "27 septembre 2026", client: "Ousmane Fall", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, moyen: "Wave", statut: "Échoué" },
-  { id: "t10", ref: "LIG-26-09-0376", date: "25 septembre 2026", client: "Dakar Bâtiment", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Orange Money", statut: "Payé" },
-  { id: "t13", ref: "LIG-26-09-0367", date: "15 septembre 2026", client: "Mamadou Ndiaye", espace: "prestataire", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Orange Money", statut: "Payé" },
-  { id: "t14", ref: "LIG-26-09-0352", date: "3 septembre 2026", client: "Senegal Construction SARL", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, moyen: "Wave", statut: "Payé" },
-  { id: "t15", ref: "LIG-26-09-0348", date: "1er septembre 2026", client: "Absatou Diallo", espace: "chercheur", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Wave", statut: "Payé" },
-  { id: "t16", ref: "LIG-26-08-0331", date: "15 août 2026", client: "Mamadou Ndiaye", espace: "prestataire", offre: "Essentiel", cycle: "Mensuel", montant: 1500, moyen: "Orange Money", statut: "Payé" },
-];
 
-const ABONNES_ADMIN_INITIAL = [
-  { id: "ab1", nom: "Ndiambour Télécom SA", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "7 mars 2026", prochain: "7 novembre 2026", statut: "Actif" },
-  { id: "ab2", nom: "Siggil Capital", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "1er octobre 2026", prochain: "1er novembre 2026", statut: "Actif" },
-  { id: "ab3", nom: "Eaux des Niayes", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "4 juin 2026", prochain: "4 octobre 2026", statut: "Échec de paiement" },
-  { id: "ab4", nom: "Dakar Bâtiment", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "25 mai 2026", prochain: "25 octobre 2026", statut: "Actif" },
-  { id: "ab5", nom: "Fatou Cissé", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "6 juillet 2026", prochain: "6 novembre 2026", statut: "Actif" },
-  { id: "ab6", nom: "Ibrahima Diallo", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "3 octobre 2026", prochain: "3 novembre 2026", statut: "Actif" },
-  { id: "ab7", nom: "Khady Ndiaye", espace: "prestataire", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "29 août 2026", prochain: "—", statut: "Suspendu" },
-  { id: "ab8", nom: "Moussa Diop", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "5 octobre 2026", prochain: "5 novembre 2026", statut: "Actif" },
-  { id: "ab9", nom: "Aïcha Ndoye", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "2 août 2026", prochain: "2 novembre 2026", statut: "Actif" },
-  { id: "ab10", nom: "Ousmane Fall", espace: "chercheur", offre: "Premium", cycle: "Mensuel", montant: 3000, depuis: "27 juillet 2026", prochain: "27 septembre 2026", statut: "Échec de paiement" },
-  // Comptes de démonstration (même formule que dans leur espace, voir SUBS_INITIAL)
-  { id: "ab11", nom: "Senegal Construction SARL", espace: "entreprise", offre: "Entreprise", cycle: "Mensuel", montant: 40000, depuis: "3 septembre 2026", prochain: "3 novembre 2026", statut: "Actif" },
-  { id: "ab12", nom: "Mamadou Ndiaye", espace: "prestataire", offre: "Essentiel", cycle: "Mensuel", montant: 1500, depuis: "15 août 2026", prochain: "15 octobre 2026", statut: "Actif" },
-  { id: "ab13", nom: "Absatou Diallo", espace: "chercheur", offre: "Essentiel", cycle: "Mensuel", montant: 1500, depuis: "1er septembre 2026", prochain: "1er novembre 2026", statut: "Actif" },
-];
 
-/* Revenus mensuels des abonnements. Le mois en cours reprend le revenu mensuel récurrent
-   calculé sur les abonnés actifs, pour que le graphique et la carte affichent le même montant. */
-const REVENUS_MOIS = [
-  { mois: "Mai", montant: 92000 },
-  { mois: "Juin", montant: 107000 },
-  { mois: "Juil.", montant: 121500 },
-  { mois: "Août", montant: 138000 },
-  { mois: "Sept.", montant: 156500 },
-  { mois: "Oct.", montant: 175000 },
-];
 
 /* ----- API exposée à tous les écrans via le contexte ----- */
 
-function buildPlanApi({ espace, user, plans, setPlans, subs, setSubs, usage, setUsage, transactions, setTransactions, setUpgrade, setPayment }) {
+/* Avec le serveur (serveur : vrai) : formule, quotas et paiements viennent de l’API (/api/espace/abonnement) ;
+   appliquer(r) range sa réponse dans l’état, recharger() la relit. Une entreprise sans abonnement est
+   « sans formule » (planId « sans », FORMULE_SANS, hors de la liste des formules à choisir). */
+function buildPlanApi({ espace, user, plans, setPlans, subs, setSubs, usage, setUsage, transactions, setTransactions, setUpgrade, setPayment, serveur = false, appliquer = null, recharger = null }) {
   const espacePlans = plans[espace] || [];
   const sub = subs[espace];
-  const plan = espacePlans.find((p) => p.id === sub?.planId) || espacePlans[0] || null;
+  const sansFormule = sub?.planId === FORMULE_SANS.id;
+  const plan = sansFormule ? FORMULE_SANS : espacePlans.find((p) => p.id === sub?.planId) || espacePlans[0] || null;
   const espaceUsage = usage[espace] || {};
 
   const api = {
@@ -8211,6 +8278,10 @@ function buildPlanApi({ espace, user, plans, setPlans, subs, setSubs, usage, set
     sub,
     transactions,
     setTransactions,
+    serveur,
+    sansFormule,
+    appliquer: appliquer || (() => {}),
+    recharger: recharger || (() => {}),
     isAdmin: espace === "admin",
     can: (feature) => espace === "admin" || !!plan?.features?.[feature],
     limitOf: (key) => (plan?.limits?.[key] ?? UNLIMITED),
@@ -8234,10 +8305,14 @@ function buildPlanApi({ espace, user, plans, setPlans, subs, setSubs, usage, set
       setTransactions((t) => [{ id: `t${Date.now()}`, ref, date: todayFr(), client: clientPaiement(espace, user), espace, offre: target.nom, cycle: "Mensuel", montant, moyen, statut: "Payé" }, ...t]);
       return { ref, montant, prochain: todayFr(1) };
     },
-    downgrade: () => {
+    downgrade: async () => {
       const base = espacePlans[0];
       if (!base || base.id === plan?.id) return;
-      setSubs((s) => ({ ...s, [espace]: { ...s[espace], planId: base.id, cycle: "mensuel" } }));
+      if (serveur) {
+        const r = await apiResilier();
+        if (!r.ok) { notify(r.erreur || "Résiliation impossible pour le moment.", "info"); return; }
+        api.appliquer(r);
+      } else setSubs((s) => ({ ...s, [espace]: { ...s[espace], planId: base.id, cycle: "mensuel" } }));
       notify(`Vous êtes revenu(e) à la formule ${base.nom}.`, "info");
     },
   };
@@ -8344,18 +8419,47 @@ function UpgradeModal({ reasonKey, onClose, onNavigate }) {
 
 /* ----- Paiement (simulé) ----- */
 
-function PaymentModal({ planId, initialCycle, onClose }) {
+/* Avec le serveur : demande à l’API (prix du serveur). Avec PayTech, la personne part sur la page de paiement
+   et revient sur « Abonnement » (refRetour : la fenêtre reprend à l’attente) ; en simulation, la confirmation
+   arrive en deux secondes. La fenêtre interroge l’API jusqu’au paiement confirmé ou échoué. */
+function PaymentModal({ planId, initialCycle, onClose, refRetour = null, moyenInitial = "wave", telephoneInitial = "77 123 45 67" }) {
   const api = usePlan();
   const target = api.espacePlans.find((p) => p.id === planId);
   const cycle = "mensuel";
-  const [method, setMethod] = useState("wave");
-  const [phone, setPhone] = useState("77 123 45 67");
+  const [method, setMethod] = useState(moyenInitial);
+  const [phone, setPhone] = useState(telephoneInitial);
   const [touched, setTouched] = useState(false);
-  const [step, setStep] = useState("form"); // form | pending | done
+  const [step, setStep] = useState(refRetour ? "pending" : "form"); // form | pending | done
   const [receipt, setReceipt] = useState(null);
   const timer = useRef(null);
+  const actif = useRef(true);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    actif.current = true;
+    return () => { actif.current = false; clearTimeout(timer.current); };
+  }, []);
+  useEffect(() => { if (refRetour) suivre(refRetour, 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Interroge l’état du paiement toutes les 1,5 s, 3 minutes au plus. */
+  function suivre(ref, essai) {
+    timer.current = setTimeout(async () => {
+      const r = await apiPaiement(ref);
+      if (!actif.current) return;
+      const p = r.paiement;
+      if (p?.statut === "Payé") {
+        setReceipt({ ref: p.ref, montant: p.montant, prochain: p.prochain });
+        setStep("done");
+        notify(`Profil ${target.nom} activé.`);
+        api.recharger();
+      } else if (p && p.statut !== "En attente") {
+        setStep("form");
+        notify("Le paiement n’a pas abouti. Aucun montant n’a été débité : vous pouvez réessayer.", "info");
+      } else if (essai >= 120) {
+        setStep("form");
+        notify("Paiement non confirmé pour le moment. S’il a été débité, votre formule s’activera dès sa confirmation.", "info");
+      } else suivre(ref, essai + 1);
+    }, 1500);
+  }
   if (!target) return null;
 
   const m = PAYMENT_METHODS.find((x) => x.id === method);
@@ -8364,10 +8468,18 @@ function PaymentModal({ planId, initialCycle, onClose }) {
   const phoneValid = /^7[05678]\d{7}$/.test(digits);
   const valid = phoneValid;
 
-  function pay() {
+  async function pay() {
     setTouched(true);
     if (!valid) return;
     setStep("pending");
+    if (api.serveur) {
+      const r = await apiPayer({ formule: target.id, moyen: method, telephone: digits });
+      if (!actif.current) return;
+      if (!r.ok) { setStep("form"); notify(r.erreur || "Paiement impossible pour le moment.", "info"); return; }
+      if (r.redirection) { window.location.assign(r.redirection); return; }
+      suivre(r.paiement.ref, 0);
+      return;
+    }
     timer.current = setTimeout(() => {
       const r = api.subscribe(target.id, cycle, m.nom);
       setReceipt(r);
@@ -8480,7 +8592,8 @@ function AbonnementScreen() {
   const api = usePlan();
   const { plan, sub, espacePlans } = api;
   const [confirmDowngrade, setConfirmDowngrade] = useState(false);
-  const history = api.transactions.filter((t) => t.espace === api.espace && t.client === clientPaiement(api.espace, api.user));
+  // Avec le serveur, les transactions reçues sont déjà celles du compte.
+  const history = api.serveur ? api.transactions : api.transactions.filter((t) => t.espace === api.espace && t.client === clientPaiement(api.espace, api.user));
   const base = espacePlans[0];
   const canDowngrade = espacePlans.length > 1 && plan.id !== base.id;
   const limitKeys = Object.keys(plan.limits);
@@ -8493,10 +8606,10 @@ function AbonnementScreen() {
         <div>
           <p className="text-sm mb-1" style={{ color: COLORS.onDarkMuted }}>Formule actuelle</p>
           <p className="text-2xl font-semibold text-sur-sombre flex items-center gap-2">
-            {plan.nom} {plan.id !== "essentiel" && <Crown size={20} color={COLORS.orange} />}
+            {plan.nom} {plan.id !== "essentiel" && !api.sansFormule && <Crown size={20} color={COLORS.orange} />}
           </p>
           <p className="text-sm mt-1" style={{ color: COLORS.orangeOnDark }}>
-            {`${fcfa(plan.prixMensuel)} / mois${sub.prochain ? ` · renouvellement le ${sub.prochain}` : ""}`}
+            {api.sansFormule ? "Aucun abonnement en cours" : `${fcfa(plan.prixMensuel)} / mois${sub.prochain ? ` · renouvellement le ${sub.prochain}` : ""}`}
           </p>
           {canDowngrade && (
             <button type="button" onClick={() => setConfirmDowngrade(true)} className="text-xs font-semibold mt-4 underline" style={{ color: COLORS.onDarkMuted }}>
@@ -8519,7 +8632,7 @@ function AbonnementScreen() {
       <div className={`grid grid-cols-1 ${espacePlans.length === 3 ? "lg:grid-cols-3" : "md:grid-cols-2"} gap-4 mb-10`}>
         {espacePlans.map((p) => {
           const isCurrent = p.id === plan.id;
-          const isBase = p.id === base.id;
+          const isBase = !api.sansFormule && p.id === base.id;
           let cta;
           if (isCurrent) cta = { label: "Formule actuelle", disabled: true };
           else if (isBase) cta = { label: `Revenir à ${p.nom}`, onClick: () => setConfirmDowngrade(true), secondary: true };
@@ -8612,10 +8725,13 @@ function AbonnementScreen() {
 
 /* ----- Écran admin « Abonnements » ----- */
 
+/* Avec le serveur : abonnés (mémoire « abonnes-admin »), transactions et formules lus par l’API ;
+   suspendre, relancer, rembourser et enregistrer les tarifs passent par l’API (l’abonné est prévenu par la messagerie). */
 function AbonnementsAdminScreen() {
   const api = usePlan();
+  const serveur = React.useContext(ServeurContext);
   const [tab, setTab] = useState("abonnes");
-  const [abonnes, setAbonnes] = useState(ABONNES_ADMIN_INITIAL);
+  const [abonnes, setAbonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   const [query, setQuery] = useState("");
   const [espaceFilter, setEspaceFilter] = useState("tous");
   const [draft, setDraft] = useState(api.plans);
@@ -8763,8 +8879,16 @@ function AbonnementsAdminScreen() {
                     <td className="px-4 py-3">{a.prochain}</td>
                     <td className="px-4 py-3"><StatusBadge status={a.statut} /></td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {a.statut === "Échec de paiement" && <button type="button" onClick={() => notify(`Relance de paiement envoyée à ${a.nom}.`)} className="text-xs font-semibold mr-3" style={{ color: COLORS.orangeText }}>Relancer</button>}
-                      <button type="button" onClick={() => { setAbonnes((l) => l.map((x) => (x.id === a.id ? { ...x, statut: x.statut === "Suspendu" ? "Actif" : "Suspendu" } : x))); notify(a.statut === "Suspendu" ? `Abonnement de ${a.nom} réactivé.` : `Abonnement de ${a.nom} suspendu.`, "info"); }} className="text-xs font-semibold" style={{ color: a.statut === "Suspendu" ? COLORS.success : COLORS.danger }}>
+                      {a.statut === "Échec de paiement" && <button type="button" onClick={async () => { if (serveur) { const r = await apiModifierAbonne(a.id, { relancer: true }); if (!r.ok) { notify(r.erreur || "Relance impossible pour le moment.", "info"); return; } } notify(`Relance de paiement envoyée à ${a.nom}.`); }} className="text-xs font-semibold mr-3" style={{ color: COLORS.orangeText }}>Relancer</button>}
+                      <button type="button" onClick={async () => {
+                        const statut = a.statut === "Suspendu" ? "Actif" : "Suspendu";
+                        if (serveur) {
+                          const r = await apiModifierAbonne(a.id, { statut });
+                          if (!r.ok) { notify(r.erreur || "Modification impossible pour le moment.", "info"); return; }
+                          setAbonnes((l) => l.map((x) => (x.id === a.id ? r.abonne : x)));
+                        } else setAbonnes((l) => l.map((x) => (x.id === a.id ? { ...x, statut } : x)));
+                        notify(a.statut === "Suspendu" ? `Abonnement de ${a.nom} réactivé.` : `Abonnement de ${a.nom} suspendu.`, "info");
+                      }} className="text-xs font-semibold" style={{ color: a.statut === "Suspendu" ? COLORS.success : COLORS.danger }}>
                         {a.statut === "Suspendu" ? "Réactiver" : "Suspendre"}
                       </button>
                     </td>
@@ -8779,8 +8903,15 @@ function AbonnementsAdminScreen() {
                     <td className="px-4 py-3">{t.moyen}</td>
                     <td className="px-4 py-3"><StatusBadge status={t.statut} /></td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {t.statut === "Payé" && <button type="button" onClick={() => { api.setTransactions((l) => l.map((x) => (x.id === t.id ? { ...x, statut: "Remboursé" } : x))); notify(`Transaction ${t.ref} remboursée.`, "info"); }} className="text-xs font-semibold" style={{ color: COLORS.danger }}>Rembourser</button>}
-                      {t.statut === "Échoué" && <button type="button" onClick={() => notify(`Relance de paiement envoyée à ${t.client}.`)} className="text-xs font-semibold" style={{ color: COLORS.orangeText }}>Relancer</button>}
+                      {t.statut === "Payé" && <button type="button" onClick={async () => {
+                        if (serveur) {
+                          const r = await apiModifierTransaction(t.id, { rembourser: true });
+                          if (!r.ok) { notify(r.erreur || "Remboursement impossible pour le moment.", "info"); return; }
+                        }
+                        api.setTransactions((l) => l.map((x) => (x.id === t.id ? { ...x, statut: "Remboursé" } : x)));
+                        notify(`Transaction ${t.ref} remboursée.`, "info");
+                      }} className="text-xs font-semibold" style={{ color: COLORS.danger }}>Rembourser</button>}
+                      {t.statut === "Échoué" && <button type="button" onClick={async () => { if (serveur) { const r = await apiModifierTransaction(t.id, { relancer: true }); if (!r.ok) { notify(r.erreur || "Relance impossible pour le moment.", "info"); return; } } notify(`Relance de paiement envoyée à ${t.client}.`); }} className="text-xs font-semibold" style={{ color: COLORS.orangeText }}>Relancer</button>}
                     </td>
                   </tr>
                 ))}
@@ -8826,7 +8957,16 @@ function AbonnementsAdminScreen() {
           </div>
           <div className="flex justify-end gap-2 mt-5">
             <button type="button" disabled={!dirty} onClick={() => setDraft(api.plans)} className="rounded px-5 py-2.5 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate, opacity: dirty ? 1 : 0.5 }}>Annuler les modifications</button>
-            <button type="button" disabled={!dirty} onClick={() => { api.setPlans(draft); notify("Tarifs et quotas enregistrés."); }} className="rounded px-5 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange, opacity: dirty ? 1 : 0.5 }}>Enregistrer les tarifs</button>
+            <button type="button" disabled={!dirty} onClick={async () => {
+              if (serveur) {
+                const r = await apiEnregistrerFormules(formulesVersJson(draft));
+                if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+                const enregistrees = formulesDepuisJson(r.formules);
+                api.setPlans(enregistrees);
+                setDraft(enregistrees);
+              } else api.setPlans(draft);
+              notify("Tarifs et quotas enregistrés.");
+            }} className="rounded px-5 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange, opacity: dirty ? 1 : 0.5 }}>Enregistrer les tarifs</button>
           </div>
         </div>
       )}
@@ -8868,7 +9008,7 @@ const PROFILE_VIEWERS = [
 ];
 
 function isPremiumPlan(plan) {
-  return !!plan && plan.id !== "essentiel";
+  return !!plan && plan.id !== "essentiel" && plan.id !== FORMULE_SANS.id;
 }
 
 function TierBadge({ premium, label, size = "md" }) {
@@ -8910,7 +9050,7 @@ function ProfileTierCard() {
         </div>
         {!premium && premiumPlan && (
           <button type="button" onClick={() => api.startPayment(premiumPlan.id, "mensuel")} className="rounded px-4 py-2 text-sm font-semibold text-sur-marque inline-flex items-center gap-1.5" style={{ background: COLORS.orange }}>
-            <Crown size={14} /> Passer à la formule Premium · {fcfa(premiumPlan.prixMensuel)}/mois
+            <Crown size={14} /> Passer à la formule {premiumPlan.nom} · {fcfa(premiumPlan.prixMensuel)}/mois
           </button>
         )}
       </div>
@@ -8968,8 +9108,6 @@ function ProfileTierCard() {
 
 /* Niveaux affichés pour les autres utilisateurs (vus par les entreprises et l’admin) */
 const PREMIUM_CANDIDATS = new Set(["c1", "c3", "c8"]);
-const PREMIUM_PRESTATAIRES = new Set(["p1", "p3", "p5"]);
-const PRESTATAIRES_REGULARISES = new Set(["p1", "p3", "p4", "p5"]);
 
 function adminTier(nom, espace) {
   const abonnement = ABONNES_ADMIN_INITIAL.find((a) => a.nom === nom && a.espace === espace && a.statut !== "Suspendu");
@@ -9027,9 +9165,33 @@ function defaultCoachings(m) {
   return { upcoming, history };
 }
 
-function nextSlots(n = 6) {
+/* Coachings enregistrés par le serveur : changements par mentor ({ ajouts, annules, deplaces, notes }),
+   appliqués aux séances de démonstration du mentor (defaultCoachings). */
+function coachingsFusionnes(m, ch = {}) {
+  const base = defaultCoachings(m);
+  const annules = new Set(ch.annules || []);
+  const deplaces = ch.deplaces || {};
+  const notes = ch.notes || {};
+  const avenir = [...base.upcoming, ...(ch.ajouts || []).map(({ id, date, theme, format }) => ({ id, date, theme, format }))]
+    .filter((u) => !annules.has(u.id))
+    .map((u) => (deplaces[u.id] ? { ...u, date: deplaces[u.id] } : u));
+  return { upcoming: avenir, history: base.history.map((h) => (notes[h.id] ? { ...h, note: notes[h.id] } : h)) };
+}
+
+/** { [mentorId]: { upcoming, history } } pour les mentors qui ont des changements. */
+function coachingsDepuisServeur(mentors, changements = {}) {
+  return Object.fromEntries(
+    Object.entries(changements)
+      .map(([id, ch]) => [id, mentors.find((m) => m.id === id)])
+      .filter(([, m]) => m)
+      .map(([id, m]) => [id, coachingsFusionnes(m, changements[id])]),
+  );
+}
+
+/* Créneaux proposés : à partir de la date de démo, ou de la date du jour pour un vrai compte (depuis). */
+function nextSlots(n = 6, depuis = demoNow()) {
   const out = [];
-  const d = demoNow();
+  const d = new Date(depuis.getTime());
   d.setHours(0, 0, 0, 0);
   while (out.length < n) {
     d.setDate(d.getDate() + 1);
@@ -9045,8 +9207,8 @@ function nextSlots(n = 6) {
   return out;
 }
 
-function BookingPanel({ profile, title, submitLabel, onConfirm, onCancel }) {
-  const slots = React.useMemo(() => nextSlots(6), []);
+function BookingPanel({ profile, title, submitLabel, onConfirm, onCancel, depuis }) {
+  const slots = React.useMemo(() => nextSlots(6, depuis), []); // eslint-disable-line react-hooks/exhaustive-deps
   const f = useFormulaire({ slot: null, theme: profile.themes[0], format: profile.formats[0], message: "" }, (v) => ({
     slot: !v.slot && "Choisissez un créneau.",
   }));
@@ -9099,7 +9261,7 @@ function BookingPanel({ profile, title, submitLabel, onConfirm, onCancel }) {
   );
 }
 
-function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
+function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, depuis = demoNow() }) {
   const planApi = usePlan();
   const profile = React.useMemo(() => mentorProfile(mentor), [mentor]);
   const [tab, setTab] = useState(coachings.upcoming.length ? "avenir" : "profil");
@@ -9114,19 +9276,28 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
     const go = () => { setTab("avenir"); setBooking({ mode: "new" }); };
     if (planApi) planApi.gate("mentorat", go); else go();
   }
-  function confirmBooking(v) {
+  async function confirmBooking(v) {
     if (booking.mode === "move") {
-      onUpdate((c) => ({ ...c, upcoming: c.upcoming.map((u) => (u.id === booking.id ? { ...u, date: v.date } : u)) }));
+      if (onAction) { if (!(await onAction({ action: "reprogrammer", id: booking.id, date: v.date }))) return; }
+      else onUpdate((c) => ({ ...c, upcoming: c.upcoming.map((u) => (u.id === booking.id ? { ...u, date: v.date } : u)) }));
       notify(`Séance reprogrammée : ${v.date}.`);
     } else {
-      onUpdate((c) => ({ ...c, upcoming: [...c.upcoming, { id: `u${Date.now()}`, date: v.date, theme: v.theme, format: v.format }] }));
+      if (onAction) { if (!(await onAction({ action: "reserver", date: v.date, theme: v.theme, format: v.format, message: v.message }))) return; }
+      else onUpdate((c) => ({ ...c, upcoming: [...c.upcoming, { id: `u${Date.now()}`, date: v.date, theme: v.theme, format: v.format }] }));
       notify(`Demande de coaching envoyée à ${mentor.nom}.`);
     }
     setBooking(null);
   }
-  function rate(id, n) {
-    onUpdate((c) => ({ ...c, history: c.history.map((h) => (h.id === id ? { ...h, note: n } : h)) }));
+  async function rate(id, n) {
+    if (onAction) { if (!(await onAction({ action: "noter", id, note: n }))) return; }
+    else onUpdate((c) => ({ ...c, history: c.history.map((h) => (h.id === id ? { ...h, note: n } : h)) }));
     notify("Merci pour votre évaluation.");
+  }
+  async function annuler(id) {
+    if (onAction) { if (!(await onAction({ action: "annuler", id }))) return; }
+    else onUpdate((c) => ({ ...c, upcoming: c.upcoming.filter((x) => x.id !== id) }));
+    setToCancel(null);
+    notify("Séance annulée. Le mentor a été prévenu.", "info");
   }
 
   const tabs = [
@@ -9212,6 +9383,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
           {booking && (
             <BookingPanel
               profile={profile}
+              depuis={depuis}
               title={booking.mode === "move" ? "Choisir un nouveau créneau" : `Réserver un coaching avec ${prenom}`}
               submitLabel={booking.mode === "move" ? "Reprogrammer" : "Envoyer la demande"}
               onConfirm={confirmBooking}
@@ -9241,7 +9413,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
                 {toCancel === u.id ? (
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm" style={{ color: COLORS.slate }}>Annuler cette séance ?</span>
-                    <button type="button" onClick={() => { onUpdate((c) => ({ ...c, upcoming: c.upcoming.filter((x) => x.id !== u.id) })); setToCancel(null); notify("Séance annulée. Le mentor a été prévenu.", "info"); }} className="rounded px-3 py-1.5 text-sm font-semibold border" style={{ borderColor: COLORS.danger, color: COLORS.danger }}>Oui, annuler</button>
+                    <button type="button" onClick={() => annuler(u.id)} className="rounded px-3 py-1.5 text-sm font-semibold border" style={{ borderColor: COLORS.danger, color: COLORS.danger }}>Oui, annuler</button>
                     <button type="button" onClick={() => setToCancel(null)} className="rounded px-3 py-1.5 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Non</button>
                   </div>
                 ) : (
@@ -9335,11 +9507,6 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack }) {
    ===================================================================== */
 
 const JOUR_MS = 86400000;
-function isoFromOffset(n) {
-  const d = demoNow();
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 function jalonDate(iso, jours) {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + jours);
@@ -9348,73 +9515,25 @@ function jalonDate(iso, jours) {
 function frLongDate(d) {
   return dateFr(d);
 }
-function joursDepuis(iso) {
-  return Math.max(0, Math.floor((DEMO_TODAY.getTime() - new Date(`${iso}T00:00:00`).getTime()) / JOUR_MS));
+
+// Jalons, objectifs, questions et types de signalement : lib/suivi.mjs ; données de démo : lib/fixtures/suivi.mjs.
+
+/* Jour de référence du suivi : la date de démo pour les données de démonstration, la date du jour pour
+   une vraie embauche (le serveur envoie demo: false). */
+function refSuivi(x) {
+  if (x?.demo !== false) return demoNow();
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+function joursDepuis(iso, ref = demoNow()) {
+  return Math.max(0, Math.floor((ref.getTime() - new Date(`${iso}T00:00:00`).getTime()) / JOUR_MS));
 }
 
-const JALONS = [
-  { id: "j7", jour: 7, label: "Point de la première semaine" },
-  { id: "j30", jour: 30, label: "Bilan du premier mois" },
-  { id: "j60", jour: 60, label: "Point à mi-parcours" },
-  { id: "j90", jour: 90, label: "Fin de la période d’essai" },
-];
-const DUREE_ESSAI = 90;
-
-function jalonStatut(iso, jalon, done) {
+function jalonStatut(iso, jalon, done, ref = demoNow()) {
   if (done) return "Fait";
-  return jalonDate(iso, jalon.jour) <= demoNow() ? "À compléter" : "À venir";
+  return jalonDate(iso, jalon.jour) <= ref ? "À compléter" : "À venir";
 }
-
-const EMBAUCHE_CHERCHEUR = {
-  poste: "Chargée de clientèle",
-  entreprise: "Ndiambour Télécom",
-  ville: "Dakar",
-  contrat: "CDI",
-  dateIso: isoFromOffset(-43),
-  manager: "Ndèye Fall, responsable du service client",
-  referent: { nom: "Khadija Sy", role: "Conseillère insertion LIGGEEY", telephone: "+221 77 500 12 34" },
-};
-
-const OBJECTIFS_INTEGRATION = [
-  { id: "o1", label: "Signer le contrat et remettre les documents administratifs" },
-  { id: "o2", label: "Suivre la formation d’accueil sur les outils clients" },
-  { id: "o3", label: "Traiter ses premiers dossiers en autonomie" },
-  { id: "o4", label: "Faire un point objectifs avec son manager" },
-  { id: "o5", label: "Valider la période d’essai" },
-];
-
-const CHECKIN_QUESTIONS = [
-  { id: "missions", label: "Vos missions correspondent-elles à l’offre ?" },
-  { id: "formation", label: "Avez-vous été formé(e) ou accompagné(e) à votre arrivée ?" },
-  { id: "salaire", label: "Votre salaire est-il versé à temps ?" },
-  { id: "integration", label: "Vous sentez-vous bien intégré(e) dans l’équipe ?" },
-];
-const HUMEURS = ["Très difficile", "Difficile", "Correct", "Bien", "Très bien"];
-const TYPES_SIGNALEMENT = ["Retard ou absence de salaire", "Missions différentes de l’offre", "Conditions de travail", "Conflit avec la hiérarchie ou l’équipe", "Contrat non remis", "Autre"];
-
-const SUIVI_CHERCHEUR_INITIAL = {
-  reponses: {
-    j7: { humeur: 4, reponses: { missions: "Oui", formation: "Oui", salaire: "Oui", integration: "Oui" }, commentaire: "Très bon accueil de l’équipe. Beaucoup à apprendre sur les outils internes." },
-  },
-  objectifs: { o1: true, o2: true },
-};
-
-const SIGNALEMENTS_INITIAL = [
-  { id: "s1", date: "9 octobre 2026", auteur: "Modou Faye", espace: "chercheur", concerne: "Dakar Bâtiment · Aide-maçon", type: "Retard ou absence de salaire", description: "Le salaire de septembre n’a toujours pas été versé.", statut: "Ouvert" },
-  { id: "s2", date: "2 octobre 2026", auteur: "Thiès Électrique", espace: "entreprise", concerne: "Alioune Ndiaye · Électricien", type: "Absences répétées", description: "Trois absences non justifiées depuis la prise de poste.", statut: "Traité" },
-];
-
-const RECRUES_INITIAL = [
-  { id: "r1", nom: "Ibrahima Diallo", poste: "Soudeur TIG/MIG", contrat: "CDD 12 mois", dateIso: isoFromOffset(-57), statut: "En période d’essai", ressenti: 4, evaluations: { j7: { competences: 4, integration: 4, ponctualite: 5, commentaire: "Bonne prise en main des postes de soudure." }, j30: { competences: 4, integration: 4, ponctualite: 4, commentaire: "Autonome sur les travaux courants." } } },
-  { id: "r2", nom: "Aissatou Gueye", poste: "Chef d’équipe électricité", contrat: "CDI", dateIso: isoFromOffset(-35), statut: "À risque", ressenti: 2, evaluations: { j7: { competences: 5, integration: 2, ponctualite: 4, commentaire: "A du mal à s’imposer auprès de l’équipe déjà en place." } } },
-  { id: "r3", nom: "Khadim Sarr", poste: "Maçon coffreur", contrat: "CDI", dateIso: isoFromOffset(-150), statut: "Confirmé", ressenti: 5, evaluations: { j7: { competences: 4, integration: 5, ponctualite: 5, commentaire: "Très bon départ." }, j30: { competences: 4, integration: 5, ponctualite: 5, commentaire: "Fiable." }, j60: { competences: 5, integration: 5, ponctualite: 5, commentaire: "Prend des initiatives." }, j90: { competences: 5, integration: 5, ponctualite: 5, commentaire: "Embauche confirmée." } } },
-];
-
-const PLACEMENTS_AUTRES = [
-  { id: "pl1", nom: "Moussa Diop", entreprise: "Énergie du Cap-Vert", poste: "Technicien réseau", jour: 120, statut: "Confirmé" },
-  { id: "pl2", nom: "Modou Faye", entreprise: "Dakar Bâtiment", poste: "Aide-maçon", jour: 38, statut: "À risque" },
-  { id: "pl3", nom: "Awa Ndiaye", entreprise: "Siggil Capital", poste: "Assistante comptable", jour: 74, statut: "En période d’essai" },
-];
 
 function ProgressBar({ pct, color = COLORS.orange, track = COLORS.softStrong }) {
   return (
@@ -9516,21 +9635,41 @@ function SignalementForm({ types, onSubmit, onCancel, intro }) {
   );
 }
 
-function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
-  const e = EMBAUCHE_CHERCHEUR;
+/* Recrue. Avec le serveur : embauche du compte (null si aucune), auteur = nom du compte, actions = appels à l’API
+   (point de suivi, objectif, signalement, référente) ; sans serveur (Storybook) : données de démo. */
+function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal, embauche = EMBAUCHE_CHERCHEUR, auteur = "Absatou Diallo", actions = null }) {
+  const e = embauche;
   const [openJalon, setOpenJalon] = useState(null);
   const [signalOpen, setSignalOpen] = useState(false);
-  const jour = joursDepuis(e.dateIso);
+  if (!e) {
+    return (
+      <App.Carte>
+        <App.EtatVide
+          icone={HeartHandshake}
+          titre="Pas encore d’embauche à suivre"
+          texte="Quand une entreprise retiendra votre candidature, LIGGEEY vous accompagnera ici pendant vos 90 premiers jours : points de suivi, objectifs et référente."
+        />
+      </App.Carte>
+    );
+  }
+  const ref = refSuivi(e);
+  const jour = joursDepuis(e.dateIso, ref);
   const finEssai = jalonDate(e.dateIso, DUREE_ESSAI);
   const objectifsFaits = OBJECTIFS_INTEGRATION.filter((o) => suivi.objectifs[o.id]).length;
-  const mesSignalements = signalements.filter((s) => s.espace === "chercheur" && s.auteur === "Absatou Diallo");
+  const mesSignalements = signalements.filter((s) => s.espace === "chercheur" && s.auteur === auteur);
 
-  function submitCheckin(jalon, data) {
-    setSuivi((s) => ({ ...s, reponses: { ...s.reponses, [jalon.id]: data } }));
+  async function submitCheckin(jalon, data) {
+    let alerte = data.humeur <= 2 || Object.values(data.reponses).includes("Non");
+    if (actions) {
+      const r = await actions.repondre(jalon, data);
+      if (!r) return;
+      alerte = r.alerte;
+    } else {
+      setSuivi((s) => ({ ...s, reponses: { ...s.reponses, [jalon.id]: data } }));
+      if (alerte) onSignal({ espace: "chercheur", auteur, concerne: `${e.entreprise} · ${e.poste}`, type: `Alerte du point « ${jalon.label} »`, description: data.commentaire || "Réponses négatives au questionnaire de suivi." });
+    }
     setOpenJalon(null);
-    const alerte = data.humeur <= 2 || Object.values(data.reponses).includes("Non");
     if (alerte) {
-      onSignal({ espace: "chercheur", auteur: "Absatou Diallo", concerne: `${e.entreprise} · ${e.poste}`, type: `Alerte du point « ${jalon.label} »`, description: data.commentaire || "Réponses négatives au questionnaire de suivi." });
       notify(`Merci. ${e.referent.nom} a été prévenue et vous recontactera sous 48 h.`, "info");
     } else {
       notify("Point de suivi envoyé. Merci !");
@@ -9545,7 +9684,7 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
         <div className="flex items-start justify-between flex-wrap gap-4 mb-5">
           <div>
             <p className="text-xl font-semibold text-sur-sombre">{e.poste} · {e.entreprise}</p>
-            <p className="text-sm" style={{ color: COLORS.onDarkMuted }}>{e.contrat} · {e.ville} · Responsable : {e.manager}</p>
+            <p className="text-sm" style={{ color: COLORS.onDarkMuted }}>{[e.contrat, e.ville, e.manager && `Responsable : ${e.manager}`].filter(Boolean).join(" · ")}</p>
           </div>
           <span className="text-xs font-semibold px-3 py-1 rounded-full" style={{ background: COLORS.darkLine, color: COLORS.brandPale }}>En poste depuis {jour} jours</span>
         </div>
@@ -9562,7 +9701,7 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
           <ol>
             {JALONS.map((j, i) => {
               const done = suivi.reponses[j.id];
-              const statut = jalonStatut(e.dateIso, j, done);
+              const statut = jalonStatut(e.dateIso, j, done, ref);
               return (
                 <li key={j.id} className="flex gap-3 pb-5 last:pb-0">
                   <div className="flex flex-col items-center">
@@ -9607,8 +9746,8 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
               </div>
             </div>
             <div className="flex gap-2 flex-wrap">
-              <button type="button" onClick={() => notify(`Appel vers ${e.referent.telephone}…`)} className="rounded px-3 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.border, color: COLORS.slate }}><Phone size={14} /> Appeler</button>
-              <button type="button" onClick={() => notify(`Demande de rendez-vous envoyée à ${e.referent.nom}.`)} className="rounded px-3 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.border, color: COLORS.slate }}><Calendar size={14} /> Prendre rendez-vous</button>
+              <button type="button" onClick={() => (actions ? actions.appeler(e.referent) : notify(`Appel vers ${e.referent.telephone}…`))} className="rounded px-3 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.border, color: COLORS.slate }}><Phone size={14} /> Appeler</button>
+              <button type="button" onClick={async () => { if (!actions || (await actions.rendezVous())) notify(`Demande de rendez-vous envoyée à ${e.referent.nom}.`); }} className="rounded px-3 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.border, color: COLORS.slate }}><Calendar size={14} /> Prendre rendez-vous</button>
             </div>
           </div>
 
@@ -9620,7 +9759,7 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
             <div className="mb-3"><ProgressBar pct={(objectifsFaits / OBJECTIFS_INTEGRATION.length) * 100} color={COLORS.success} /></div>
             {OBJECTIFS_INTEGRATION.map((o) => (
               <label key={o.id} className="flex items-start gap-2.5 py-1.5 cursor-pointer">
-                <input type="checkbox" className="mt-0.5 accent-primaire-500" checked={!!suivi.objectifs[o.id]} onChange={(ev) => setSuivi((s) => ({ ...s, objectifs: { ...s.objectifs, [o.id]: ev.target.checked } }))} />
+                <input type="checkbox" className="mt-0.5 accent-primaire-500" checked={!!suivi.objectifs[o.id]} onChange={(ev) => (actions ? actions.objectif(o.id, ev.target.checked) : setSuivi((s) => ({ ...s, objectifs: { ...s.objectifs, [o.id]: ev.target.checked } })))} />
                 <span className="text-sm" style={{ color: suivi.objectifs[o.id] ? COLORS.slateLight : COLORS.slate, textDecoration: suivi.objectifs[o.id] ? "line-through" : "none" }}>{o.label}</span>
               </label>
             ))}
@@ -9640,7 +9779,12 @@ function SuiviEmbaucheScreen({ suivi, setSuivi, signalements, onSignal }) {
           <SignalementForm
             types={TYPES_SIGNALEMENT}
             onCancel={() => setSignalOpen(false)}
-            onSubmit={(v) => { onSignal({ espace: "chercheur", auteur: "Absatou Diallo", concerne: `${e.entreprise} · ${e.poste}`, ...v }); setSignalOpen(false); notify("Signalement envoyé à votre référente."); }}
+            onSubmit={async (v) => {
+              if (actions) { if (!(await actions.signaler(v))) return; }
+              else onSignal({ espace: "chercheur", auteur, concerne: `${e.entreprise} · ${e.poste}`, ...v });
+              setSignalOpen(false);
+              notify("Signalement envoyé à votre référente.");
+            }}
           />
         )}
         {mesSignalements.length > 0 && (
@@ -9690,10 +9834,11 @@ function EvaluationRecrueForm({ onSubmit, onCancel }) {
   );
 }
 
-function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
+function RecrueDetail({ r, onUpdate, onSignal, onBack, actions = null }) {
   const [openJalon, setOpenJalon] = useState(null);
   const [signalOpen, setSignalOpen] = useState(false);
-  const jour = joursDepuis(r.dateIso);
+  const ref = refSuivi(r);
+  const jour = joursDepuis(r.dateIso, ref);
   return (
     <div>
       <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-sm font-medium mb-5" style={{ color: COLORS.slateLight }}><ArrowLeft size={14} /> Retour aux recrues</button>
@@ -9704,7 +9849,7 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
         </div>
         <div className="flex gap-2 flex-wrap">
           {r.statut !== "Confirmé" && (
-            <button type="button" onClick={() => { onUpdate({ statut: "Confirmé" }); notify(`Embauche de ${r.nom} confirmée.`); }} className="rounded px-4 py-2 text-sm font-semibold text-sur-statut inline-flex items-center gap-1.5" style={{ background: COLORS.success }}><UserCheck size={14} /> Confirmer l’embauche</button>
+            <button type="button" onClick={async () => { if (actions) { if (!(await actions.confirmer(r))) return; } else onUpdate({ statut: "Confirmé" }); notify(`Embauche de ${r.nom} confirmée.`); }} className="rounded px-4 py-2 text-sm font-semibold text-sur-statut inline-flex items-center gap-1.5" style={{ background: COLORS.success }}><UserCheck size={14} /> Confirmer l’embauche</button>
           )}
           <button type="button" onClick={() => setSignalOpen((o) => !o)} className="rounded px-4 py-2 text-sm font-semibold border inline-flex items-center gap-1.5" style={{ borderColor: COLORS.orange, color: COLORS.orangeText }}><Flag size={14} /> Signaler un problème</button>
         </div>
@@ -9713,10 +9858,15 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
       {signalOpen && (
         <div className="mb-6">
           <SignalementForm
-            types={["Absences répétées", "Compétences insuffisantes", "Comportement", "Départ annoncé", "Autre"]}
+            types={TYPES_SIGNALEMENT_ENTREPRISE}
             intro="Un conseiller LIGGEEY vous recontacte pour trouver une solution avec la recrue."
             onCancel={() => setSignalOpen(false)}
-            onSubmit={(v) => { onSignal({ espace: "entreprise", auteur: "Senegal Construction SARL", concerne: `${r.nom} · ${r.poste}`, ...v }); onUpdate({ statut: "À risque" }); setSignalOpen(false); notify("Signalement transmis à LIGGEEY."); }}
+            onSubmit={async (v) => {
+              if (actions) { if (!(await actions.signaler(r, v))) return; }
+              else { onSignal({ espace: "entreprise", auteur: "Senegal Construction SARL", concerne: `${r.nom} · ${r.poste}`, ...v }); onUpdate({ statut: "À risque" }); }
+              setSignalOpen(false);
+              notify("Signalement transmis à LIGGEEY.");
+            }}
           />
         </div>
       )}
@@ -9726,7 +9876,7 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
           <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Évaluations aux points de suivi</h3>
           {JALONS.map((j) => {
             const ev = r.evaluations[j.id];
-            const statut = jalonStatut(r.dateIso, j, ev);
+            const statut = jalonStatut(r.dateIso, j, ev, ref);
             return (
               <div key={j.id} className="py-3" style={{ borderTop: `1px solid ${COLORS.border}` }}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -9746,7 +9896,12 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
                   </p>
                 )}
                 {openJalon === j.id && (
-                  <EvaluationRecrueForm onCancel={() => setOpenJalon(null)} onSubmit={(v) => { onUpdate({ evaluations: { ...r.evaluations, [j.id]: v } }); setOpenJalon(null); notify("Évaluation enregistrée."); }} />
+                  <EvaluationRecrueForm onCancel={() => setOpenJalon(null)} onSubmit={async (v) => {
+                    if (actions) { if (!(await actions.evaluer(r, j, v))) return; }
+                    else onUpdate({ evaluations: { ...r.evaluations, [j.id]: v } });
+                    setOpenJalon(null);
+                    notify("Évaluation enregistrée.");
+                  }} />
                 )}
               </div>
             );
@@ -9761,7 +9916,7 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
           <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
             <h3 className="font-semibold mb-1" style={{ color: COLORS.slate }}>Ressenti de la recrue</h3>
             <p className="text-xs mb-3" style={{ color: COLORS.slateLight }}>Partagé par la recrue lors de son dernier point de suivi.</p>
-            <p className="text-lg font-semibold" style={{ color: r.ressenti <= 2 ? COLORS.danger : r.ressenti >= 4 ? COLORS.success : COLORS.slate }}>{HUMEURS[r.ressenti - 1]}</p>
+            <p className="text-lg font-semibold" style={{ color: !r.ressenti ? COLORS.slateLight : r.ressenti <= 2 ? COLORS.danger : r.ressenti >= 4 ? COLORS.success : COLORS.slate }}>{HUMEURS[r.ressenti - 1] || "Pas encore de point de suivi"}</p>
           </div>
         </div>
       </div>
@@ -9769,13 +9924,13 @@ function RecrueDetail({ r, onUpdate, onSignal, onBack }) {
   );
 }
 
-function SuiviRecruesScreen({ recrues, setRecrues, onSignal }) {
+function SuiviRecruesScreen({ recrues, setRecrues, onSignal, actions = null }) {
   const [selectedId, setSelectedId] = useState(null);
   const selected = recrues.find((r) => r.id === selectedId);
   if (selected) {
-    return <RecrueDetail r={selected} onSignal={onSignal} onBack={() => setSelectedId(null)} onUpdate={(patch) => setRecrues((l) => l.map((x) => (x.id === selected.id ? { ...x, ...patch } : x)))} />;
+    return <RecrueDetail r={selected} onSignal={onSignal} actions={actions} onBack={() => setSelectedId(null)} onUpdate={(patch) => setRecrues((l) => l.map((x) => (x.id === selected.id ? { ...x, ...patch } : x)))} />;
   }
-  const aEvaluer = recrues.reduce((n, r) => n + JALONS.filter((j) => jalonStatut(r.dateIso, j, r.evaluations[j.id]) === "À compléter").length, 0);
+  const aEvaluer = recrues.reduce((n, r) => n + JALONS.filter((j) => jalonStatut(r.dateIso, j, r.evaluations[j.id], refSuivi(r)) === "À compléter").length, 0);
   return (
     <div>
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Accompagnez vos nouvelles recrues jusqu’à la fin de leur période d’essai et au-delà.</p>
@@ -9786,8 +9941,13 @@ function SuiviRecruesScreen({ recrues, setRecrues, onSignal }) {
         <StatCard icon={ClipboardCheck} value={aEvaluer} label="Évaluations à faire" />
       </div>
       <div className="flex flex-col gap-3">
+        {recrues.length === 0 && (
+          <App.Carte>
+            <App.EtatVide icone={HeartHandshake} titre="Aucune recrue suivie pour l’instant" texte="Quand vous retenez une candidature, la personne apparaît ici : LIGGEEY vous accompagne tous les deux pendant 90 jours." />
+          </App.Carte>
+        )}
         {recrues.map((r) => {
-          const jour = joursDepuis(r.dateIso);
+          const jour = joursDepuis(r.dateIso, refSuivi(r));
           const next = JALONS.find((j) => !r.evaluations[j.id]);
           return (
             <button key={r.id} type="button" onClick={() => setSelectedId(r.id)} className="w-full text-left rounded-lg border bg-surface px-5 py-4 grid grid-cols-1 md:grid-cols-[1.4fr,1.2fr,1fr,auto] gap-3 md:items-center hover:shadow-md transition-shadow" style={{ borderColor: r.statut === "À risque" ? COLORS.danger : COLORS.border }}>
@@ -9812,8 +9972,8 @@ function SuiviRecruesScreen({ recrues, setRecrues, onSignal }) {
   );
 }
 
-function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues }) {
-  const placements = [
+function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues, placementsServeur = null, actions = null }) {
+  const placements = placementsServeur ?? [
     { id: "pl0", nom: "Absatou Diallo", entreprise: EMBAUCHE_CHERCHEUR.entreprise, poste: EMBAUCHE_CHERCHEUR.poste, jour: joursDepuis(EMBAUCHE_CHERCHEUR.dateIso), statut: "En période d’essai" },
     ...recrues.map((r) => ({ id: r.id, nom: r.nom, entreprise: "Senegal Construction SARL", poste: r.poste, jour: joursDepuis(r.dateIso), statut: r.statut })),
     ...PLACEMENTS_AUTRES,
@@ -9857,8 +10017,8 @@ function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues }
               <StatusBadge status={s.statut} />
               {s.statut === "Ouvert" && (
                 <>
-                  <button type="button" onClick={() => notify(`Prise de contact avec ${s.auteur} enregistrée.`)} className="rounded px-3 py-1.5 text-xs font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Contacter</button>
-                  <button type="button" onClick={() => { setSignalements((l) => l.map((x) => (x.id === s.id ? { ...x, statut: "Traité" } : x))); notify("Signalement marqué comme traité."); }} className="rounded px-3 py-1.5 text-xs font-semibold text-sur-marque" style={{ background: COLORS.orange }}>Marquer traité</button>
+                  <button type="button" onClick={async () => { if (!actions || (await actions.contacter(s))) notify(`Prise de contact avec ${s.auteur} enregistrée.`); }} className="rounded px-3 py-1.5 text-xs font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Contacter</button>
+                  <button type="button" onClick={async () => { if (actions) { if (!(await actions.traiter(s))) return; } else setSignalements((l) => l.map((x) => (x.id === s.id ? { ...x, statut: "Traité" } : x))); notify("Signalement marqué comme traité."); }} className="rounded px-3 py-1.5 text-xs font-semibold text-sur-marque" style={{ background: COLORS.orange }}>Marquer traité</button>
                 </>
               )}
             </div>
@@ -9907,20 +10067,7 @@ function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues }
    RÉGULARISATION DE L’ACTIVITÉ (prestataires)
    ===================================================================== */
 
-const REGUL_STEPS_INITIAL = [
-  { id: "identite", titre: "Pièce d’identité", obligatoire: true, statut: "Validé", description: "Carte nationale d’identité CEDEAO ou passeport en cours de validité.", ou: "Déjà fournie lors de votre inscription.", document: "CNI_Mamadou_Ndiaye.pdf" },
-  { id: "ninea", titre: "Numéro NINEA", obligatoire: true, statut: "À compléter", champ: "Numéro NINEA", valeur: "", description: "Identifiant unique de votre activité auprès de l’administration fiscale.", ou: "Centre des services fiscaux de votre zone ou guichet unique de l’APIX." },
-  { id: "immatriculation", titre: "Immatriculation de l’activité", obligatoire: true, statut: "À compléter", champ: "Numéro d’immatriculation", valeur: "", description: "Inscription au Registre des métiers pour les artisans, ou au RCCM pour une activité commerciale.", ou: "Chambre de métiers de votre région, ou greffe du tribunal de commerce." },
-  { id: "fiscal", titre: "Régime fiscal", obligatoire: true, statut: "À compléter", choix: ["Contribution globale unique (CGU)", "Régime du réel", "Je ne sais pas encore"], valeur: "", description: "Le régime d’imposition qui s’applique à votre activité, selon votre chiffre d’affaires.", ou: "Centre des services fiscaux ou conseiller LIGGEEY." },
-  { id: "social", titre: "Protection sociale", obligatoire: false, statut: "À compléter", description: "Affiliation à une caisse de retraite ou à une mutuelle de santé pour vous protéger, vous et votre famille.", ou: "IPRES, Caisse de sécurité sociale ou mutuelle de santé de votre commune." },
-  { id: "assurance", titre: "Assurance responsabilité civile professionnelle", obligatoire: false, statut: "À compléter", description: "Couvre les dommages causés chez vos clients pendant une intervention.", ou: "Compagnies d’assurance agréées au Sénégal." },
-];
 
-const REGUL_DEMANDES_AUTRES = [
-  { id: "rd1", prestataire: "Fatou Cissé", metier: "Couturière", etape: "Numéro NINEA", document: "ninea_fatou_cisse.pdf", valeur: "008 765 432", date: "11 octobre 2026", statut: "En vérification" },
-  { id: "rd2", prestataire: "Babacar Gueye", metier: "Peintre", etape: "Immatriculation de l’activité", document: "carte_artisan_bgueye.jpg", valeur: "RM-DKR-2026-0412", date: "10 octobre 2026", statut: "En vérification" },
-  { id: "rd3", prestataire: "Khady Ndiaye", metier: "Esthéticienne", etape: "Régime fiscal", document: "—", valeur: "Contribution globale unique (CGU)", date: "8 octobre 2026", statut: "En vérification" },
-];
 
 /* La régularisation est facultative : le prestataire choisit de la faire (« regul-choix » : "oui"),
    de la remettre à plus tard ("plus-tard"), ou n’a encore rien choisi (null). Envoyer un justificatif
@@ -9941,6 +10088,19 @@ function regulEngage(steps, choix) {
   if (choix === "oui") return true;
   if (choix === "plus-tard") return false;
   return regulCommencee(steps);
+}
+
+/* Choix de régularisation (« regul-choix ») : avec le serveur, enregistré par l’API (rétabli en cas d’échec).
+   Renvoie [choix, définir, définirSansEnregistrer]. */
+function useRegulChoix() {
+  const serveur = React.useContext(ServeurContext);
+  const [choix, setChoix] = useStore("regul-choix", null);
+  function definir(c) {
+    const avant = choix;
+    setChoix(c);
+    if (serveur) apiChoixRegularisation(c).then((r) => { if (!r.ok) { setChoix(avant); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  }
+  return [choix, definir, setChoix];
 }
 
 function regulSummary(steps) {
@@ -9965,7 +10125,8 @@ function RegulBadge({ size = "md" }) {
 function RegulStepCard({ step, index, onChange }) {
   const [open, setOpen] = useState(step.statut === "Refusé" || step.statut === "À compléter");
   const [valeur, setValeur] = useState(step.valeur || "");
-  const [file, setFile] = useState(null);
+  const [file, setFile] = useState(null); // fichier choisi (File)
+  const [envoi, setEnvoi] = useState(false);
   const editable = step.statut === "À compléter" || step.statut === "Refusé";
   const needsValue = step.champ || step.choix;
   const ready = (!needsValue || valeur.trim()) && (file || step.choix);
@@ -10014,14 +10175,14 @@ function RegulStepCard({ step, index, onChange }) {
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-3">
-                <FilePickerButton accept=".pdf,image/*" onPick={(f) => setFile(f.name)} className={FORM.fichier}>
+                <FilePickerButton accept=".pdf,image/*" onPick={(f) => setFile(f)} className={FORM.fichier}>
                   <Upload size={15} aria-hidden="true" /> {file ? "Changer le justificatif" : step.choix ? "Ajouter un justificatif (facultatif)" : "Ajouter le justificatif"}
                 </FilePickerButton>
-                {file && <span className="inline-flex items-center gap-1.5 text-sm text-principal"><FileCheck2 size={15} className="text-statut-succes" aria-hidden="true" /> {file}</span>}
+                {file && <span className="inline-flex items-center gap-1.5 text-sm text-principal"><FileCheck2 size={15} className="text-statut-succes" aria-hidden="true" /> {file.name}</span>}
               </div>
               <div>
-                <App.Bouton disabled={!ready} onClick={() => onChange({ statut: "En vérification", valeur, document: file || "—", envoyeLe: todayFr(), motif: null })}>
-                  Envoyer pour vérification
+                <App.Bouton disabled={!ready || envoi} onClick={async () => { setEnvoi(true); await onChange({ statut: "En vérification", valeur, document: file ? file.name : "—", fichier: file, envoyeLe: todayFr(), motif: null }); setEnvoi(false); }}>
+                  {envoi ? "Envoi en cours…" : "Envoyer pour vérification"}
                 </App.Bouton>
               </div>
             </div>
@@ -10159,7 +10320,7 @@ function RegulQuestionsFrequentes() {
    et mène à l’écran Régularisation. */
 function CarteRegularisationProfil({ onNavigate }) {
   const api = usePlan();
-  const [choix, setChoix] = useStore("regul-choix", null);
+  const [choix, setChoix] = useRegulChoix();
   if (!api || !api.regulSteps) return null;
   const steps = api.regulSteps;
   const { valides, total, complete } = regulSummary(steps);
@@ -10213,9 +10374,24 @@ function CarteRegularisationProfil({ onNavigate }) {
   );
 }
 
+/* Avec le serveur (étape 5) : le choix et l’envoi des étapes (valeur et justificatif) passent par l’API. */
 function RegularisationScreen({ steps, setSteps }) {
+  const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
-  const [choix, setChoix] = useStore("regul-choix", null);
+  const [choix, setChoix, setChoixLocal] = useRegulChoix();
+  async function envoyerEtape(st, patch) {
+    if (serveur) {
+      const r = await apiEnvoyerEtape(st.id, patch.valeur, patch.fichier);
+      if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+      setSteps(r.etapes);
+      setChoixLocal(r.choix);
+    } else {
+      const { fichier, ...reste } = patch;
+      setSteps((l) => l.map((x) => (x.id === st.id ? { ...x, ...reste } : x)));
+      if (choix !== "oui") setChoix("oui");
+    }
+    notify(`« ${st.titre} » envoyé pour vérification.`);
+  }
   const { valides, total, complete } = regulSummary(steps);
   const enVerif = steps.filter((st) => st.statut === "En vérification").length;
   const accompOk = planApi && planApi.can("accompagnementRegularisation");
@@ -10306,7 +10482,7 @@ function RegularisationScreen({ steps, setSteps }) {
         <p className="mb-3 text-sm text-secondaire">Pour chaque étape : le document à obtenir, où le demander, puis l’envoi ici. L’équipe LIGGEEY vérifie chaque document.</p>
         <div className="flex flex-col gap-3">
           {steps.map((st, i) => (
-            <RegulStepCard key={st.id + st.statut} step={st} index={i} onChange={(patch) => { setSteps((l) => l.map((x) => (x.id === st.id ? { ...x, ...patch } : x))); if (choix !== "oui") setChoix("oui"); notify(`« ${st.titre} » envoyé pour vérification.`); }} />
+            <RegulStepCard key={st.id + st.statut} step={st} index={i} onChange={(patch) => envoyerEtape(st, patch)} />
           ))}
         </div>
         {!complete && (
@@ -10337,7 +10513,10 @@ function RegularisationScreen({ steps, setSteps }) {
   );
 }
 
+/* Avec le serveur (étape 5) : toutes les étapes envoyées sont dans « regul-autres » (chargé par le composant racine) ;
+   valider ou refuser passe par l’API et prévient le prestataire. */
 function RegularisationsAdminScreen({ steps, setSteps }) {
+  const serveur = React.useContext(ServeurContext);
   const [others, setOthers] = useStore("regul-autres", REGUL_DEMANDES_AUTRES);
   const [refusing, setRefusing] = useState(null);
   const [motif, setMotif] = useState("");
@@ -10345,8 +10524,12 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
   const demandes = [...demo, ...others.filter((o) => o.statut === "En vérification")];
   const traitees = others.filter((o) => o.statut !== "En vérification");
 
-  function decide(d, statut, m) {
-    if (d.stepId) setSteps((l) => l.map((x) => (x.id === d.stepId ? { ...x, statut, motif: m || null } : x)));
+  async function decide(d, statut, m) {
+    if (serveur) {
+      const r = await apiModifierAdmin({ ressource: "regularisations" }, d.id, { statut, motif: m });
+      if (!r.ok) { notify(r.erreur || "Décision impossible pour le moment.", "info"); return; }
+      setOthers((l) => l.map((x) => (x.id === d.id ? r.ligne : x)));
+    } else if (d.stepId) setSteps((l) => l.map((x) => (x.id === d.stepId ? { ...x, statut, motif: m || null } : x)));
     else setOthers((l) => l.map((x) => (x.id === d.id ? { ...x, statut } : x)));
     setRefusing(null);
     setMotif("");
@@ -10385,7 +10568,7 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
               <div>
                 <p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{d.prestataire} · {d.etape}</p>
                 <p className="text-xs" style={{ color: COLORS.slateLight }}>{d.metier} · envoyé le {d.date}</p>
-                <p className="text-sm mt-1 flex items-center gap-1.5" style={{ color: COLORS.slate }}><FileText size={14} color={COLORS.slateLight} /> {d.document}{d.valeur ? ` · ${d.valeur}` : ""}</p>
+                <p className="text-sm mt-1 flex items-center gap-1.5" style={{ color: COLORS.slate }}><FileText size={14} color={COLORS.slateLight} /> {d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-marque hover:underline">{d.document}</a> : d.document}{d.valeur ? ` · ${d.valeur}` : ""}</p>
               </div>
               {refusing !== d.id && (
                 <div className="flex gap-2 shrink-0">
@@ -10429,8 +10612,6 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
    PROFILS : informations modifiables (chercheur et prestataire)
    ===================================================================== */
 
-const PROFIL_CHERCHEUR_INITIAL = { email: "absatou.diallo@example.com", ville: "Dakar", profession: "Chargée de clientèle", telephone: "+221 77 123 45 67" };
-const PROFIL_PRESTATAIRE_INITIAL = { metier: "Électricien bâtiment", email: "mamadou.ndiaye@email.sn", telephone: "+221 76 412 33 08", localisation: "Dakar, Sénégal" };
 
 function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
   const f = useFormulaire(values, (v) => Object.fromEntries(fields.map((c) => {
@@ -10439,8 +10620,12 @@ function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
     if (c.key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return [c.key, "Saisissez une adresse e-mail valide, par exemple nom@exemple.com."];
     return [c.key, false];
   })));
-  function save(v) {
-    onSave(v);
+  const [envoi, setEnvoi] = useState(false);
+  async function save(v) {
+    setEnvoi(true);
+    const r = await onSave(v);
+    setEnvoi(false);
+    if (r === false) return; // erreur déjà affichée : la fenêtre reste ouverte
     notify("Profil mis à jour.");
     onClose();
   }
@@ -10463,7 +10648,7 @@ function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
         </div>
         <div className={FORM.actions}>
           <App.Bouton variante="neutre" onClick={onClose}>Annuler</App.Bouton>
-          <App.Bouton type="submit">Enregistrer</App.Bouton>
+          <App.Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer"}</App.Bouton>
         </div>
       </form>
     </ModalFrame>
@@ -10498,26 +10683,8 @@ function InfoField({ label, value }) {
 const MENTOR_CONNECTE = MENTORS[0]; // Cheikh Fall : le mentor de l’espace mentor de démo
 const JEUNE_CONNECTE_ID = "mame-diarra-sene"; // la jeune de l’espace Cap Métier de démo
 
-const ETAPES_CAP = [
-  { id: "bilan", label: "Bilan d’orientation", texte: "Ce que vous aimez, vos forces, vos contraintes." },
-  { id: "piste", label: "Choix d’une piste métier", texte: "Un ou deux métiers à explorer." },
-  { id: "decouverte", label: "Découverte et formation", texte: "Ateliers, rencontres avec des professionnels, bases du métier." },
-  { id: "apprentissage", label: "Apprentissage ou stage", texte: "Apprendre auprès d’un professionnel, possible dès 15 ans." },
-  { id: "projet", label: "Projet prêt", texte: "Vers l’emploi ou une activité à son compte, à partir de 18 ans." },
-];
 
-const FORMATS_SEANCE = ["Visio", "Téléphone", "Au bureau de Dakar", "En groupe, au bureau de Dakar"];
-const FORMATS_SEANCE_MINEUR = ["Au bureau de Dakar", "En groupe, au bureau de Dakar"];
-const HEURES_SEANCE = ["10 h", "14 h", "16 h", "18 h"];
 
-const JEUNES_CAP_INITIAL = [
-  { id: "mame-diarra-sene", nom: "Mame Diarra Sène", naissance: "2010-03-12", ville: "Pikine", telephone: "+221 77 000 11 22", parent: { nom: "Ndèye Sène", lien: "Mère", telephone: "+221 77 000 12 34", accord: "Confirmé" }, etape: 2, piste: "Couture et stylisme", mentorId: "cheikh-fall", souhait: "", inscription: "2 septembre 2026", objectifs: ["Choisir entre la couture et la coiffure", "Trouver un atelier d’apprentissage à Pikine"] },
-  { id: "serigne-mbaye", nom: "Serigne Mbaye", naissance: "2004-01-15", ville: "Dakar, Médina", telephone: "+221 78 000 22 33", parent: null, etape: 3, piste: "Électricité bâtiment", mentorId: "cheikh-fall", souhait: "", inscription: "10 juin 2026", objectifs: ["Terminer l’apprentissage chez un électricien de la Médina", "Préparer un CV pour les entreprises du BTP"] },
-  { id: "ousmane-diatta", nom: "Ousmane Diatta", naissance: "2007-06-02", ville: "Ziguinchor", telephone: "+221 76 000 33 44", parent: null, etape: 1, piste: "Mécanique auto et moto", mentorId: null, souhait: "Un professionnel de la mécanique ou du froid", inscription: "28 septembre 2026", objectifs: [] },
-  { id: "fatoumata-kane", nom: "Fatoumata Kane", naissance: "2009-11-20", ville: "Thiès", telephone: "+221 77 000 44 55", parent: { nom: "Abdou Kane", lien: "Père", telephone: "+221 77 000 45 67", accord: "En attente" }, etape: 0, piste: "", mentorId: null, souhait: "Quelqu’un qui travaille dans la santé", inscription: "12 octobre 2026", objectifs: [] },
-  { id: "lamine-badji", nom: "Lamine Badji", naissance: "2008-02-28", ville: "Kaolack", telephone: "+221 70 000 55 66", parent: null, etape: 0, piste: "", mentorId: null, souhait: "Quelqu’un qui connaît l’agriculture", inscription: "8 octobre 2026", objectifs: [] },
-  { id: "aicha-faye", nom: "Aïcha Faye", naissance: "2006-09-05", ville: "Rufisque", telephone: "+221 76 000 66 77", parent: null, etape: 4, piste: "Cuisine et pâtisserie", mentorId: "aminata-ndiaye", souhait: "", inscription: "3 mars 2026", objectifs: ["Ouvrir l’espace chercheur d’emploi", "Postuler dans les pâtisseries de Rufisque et de Dakar"] },
-];
 
 /* Chercheurs d’emploi suivis par le mentor connecté (en plus des jeunes Cap Métier) */
 const MENTORES_CHERCHEURS = [
@@ -10525,28 +10692,8 @@ const MENTORES_CHERCHEURS = [
   { id: "pape-ndiaye", nom: "Pape Ndiaye", parcours: "Jeune diplômé en comptabilité", ville: "Dakar, Grand Yoff", objectif: "Trouver un premier poste d’assistant comptable", depuis: "15 septembre 2026", candidatures: [{ poste: "Assistant comptable", entreprise: "Cabinet Diop & Associés", date: "5 octobre 2026", statut: "Vue par le recruteur" }] },
 ];
 
-const NOTES_MENTORAT_INITIAL = {
-  "absatou-diallo": MENTORS[0].historique,
-  "mame-diarra-sene": [
-    { date: "3 octobre 2026", note: "Atelier découverte couture, en groupe : très motivée, à l’aise avec la machine. Prochaine étape : rencontrer une couturière de Pikine qui prend des apprentis." },
-    { date: "19 septembre 2026", note: "Bilan d’orientation au bureau, avec sa mère : intérêt pour la couture et la coiffure. Elle veut continuer les cours du soir." },
-  ],
-  "serigne-mbaye": [{ date: "6 octobre 2026", note: "Point d’étape : l’apprentissage se passe bien. Il note chaque chantier pour préparer son CV." }],
-};
 
-const SEANCES_INITIAL = [
-  { id: "se1", mentoreId: "absatou-diallo", date: "2026-10-16", heure: "16 h", format: "Visio", statut: "Confirmée" }, // même créneau que le « prochain coaching » vu par Absatou (nextSlots)
-  { id: "se2", mentoreId: "mame-diarra-sene", date: "2026-10-17", heure: "10 h", format: "En groupe, au bureau de Dakar", statut: "Confirmée" },
-  { id: "se3", mentoreId: "serigne-mbaye", date: "2026-10-20", heure: "18 h", format: "Visio", statut: "Demandée", message: "Je voudrais qu’on travaille mon CV ensemble." },
-  { id: "se4", mentoreId: "pape-ndiaye", date: "2026-10-22", heure: "16 h", format: "Téléphone", statut: "Demandée", message: "Préparer mon entretien au cabinet Diop & Associés." },
-];
 
-const ATELIERS_CAP = [
-  { id: "at-couture", titre: "Découvrir la couture", lieu: "Bureau LIGGEEY, Dakar", date: "2026-10-24", heure: "10 h – 12 h", places: 12, texte: "Prendre en main une machine à coudre et réaliser une première pièce simple." },
-  { id: "at-numerique", titre: "Les métiers du numérique", lieu: "En ligne", date: "2026-10-28", heure: "16 h – 17 h", places: 30, texte: "Graphisme, réseaux sociaux, maintenance informatique : qui fait quoi, et comment s’y former ?" },
-  { id: "at-cuisine", titre: "Cuisine et pâtisserie", lieu: "Bureau LIGGEEY, Dakar", date: "2026-11-07", heure: "10 h – 12 h", places: 10, texte: "Rencontrer une pâtissière et découvrir le travail en cuisine." },
-  { id: "at-electricite", titre: "Électricité : le métier et la sécurité", lieu: "Bureau LIGGEEY, Dakar", date: "2026-11-14", heure: "10 h – 12 h", places: 12, texte: "Comprendre le métier, ses risques et les règles de sécurité.", noteMineur: "Avant 18 ans : démonstration seulement, sans manipulation." },
-];
 
 const GOUTS_ORIENTATION = [
   { id: "mains", label: "Travailler avec mes mains" },
@@ -10666,11 +10813,47 @@ function NoteMineur({ children }) {
   );
 }
 
+/* Avec le serveur (étape 6), le composant racine charge /api/espace/cap : « cap-moi » (le jeune connecté),
+   « cap-mentor-moi » (le mentor connecté), « cap-mentors » (les vrais mentors, en plus de ceux de démo).
+   Chaque modification passe par l’API ; en cas d’échec, l’écran revient à l’état précédent. */
 function useJeuneConnecte() {
+  const serveur = React.useContext(ServeurContext);
   const [jeunes, setJeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
-  const moi = jeunes.find((j) => j.id === JEUNE_CONNECTE_ID) || jeunes[0];
-  const majMoi = (patch) => setJeunes((l) => l.map((j) => (j.id === moi.id ? { ...j, ...(typeof patch === "function" ? patch(j) : patch) } : j)));
+  const [moiId] = useStore("cap-moi", JEUNE_CONNECTE_ID);
+  const moi = jeunes.find((j) => j.id === moiId) || jeunes[0];
+  const majMoi = (patch) => {
+    const p = typeof patch === "function" ? patch(moi) : patch;
+    setJeunes((l) => l.map((j) => (j.id === moi.id ? { ...j, ...p } : j)));
+    if (serveur) apiModifierJeune(moi.id, p).then((r) => { if (!r.ok) { setJeunes((l) => l.map((j) => (j.id === moi.id ? moi : j))); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  };
   return { moi, majMoi, jeunes };
+}
+
+/** Mentors de démo (MENTORS), plus les vrais mentors avec le serveur. */
+function useMentors() {
+  const [autres] = useStore("cap-mentors", []);
+  return autres.length ? [...MENTORS, ...autres.filter((a) => !MENTORS.some((m) => m.id === a.id))] : MENTORS;
+}
+const mentorParId = (liste, id) => (id ? liste.find((m) => m.id === id) : undefined);
+
+/** Mentor connecté : celui de démo (Cheikh Fall), ou le vrai compte avec le serveur. */
+function useMentorConnecte() {
+  const [moi] = useStore("cap-mentor-moi", null);
+  return (moi && (MENTORS.find((m) => m.id === moi.id) || moi)) || MENTOR_CONNECTE;
+}
+
+/* Enregistre une liste du jeune (goûts, ateliers) dans son parcours, avec retour en arrière si l’API refuse. */
+function useListeJeune(cle, initial, champ) {
+  const serveur = React.useContext(ServeurContext);
+  const { moi } = useJeuneConnecte();
+  const [valeur, setValeur] = useStore(cle, initial);
+  const definir = (fn) => {
+    const avant = valeur;
+    const apres = typeof fn === "function" ? fn(valeur) : fn;
+    setValeur(apres);
+    if (serveur) apiModifierJeune(moi.id, { [champ]: apres }).then((r) => { if (!r.ok) { setValeur(avant); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  };
+  return [valeur, definir];
 }
 
 /* ---------- Cap Métier (jeune) : mon parcours ---------- */
@@ -10678,7 +10861,7 @@ function useJeuneConnecte() {
 function CapParcoursScreen({ onNavigate, todos }) {
   const { moi } = useJeuneConnecte();
   const [seances] = useStore("mentorat-seances", SEANCES_INITIAL);
-  const mentor = MENTORS.find((m) => m.id === moi.mentorId);
+  const mentor = mentorParId(useMentors(), moi.mentorId);
   const prochaine = seances.filter((s) => s.mentoreId === moi.id && s.statut === "Confirmée").sort(parDate)[0];
   const mineur = estMineur(moi);
   const progression = Math.round((moi.etape / (ETAPES_CAP.length - 1)) * 100);
@@ -10749,7 +10932,7 @@ function CapParcoursScreen({ onNavigate, todos }) {
 
 function CapOrientationScreen({ onNavigate }) {
   const { moi, majMoi } = useJeuneConnecte();
-  const [gouts, setGouts] = useStore("cap-orientation", ["mains", "creer"]);
+  const [gouts, setGouts] = useListeJeune("cap-orientation", ["mains", "creer"], "gouts");
   const mineur = estMineur(moi);
   const pistes = PISTES_METIER.map((p) => ({ ...p, score: p.gouts.filter((g) => gouts.includes(g)).length }))
     .filter((p) => p.score > 0)
@@ -10825,7 +11008,7 @@ function CapOrientationScreen({ onNavigate }) {
 
 function CapAteliersScreen() {
   const { moi } = useJeuneConnecte();
-  const [inscrits, setInscrits] = useStore("cap-ateliers", ["at-couture"]);
+  const [inscrits, setInscrits] = useListeJeune("cap-ateliers", ["at-couture"], "ateliers");
   const [vue, setVue] = useState("tous");
   const [query, setQuery] = useState("");
   const mineur = estMineur(moi);
@@ -10988,11 +11171,12 @@ function ListeSeances({ seances, jeunes, avecNom = false, actions }) {
 }
 
 function CapMentorScreen() {
+  const serveur = React.useContext(ServeurContext);
   const { moi, majMoi } = useJeuneConnecte();
   const [seances, setSeances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const [notes] = useStore("mentorat-notes", NOTES_MENTORAT_INITIAL);
   const [souhait, setSouhait] = useState(moi.souhait || "");
-  const mentor = MENTORS.find((m) => m.id === moi.mentorId);
+  const mentor = mentorParId(useMentors(), moi.mentorId);
   const mineur = estMineur(moi);
   const mesSeances = seances.filter((s) => s.mentoreId === moi.id && ["Confirmée", "Demandée"].includes(s.statut)).sort(parDate);
   const mesNotes = notes[moi.id] || [];
@@ -11038,8 +11222,13 @@ function CapMentorScreen() {
             <DemandeSeanceForm
               mineur={mineur}
               onEnvoyer={(s) => {
-                setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: moi.id, statut: "Demandée", ...s }]);
-                notify(mineur ? `Demande envoyée à ${mentor.nom}. Votre parent ou tuteur est prévenu par SMS.` : `Demande envoyée à ${mentor.nom}.`);
+                const avertir = () => notify(mineur ? `Demande envoyée à ${mentor.nom}. Votre parent ou tuteur est prévenu par SMS.` : `Demande envoyée à ${mentor.nom}.`);
+                if (!serveur) { setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: moi.id, statut: "Demandée", ...s }]); avertir(); return; }
+                apiCreerSeance({ ...s, mentoreId: moi.id }).then((r) => {
+                  if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+                  setSeances((l) => [...l, r.seance]);
+                  avertir();
+                });
               }}
             />
           </App.Carte>
@@ -11090,7 +11279,7 @@ function CapProfilScreen({ onNavigate = () => {} }) {
   const age = ageAu(moi.naissance);
   const mineur = age < AGE_MAJORITE;
   const naissance = dateFr(new Date(`${moi.naissance}T12:00:00`));
-  const mentor = MENTORS.find((m) => m.id === moi.mentorId);
+  const mentor = mentorParId(useMentors(), moi.mentorId);
   const mesAteliers = ATELIERS_CAP.filter((a) => inscrits.includes(a.id));
   const mesSeances = seances.filter((s) => s.mentoreId === moi.id && ["Confirmée", "Demandée"].includes(s.statut));
   const mesNotes = notes[moi.id] || [];
@@ -11208,6 +11397,7 @@ function CapProfilScreen({ onNavigate = () => {} }) {
 /* ---------- Espace mentor : tableau de bord ---------- */
 
 function MentorDashboardScreen({ onNavigate, todos }) {
+  const MENTOR_CONNECTE = useMentorConnecte();
   const [jeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
   const [seances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const mentores = mentoresDe(MENTOR_CONNECTE.id, jeunes);
@@ -11279,13 +11469,24 @@ function MentoreDetail({ mentore, onBack }) {
   const prenom = mentore.nom.split(" ")[0];
   const sesNotes = notes[mentore.id] || [];
   const sesSeances = seances.filter((s) => s.mentoreId === mentore.id).sort(parDate);
-  const majJeune = (patch) => setJeunes((l) => l.map((j) => (j.id === mentore.id ? { ...j, ...patch } : j)));
+  const serveur = React.useContext(ServeurContext);
+  const majJeune = (patch) => {
+    const avant = jeune;
+    setJeunes((l) => l.map((j) => (j.id === mentore.id ? { ...j, ...patch } : j)));
+    if (serveur) apiModifierJeune(mentore.id, patch).then((r) => { if (!r.ok) { setJeunes((l) => l.map((j) => (j.id === mentore.id ? avant : j))); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  };
   const ville = mentore.mineur ? "Masquée" : (jeune || mentore.chercheur).ville;
   const depuis = jeune ? jeune.inscription : mentore.chercheur.depuis;
 
-  function ajouterNote() {
+  async function ajouterNote() {
     if (!brouillon.trim()) return;
-    setNotes((n) => ({ ...n, [mentore.id]: [{ date: dateDuJourLongue(), note: brouillon.trim() }, ...(n[mentore.id] || [])] }));
+    let note = { date: dateDuJourLongue(), note: brouillon.trim() };
+    if (serveur) {
+      const r = await apiAjouterNote(mentore.id, brouillon.trim());
+      if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+      note = r.note;
+    }
+    setNotes((n) => ({ ...n, [mentore.id]: [note, ...(n[mentore.id] || [])] }));
     setBrouillon("");
     notify(`Compte rendu enregistré. ${prenom} peut le lire dans son espace.`);
   }
@@ -11402,6 +11603,7 @@ function MentoreDetail({ mentore, onBack }) {
 }
 
 function MentoresScreen({ initialId }) {
+  const MENTOR_CONNECTE = useMentorConnecte();
   const [jeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
   const mentores = mentoresDe(MENTOR_CONNECTE.id, jeunes);
   const [selectedId, setSelectedId] = useState(initialId || null);
@@ -11478,6 +11680,7 @@ function MentoresScreen({ initialId }) {
 /* ---------- Espace mentor : séances ---------- */
 
 function SeancesMentorScreen() {
+  const MENTOR_CONNECTE = useMentorConnecte();
   const [jeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
   const [seances, setSeances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const mentores = mentoresDe(MENTOR_CONNECTE.id, jeunes);
@@ -11488,7 +11691,12 @@ function SeancesMentorScreen() {
   const [onglet, setOnglet] = useState(demandes.length ? "demandes" : "avenir");
   const [pourId, setPourId] = useState(mentores[0]?.id || "");
   const pour = mentores.find((m) => m.id === pourId);
-  const statut = (id, s) => setSeances((l) => l.map((x) => (x.id === id ? { ...x, statut: s } : x)));
+  const serveur = React.useContext(ServeurContext);
+  const statut = (id, s) => {
+    const avant = seances.find((x) => x.id === id);
+    setSeances((l) => l.map((x) => (x.id === id ? { ...x, statut: s } : x)));
+    if (serveur) apiStatutSeance(id, s).then((r) => { if (!r.ok) { setSeances((l) => l.map((x) => (x.id === id ? avant : x))); notify(r.erreur || "Modification impossible pour le moment.", "info"); } });
+  };
   const liste = onglet === "demandes" ? demandes : aVenir;
   const pagination = usePaginationListe(liste);
 
@@ -11562,8 +11770,13 @@ function SeancesMentorScreen() {
                 avecMessage={false}
                 libelle="Programmer la séance"
                 onEnvoyer={(s) => {
-                  setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: pour.id, statut: "Confirmée", ...s }]);
-                  notify(pour.mineur ? `Séance programmée. ${pour.nom.split(" ")[0]} et son parent ou tuteur sont prévenus.` : `Séance programmée. ${pour.nom.split(" ")[0]} est prévenu.`);
+                  const avertir = () => notify(pour.mineur ? `Séance programmée. ${pour.nom.split(" ")[0]} et son parent ou tuteur sont prévenus.` : `Séance programmée. ${pour.nom.split(" ")[0]} est prévenu.`);
+                  if (!serveur) { setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: pour.id, statut: "Confirmée", ...s }]); avertir(); return; }
+                  apiCreerSeance({ ...s, mentoreId: pour.id }).then((r) => {
+                    if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+                    setSeances((l) => [...l, r.seance]);
+                    avertir();
+                  });
                 }}
               />
             )}
@@ -11577,7 +11790,13 @@ function SeancesMentorScreen() {
 /* ---------- Espace mentor : mon profil ---------- */
 
 function MentorProfilScreen({ onNavigate = () => {} }) {
-  const [disponible, setDisponible] = useStore("mentor-disponible", true);
+  const MENTOR_CONNECTE = useMentorConnecte();
+  const serveur = React.useContext(ServeurContext);
+  const [disponible, setDisponibleLocal] = useStore("mentor-disponible", true);
+  const setDisponible = (v) => {
+    setDisponibleLocal(v);
+    if (serveur) apiDisponibiliteMentor(v).then((r) => { if (!r.ok) { setDisponibleLocal(!v); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); } });
+  };
   const [jeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
   const [seances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const [notes] = useStore("mentorat-notes", NOTES_MENTORAT_INITIAL);
@@ -11661,6 +11880,7 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
 /* ---------- Admin : Cap Métier (attribution des mentors, accords parentaux) ---------- */
 
 function CapMetierAdminDetail({ jeune, onBack, maj }) {
+  const MENTORS = useMentors();
   const [mentorId, setMentorId] = useState(jeune.mentorId || "");
   const age = ageAu(jeune.naissance);
   const mineur = age < AGE_MAJORITE;
@@ -11735,13 +11955,26 @@ function CapMetierAdminDetail({ jeune, onBack, maj }) {
 }
 
 function CapMetierAdminScreen() {
+  const serveur = React.useContext(ServeurContext);
+  const MENTORS = useMentors();
   const [jeunes, setJeunes] = useStore("cap-jeunes", JEUNES_CAP_INITIAL);
+  /* Avec le serveur : attribution du mentor et accord parental enregistrés (le jeune et le mentor sont prévenus). */
+  function majJeune(id, patch) {
+    const avant = jeunes.find((j) => j.id === id);
+    setJeunes((l) => l.map((j) => (j.id === id ? { ...j, ...patch } : j)));
+    if (!serveur) return;
+    const modif = { ...("mentorId" in patch ? { mentorId: patch.mentorId } : {}), ...(patch.parent?.accord === "Confirmé" ? { parentAccord: "Confirmé" } : {}) };
+    apiModifierJeune(id, modif).then((r) => {
+      if (r.ok) setJeunes((l) => l.map((j) => (j.id === id ? r.jeune : j)));
+      else { setJeunes((l) => l.map((j) => (j.id === id ? avant : j))); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); }
+    });
+  }
   const [filtre, setFiltre] = useState("tous");
   const [selectedId, setSelectedId] = useState(null);
   const selected = jeunes.find((j) => j.id === selectedId);
 
   if (selected) {
-    return <CapMetierAdminDetail key={selected.id} jeune={selected} onBack={() => setSelectedId(null)} maj={(patch) => setJeunes((l) => l.map((j) => (j.id === selected.id ? { ...j, ...patch } : j)))} />;
+    return <CapMetierAdminDetail key={selected.id} jeune={selected} onBack={() => setSelectedId(null)} maj={(patch) => majJeune(selected.id, patch)} />;
   }
 
   const FILTRES = {
@@ -11822,6 +12055,10 @@ function encodeState(value) {
 function decodeState(text) {
   return JSON.parse(text, (k, v) => (v === "__INF__" ? Infinity : v));
 }
+/** Mémoires remplies par le serveur, jamais sauvegardées dans le navigateur en mode serveur. */
+const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire", "regul-choix", "regul-autres",
+  "cap-jeunes", "mentorat-seances", "mentorat-notes", "cap-moi", "cap-orientation", "cap-ateliers", "cap-mentor-moi", "mentor-disponible", "cap-mentors",
+  "abonnes-admin", "embauche-chercheur", "placements-admin", "coachings-c", "coachings-p"];
 function loadSnapshot() {
   try {
     const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
@@ -12022,9 +12259,8 @@ function ecranDeDepart({ ecranInitial, espaceInitial, profilInitial, cheminIniti
   return { screen: saved?.screen || "login", espace: espaceSession, profil: profilInitial };
 }
 
-/* compte : compte connecté, lu par le serveur (null si personne). undefined (Storybook) : connexion simulée, sans serveur.
-   comptesDemo : l’écran de connexion propose les comptes de démonstration. */
-export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = null, profilInitial = null, cheminInitial = null, profilAdresse = null, synchroniserAdresse = false, compte = undefined, comptesDemo = false } = {}) {
+/* compte : compte connecté, lu par le serveur (null si personne). undefined (Storybook) : connexion simulée, sans serveur. */
+export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = null, profilInitial = null, cheminInitial = null, profilAdresse = null, synchroniserAdresse = false, compte = undefined, onPret = null } = {}) {
   const modeServeur = compte !== undefined;
   const [compteCourant, setCompteCourant] = useState(compte ?? null);
   const compteRef = useRef(compteCourant);
@@ -12094,10 +12330,295 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   /* Sauvegarde automatique de la session de test dans le navigateur */
   useEffect(() => {
     const t = setTimeout(() => {
-      saveSnapshot({ screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData });
+      // Avec le serveur, les données qu’il fournit (messages, candidatures, offres) ne restent pas dans le navigateur :
+      // elles sont rechargées à chaque connexion, et un téléphone partagé ne garde pas les messages du compte précédent.
+      const memoire = modeServeur ? Object.fromEntries(Object.entries(storeData).filter(([k]) => !CLES_SERVEUR.includes(k))) : storeData;
+      // Abonnements, paiements et suivi post-embauche viennent aussi du serveur (étape 7) : rien n’est gardé.
+      const local = modeServeur
+        ? { plans: PLANS_INITIAL, subs: SUBS_INITIAL, usage: USAGE_INITIAL, transactions: TRANSACTIONS_INITIAL, suiviChercheur: SUIVI_CHERCHEUR_INITIAL, signalements: SIGNALEMENTS_INITIAL, recrues: RECRUES_INITIAL }
+        : { plans, subs, usage, transactions, suiviChercheur, signalements, recrues };
+      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, ...local, regulSteps: modeServeur ? REGUL_STEPS_INITIAL : regulSteps, storeData: memoire });
     }, 300);
     return () => clearTimeout(t);
   }, [screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData]);
+  /* Offres et candidatures de l’espace connecté, lues par l’API (chercheur, entreprise, admin) :
+     elles remplacent les données de démo du navigateur. Les écrans attendent la réponse (« Chargement… »).
+     En cas d’erreur : listes vides et message, jamais les données de démo. */
+  const [offresServeur, setOffresServeur] = useState(null);
+  const [donneesChargees, setDonneesChargees] = useState(null); // id du compte dont les données sont chargées
+  const compteAvecOffres = modeServeur && compteCourant && ["chercheur", "entreprise", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteAvecOffres) return undefined;
+    let actif = true;
+    apiEspaceOffres().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement des offres impossible pour le moment.", "info");
+      const { profil } = compteAvecOffres;
+      if (profil === "chercheur") {
+        setOffresServeur(r.offres || []);
+        setStoreData((d) => ({ ...d, "candidatures-chercheur": r.candidatures || [] }));
+      } else if (profil === "entreprise") {
+        setOffresEntreprise(r.offres || []);
+        setStoreData((d) => ({ ...d, "candidatures-entreprise": r.candidatures || [] }));
+      } else {
+        setOffresEntreprise(r.offres || []);
+      }
+      setDonneesChargees(compteAvecOffres.id);
+    });
+    return () => { actif = false; };
+  }, [compteAvecOffres?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Messagerie avec l’équipe LIGGEEY (étape 3), pour tous les comptes : conversations lues par l’API dans la
+     mémoire « conversations » (compteurs du menu, tâches « À faire », écrans Messages et Communication).
+     Rechargées toutes les minutes quand la page est visible, pour voir arriver les réponses. */
+  const [messagerieChargee, setMessagerieChargee] = useState(null); // id du compte dont la messagerie est chargée
+  const compteMessagerie = modeServeur && compteCourant ? compteCourant : null;
+  useEffect(() => {
+    if (!compteMessagerie) return undefined;
+    let actif = true;
+    const charger = (premiere) => apiMessagerie().then((r) => {
+      if (!actif) return;
+      if (r.ok || premiere) setStoreData((d) => ({ ...d, conversations: r.conversations || [] }));
+      if (premiere) {
+        if (!r.ok) notify(r.erreur || "Chargement des messages impossible pour le moment.", "info");
+        setMessagerieChargee(compteMessagerie.id);
+      }
+    });
+    charger(true);
+    const minuteur = setInterval(() => { if (document.visibilityState === "visible") charger(false); }, 60000);
+    return () => { actif = false; clearInterval(minuteur); };
+  }, [compteMessagerie?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Profil (étape 4) : chercheur, prestataire et entreprise. Il remplace les profils de démo (mémoires « profil-… »). */
+  const [profilCharge, setProfilCharge] = useState(null); // id du compte dont le profil est chargé
+  const compteAvecProfil = modeServeur && compteCourant && ["chercheur", "prestataire", "entreprise"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteAvecProfil) return undefined;
+    let actif = true;
+    apiProfil().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement du profil impossible pour le moment.", "info");
+      const p = compteAvecProfil.profil;
+      setStoreData((d) => ({
+        ...d,
+        [`profil-${p}`]: r.profil || {},
+        ...(p === "chercheur" ? { "cv-chercheur": r.cv ?? null, "verif-chercheur": r.verification || "a-transmettre" } : {}),
+      }));
+      setProfilCharge(compteAvecProfil.id);
+    });
+    return () => { actif = false; };
+  }, [compteAvecProfil?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Prestataire (étape 5) : services, missions et avis, rechargés toutes les minutes (nouvelles demandes de mission). */
+  const [prestationsChargees, setPrestationsChargees] = useState(null);
+  const comptePrestataire = modeServeur && compteCourant && compteCourant.profil === "prestataire" ? compteCourant : null;
+  useEffect(() => {
+    if (!comptePrestataire) return undefined;
+    let actif = true;
+    const charger = (premiere) => apiPrestations().then((r) => {
+      if (!actif) return;
+      if (r.ok || premiere) setStoreData((d) => ({ ...d, services: r.services || [], missions: r.missions || [], "avis-prestataire": r.avis || [] }));
+      if (premiere) {
+        if (!r.ok) notify(r.erreur || "Chargement de vos services et missions impossible pour le moment.", "info");
+        setPrestationsChargees(comptePrestataire.id);
+      }
+    });
+    charger(true);
+    const minuteur = setInterval(() => { if (document.visibilityState === "visible") charger(false); }, 60000);
+    return () => { actif = false; clearInterval(minuteur); };
+  }, [comptePrestataire?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Régularisation (étape 5) : étapes et choix du prestataire ; pour l’admin, toutes les étapes envoyées (« regul-autres »). */
+  const [regulChargee, setRegulChargee] = useState(null);
+  const compteRegul = modeServeur && compteCourant && ["prestataire", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteRegul) return undefined;
+    let actif = true;
+    const admin = compteRegul.profil === "admin";
+    (admin ? apiListeAdmin({ ressource: "regularisations" }) : apiRegularisation()).then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement de la régularisation impossible pour le moment.", "info");
+      if (admin) {
+        setStoreData((d) => ({ ...d, "regul-autres": r.lignes || [] }));
+        setRegulSteps([]);
+      } else {
+        setRegulSteps(r.etapes || []);
+        setStoreData((d) => ({ ...d, "regul-choix": r.choix ?? null }));
+      }
+      setRegulChargee(compteRegul.id);
+    });
+    return () => { actif = false; };
+  }, [compteRegul?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Cap Métier et mentorat (étape 6) : jeune, mentor et admin. */
+  const [capCharge, setCapCharge] = useState(null);
+  const compteCap = modeServeur && compteCourant && ["jeune", "mentor", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteCap) return undefined;
+    let actif = true;
+    apiCap().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement de Cap Métier impossible pour le moment.", "info");
+      const p = compteCap.profil;
+      setStoreData((d) => ({
+        ...d,
+        "cap-jeunes": r.jeunes || [],
+        "mentorat-seances": r.seances || [],
+        "mentorat-notes": r.notes || {},
+        "cap-mentors": r.mentors || [],
+        ...(p === "jeune" ? { "cap-moi": r.moi ?? null, "cap-orientation": r.gouts || [], "cap-ateliers": r.ateliers || [] } : {}),
+        ...(p === "mentor" ? { "cap-mentor-moi": r.mentorMoi ?? null, "mentor-disponible": r.disponible !== false } : {}),
+      }));
+      setCapCharge(compteCap.id);
+    });
+    return () => { actif = false; };
+  }, [compteCap?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Abonnement (étape 7) : formules, formule du compte, quotas, paiements ; pour l’admin, abonnés et transactions. */
+  const [abonnementCharge, setAbonnementCharge] = useState(null);
+  const compteAbonnement = modeServeur && compteCourant && ["chercheur", "prestataire", "entreprise", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  function appliquerAbonnement(r, profil) {
+    if (r.formules) setPlans(formulesDepuisJson(r.formules));
+    if (profil === "admin") {
+      setTransactions(r.transactions || []);
+      setStoreData((d) => ({ ...d, "abonnes-admin": r.abonnes || [] }));
+      return;
+    }
+    if (r.abonnement) setSubs((x) => ({ ...x, [profil]: r.abonnement }));
+    if (r.usage) setUsage((x) => ({ ...x, [profil]: r.usage }));
+    if (r.transactions) setTransactions(r.transactions);
+  }
+  const chargerAbonnement = (compte) => (compte.profil === "admin" ? apiAbonnementsAdmin() : apiAbonnement()).then((r) => {
+    if (compteRef.current?.id !== compte.id) return r;
+    if (!r.ok) notify(r.erreur || "Chargement de votre formule impossible pour le moment.", "info");
+    appliquerAbonnement(r, compte.profil);
+    return r;
+  });
+  // Retour de la page de paiement PayTech (/plateforme/{espace}/abonnement?paiement=…), lu avant que l’adresse ne change.
+  const [retourPaiement] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const q = new URLSearchParams(window.location.search);
+    return q.get("paiement") ? { ref: q.get("paiement"), annule: q.get("annule") === "1" } : null;
+  });
+  useEffect(() => {
+    if (!compteAbonnement) return undefined;
+    let actif = true;
+    chargerAbonnement(compteAbonnement).then(async () => {
+      if (!actif) return;
+      setAbonnementCharge(compteAbonnement.id);
+      if (!retourPaiement || compteAbonnement.profil === "admin") return;
+      if (retourPaiement.annule) { notify("Paiement annulé. Aucun montant n’a été débité.", "info"); return; }
+      const r = await apiPaiement(retourPaiement.ref);
+      if (actif && r.ok) setPayment({ planId: r.paiement.formule, cycle: "mensuel", ref: r.paiement.ref, moyen: r.paiement.moyen === "Orange Money" ? "om" : "wave", telephone: r.paiement.telephone });
+    });
+    return () => { actif = false; };
+  }, [compteAbonnement?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Suivi post-embauche (étape 7) : rechargé à chaque ouverture de l’écran « Suivi » (embauche créée entre-temps…). */
+  const [suiviCharge, setSuiviCharge] = useState(null);
+  const compteSuivi = modeServeur && compteCourant && ["chercheur", "entreprise", "admin"].includes(compteCourant.profil) ? compteCourant : null;
+  function appliquerSuivi(r, profil) {
+    if (profil === "chercheur") {
+      if (r.suivi) setSuiviChercheur(r.suivi);
+      if (r.signalements) setSignalements(r.signalements);
+      if ("embauche" in r) setStoreData((d) => ({ ...d, "embauche-chercheur": r.embauche }));
+    } else if (profil === "entreprise") {
+      if (r.recrues) setRecrues(r.recrues);
+    } else {
+      if (r.signalements) setSignalements(r.signalements);
+      if (r.placements) setStoreData((d) => ({ ...d, "placements-admin": r.placements }));
+    }
+  }
+  useEffect(() => {
+    if (!compteSuivi || (suiviCharge === compteSuivi.id && screen !== "suivi")) return undefined;
+    let actif = true;
+    apiSuivi().then((r) => {
+      if (!actif) return;
+      if (!r.ok) notify(r.erreur || "Chargement du suivi post-embauche impossible pour le moment.", "info");
+      appliquerSuivi(r.ok ? r : { suivi: { reponses: {}, objectifs: {} }, signalements: [], embauche: null, recrues: [], placements: [] }, compteSuivi.profil);
+      setSuiviCharge(compteSuivi.id);
+    });
+    return () => { actif = false; };
+  }, [compteSuivi?.id, screen === "suivi"]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Coachings avec les mentors (étape 7) : changements enregistrés, appliqués aux séances de démonstration. */
+  const [coachingsCharges, setCoachingsCharges] = useState(null);
+  const compteCoachings = modeServeur && compteCourant && ["chercheur", "prestataire"].includes(compteCourant.profil) ? compteCourant : null;
+  useEffect(() => {
+    if (!compteCoachings) return undefined;
+    let actif = true;
+    apiCoachings().then((r) => {
+      if (!actif) return;
+      const prestataire = compteCoachings.profil === "prestataire";
+      setStoreData((d) => ({ ...d, [prestataire ? "coachings-p" : "coachings-c"]: coachingsDepuisServeur(prestataire ? MENTORS_PRESTATAIRE : MENTORS, r.coachings || {}) }));
+      setCoachingsCharges(compteCoachings.id);
+    });
+    return () => { actif = false; };
+  }, [compteCoachings?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const attenteDonnees = (!!compteCap && capCharge !== compteCap.id) || (!!compteAvecOffres && donneesChargees !== compteAvecOffres.id) || (!!compteMessagerie && messagerieChargee !== compteMessagerie.id)
+    || (!!compteAvecProfil && profilCharge !== compteAvecProfil.id) || (!!comptePrestataire && prestationsChargees !== comptePrestataire.id)
+    || (!!compteRegul && regulChargee !== compteRegul.id) || (!!compteAbonnement && abonnementCharge !== compteAbonnement.id)
+    || (!!compteSuivi && suiviCharge !== compteSuivi.id) || (!!compteCoachings && coachingsCharges !== compteCoachings.id);
+  /* Actions du suivi post-embauche avec le serveur (null sans serveur : données de démo). */
+  const actionsSuivi = !modeServeur ? null : {
+    chercheur: {
+      repondre: async (jalon, d) => {
+        const r = await apiPointSuivi({ jalon: jalon.id, ...d });
+        if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return null; }
+        appliquerSuivi(r, "chercheur");
+        return { alerte: !!r.alerte };
+      },
+      objectif: async (id, fait) => {
+        setSuiviChercheur((x) => ({ ...x, objectifs: { ...x.objectifs, [id]: fait } }));
+        const r = await apiObjectifSuivi(id, fait);
+        if (r.ok) appliquerSuivi(r, "chercheur");
+        else { setSuiviChercheur((x) => ({ ...x, objectifs: { ...x.objectifs, [id]: !fait } })); notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); }
+      },
+      signaler: async (v) => {
+        const r = await apiSignaler(v);
+        if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+        appliquerSuivi(r, "chercheur");
+        return true;
+      },
+      appeler: (referent) => { window.location.href = referent.telephone ? `tel:${referent.telephone.replace(/\s/g, "")}` : lienWhatsApp("Bonjour LIGGEEY, j’aimerais parler de mon suivi post-embauche."); },
+      rendezVous: async () => {
+        const r = await apiEnvoyerMessage("Bonjour, je souhaite prendre rendez-vous avec ma référente pour mon suivi post-embauche.");
+        if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+        return true;
+      },
+    },
+    entreprise: {
+      evaluer: async (recrue, jalon, v) => {
+        const r = await apiModifierRecrue(recrue.id, { evaluation: { jalon: jalon.id, ...v } });
+        if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return false; }
+        appliquerSuivi(r, "entreprise");
+        return true;
+      },
+      confirmer: async (recrue) => {
+        const r = await apiModifierRecrue(recrue.id, { statut: "Confirmé" });
+        if (!r.ok) { notify(r.erreur || "Enregistrement impossible pour le moment.", "info"); return false; }
+        appliquerSuivi(r, "entreprise");
+        return true;
+      },
+      signaler: async (recrue, v) => {
+        const r = await apiSignaler({ embaucheId: recrue.id, ...v });
+        if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return false; }
+        appliquerSuivi(r, "entreprise");
+        return true;
+      },
+    },
+    admin: {
+      contacter: async (sig) => {
+        const r = await apiModifierSignalement(sig.id, { contacter: true });
+        if (!r.ok) { notify(r.erreur || "Action impossible pour le moment.", "info"); return false; }
+        return true;
+      },
+      traiter: async (sig) => {
+        const r = await apiModifierSignalement(sig.id, { statut: "Traité" });
+        if (!r.ok) { notify(r.erreur || "Action impossible pour le moment.", "info"); return false; }
+        setSignalements((l) => l.map((x) => (x.id === sig.id ? r.signalement : x)));
+        return true;
+      },
+    },
+  };
+  /* Écran de chargement de /plateforme (Plateforme.jsx) : prévenu quand les données du compte sont arrivées. */
+  useEffect(() => { if (!attenteDonnees) onPret?.(); }, [attenteDonnees]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const storeApi = React.useMemo(() => ({
     data: storeData,
     set: (key, v, init) => setStoreData((d) => {
@@ -12125,7 +12646,6 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   /* Comptes réels : connexion, inscription et déconnexion passent par l’API (components/plateforme/apiComptes.js). */
   const serveurApi = React.useMemo(() => (modeServeur ? {
     compte: compteCourant,
-    comptesDemo,
     retenirCompte: setCompteCourant,
     onConnecte: (c) => { setCompteCourant(c); navigate("dashboard", { espace: c.profil }); },
     onDeconnexion: async () => {
@@ -12134,16 +12654,21 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
       setCompteCourant(null);
       navigate("login");
     },
-  } : null), [modeServeur, compteCourant, comptesDemo]); // eslint-disable-line react-hooks/exhaustive-deps
+  } : null), [modeServeur, compteCourant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Le nom, le rôle et les initiales affichés viennent du compte connecté ; les données des écrans restent celles de la démo.
-     Comptes de démonstration : profil de démo d’origine (USER_BY_ESPACE), pour que l’affichage reste celui des captures. */
-  const estCompteDemo = !!compteCourant && COMPTES_DEMO.some((c) => c.email === compteCourant.email);
+     Personnages de test (Absatou Diallo…) : profil d’origine (USER_BY_ESPACE), pour que l’affichage reste celui des captures. */
+  const estCompteDemo = !!compteCourant && estPersonnage(compteCourant.email);
   const currentUser = compteCourant && compteCourant.profil === espace && !estCompteDemo
     ? { ...USER_BY_ESPACE[espace], name: compteCourant.nom, role: compteCourant.role, initials: compteCourant.initiales }
     : USER_BY_ESPACE[espace];
   const navItems = NAV_ITEMS_BY_ESPACE[espace];
-  const planApi = buildPlanApi({ espace, user: currentUser, plans, setPlans, subs, setSubs, usage, setUsage, transactions, setTransactions, setUpgrade, setPayment });
+  const planApi = buildPlanApi({
+    espace, user: currentUser, plans, setPlans, subs, setSubs, usage, setUsage, transactions, setTransactions, setUpgrade, setPayment,
+    serveur: !!compteAbonnement && compteAbonnement.profil === espace,
+    appliquer: (r) => appliquerAbonnement(r, espace),
+    recharger: () => compteAbonnement && chargerAbonnement(compteAbonnement),
+  });
   planApi.regulSteps = espace === "prestataire" ? regulSteps : null;
   planApi.regulChoix = readStore(storeData, "regul-choix", null);
 
@@ -12159,14 +12684,15 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   const candidaturesEntreprise = readStore(storeData, "candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
   const coachingsChercheur = readStore(storeData, "coachings-c", {});
   const regulAutres = readStore(storeData, "regul-autres", REGUL_DEMANDES_AUTRES);
-  const pointsSuivi = JALONS.filter((j) => jalonStatut(EMBAUCHE_CHERCHEUR.dateIso, j, suiviChercheur.reponses[j.id]) === "À compléter");
+  const embaucheChercheur = modeServeur ? readStore(storeData, "embauche-chercheur", null) : EMBAUCHE_CHERCHEUR;
+  const pointsSuivi = embaucheChercheur ? JALONS.filter((j) => jalonStatut(embaucheChercheur.dateIso, j, suiviChercheur.reponses[j.id], refSuivi(embaucheChercheur)) === "À compléter") : [];
   const prochainCoaching = (coachingsChercheur[MENTORS[0].id] || defaultCoachings(MENTORS[0])).upcoming[0];
   const regulChoix = readStore(storeData, "regul-choix", null);
   const regulActif = regulEngage(regulSteps, regulChoix);
   const regulRefusees = regulActif ? regulSteps.filter((st) => st.statut === "Refusé") : [];
   const regulACompleter = regulActif ? regulSteps.filter((st) => st.obligatoire && st.statut === "À compléter") : [];
   const missionsEnAttente = missionsData.filter((m) => m.statut === "En attente").length;
-  const evaluationsAFaire = recrues.reduce((n, r) => n + JALONS.filter((j) => jalonStatut(r.dateIso, j, r.evaluations[j.id]) === "À compléter").length, 0);
+  const evaluationsAFaire = recrues.reduce((n, r) => n + JALONS.filter((j) => jalonStatut(r.dateIso, j, r.evaluations[j.id], refSuivi(r)) === "À compléter").length, 0);
   const recruesARisque = recrues.filter((r) => r.statut === "À risque").length;
   const nouvellesCandidatures = candidaturesEntreprise.filter((c) => c.statut === "Nouveau").length;
   const regulAVerifier = regulSteps.filter((st) => st.statut === "En vérification").length + regulAutres.filter((d) => d.statut === "En vérification").length;
@@ -12183,10 +12709,13 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   /* Cap Métier et mentorat */
   const jeunesCap = readStore(storeData, "cap-jeunes", JEUNES_CAP_INITIAL);
   const seancesMentorat = readStore(storeData, "mentorat-seances", SEANCES_INITIAL);
-  const jeuneConnecte = jeunesCap.find((j) => j.id === JEUNE_CONNECTE_ID);
-  const mentorJeune = MENTORS.find((m) => m.id === jeuneConnecte?.mentorId);
-  const seanceJeune = seancesMentorat.filter((s) => s.mentoreId === JEUNE_CONNECTE_ID && s.statut === "Confirmée").sort(parDate)[0];
-  const idsMentores = new Set(mentoresDe(MENTOR_CONNECTE.id, jeunesCap).map((m) => m.id));
+  const jeuneMoiId = readStore(storeData, "cap-moi", JEUNE_CONNECTE_ID);
+  const mentorMoiId = readStore(storeData, "cap-mentor-moi", null)?.id ?? MENTOR_CONNECTE.id;
+  const tousMentors = [...MENTORS, ...readStore(storeData, "cap-mentors", [])];
+  const jeuneConnecte = jeunesCap.find((j) => j.id === jeuneMoiId);
+  const mentorJeune = mentorParId(tousMentors, jeuneConnecte?.mentorId);
+  const seanceJeune = seancesMentorat.filter((s) => s.mentoreId === jeuneMoiId && s.statut === "Confirmée").sort(parDate)[0];
+  const idsMentores = new Set(mentoresDe(mentorMoiId, jeunesCap).map((m) => m.id));
   const seancesMentor = seancesMentorat.filter((s) => idsMentores.has(s.mentoreId));
   const demandesSeance = seancesMentor.filter((s) => s.statut === "Demandée").length;
   const seanceMentor = seancesMentor.filter((s) => s.statut === "Confirmée").sort(parDate)[0];
@@ -12250,6 +12779,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   }));
 
   function renderContent() {
+    if (attenteDonnees) return <p className="py-10 text-center text-sm text-secondaire" role="status">Chargement…</p>;
     if (screen === "dashboard" && espace === "chercheur") return <DashboardScreen user={currentUser} onNavigate={navigate} todos={todos} />;
     if (screen === "dashboard" && espace === "prestataire") return <PrestataireDashboardScreen user={currentUser} onNavigate={navigate} todos={todos} />;
     if (screen === "dashboard" && espace === "entreprise") return <EntrepriseDashboardScreen user={currentUser} offres={offresEntreprise} onNavigate={navigate} todos={todos} />;
@@ -12284,13 +12814,13 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "parametres" && espace === "admin") return <ParametresScreen />;
     if (screen === "abonnements" && espace === "admin") return <AbonnementsAdminScreen />;
     if (screen === "abonnement" && espace !== "admin") return <AbonnementScreen />;
-    if (screen === "suivi" && espace === "chercheur") return <SuiviEmbaucheScreen suivi={suiviChercheur} setSuivi={setSuiviChercheur} signalements={signalements} onSignal={addSignalement} />;
-    if (screen === "suivi" && espace === "entreprise") return <SuiviRecruesScreen recrues={recrues} setRecrues={setRecrues} onSignal={addSignalement} />;
-    if (screen === "suivi" && espace === "admin") return <SuiviPostEmbaucheAdminScreen signalements={signalements} setSignalements={setSignalements} recrues={recrues} />;
+    if (screen === "suivi" && espace === "chercheur") return <SuiviEmbaucheScreen suivi={suiviChercheur} setSuivi={setSuiviChercheur} signalements={signalements} onSignal={addSignalement} embauche={embaucheChercheur} auteur={currentUser.name} actions={actionsSuivi?.chercheur} />;
+    if (screen === "suivi" && espace === "entreprise") return <SuiviRecruesScreen recrues={recrues} setRecrues={setRecrues} onSignal={addSignalement} actions={actionsSuivi?.entreprise} />;
+    if (screen === "suivi" && espace === "admin") return <SuiviPostEmbaucheAdminScreen signalements={signalements} setSignalements={setSignalements} recrues={recrues} placementsServeur={modeServeur ? readStore(storeData, "placements-admin", []) : null} actions={actionsSuivi?.admin} />;
     if (screen === "regularisation" && espace === "prestataire") return <RegularisationScreen steps={regulSteps} setSteps={setRegulSteps} />;
     if (screen === "regularisations" && espace === "admin") return <RegularisationsAdminScreen steps={regulSteps} setSteps={setRegulSteps} />;
     if (screen === "offres" && espace === "entreprise") return <MesOffresScreen key={presetCreer || "liste"} creer={!!presetCreer} offres={offresEntreprise} setOffres={setOffresEntreprise} />;
-    if (screen === "offres") return <OffresScreen extraOffres={offresPubliees} onNavigate={navigate} />;
+    if (screen === "offres") return <OffresScreen extraOffres={offresPubliees} offres={modeServeur ? offresServeur ?? [] : null} onNavigate={navigate} />;
     if (screen === "services") return <ServicesScreen key={presetCreer || "liste"} creer={!!presetCreer} />;
     if (screen === "missions") return <MissionsScreen />;
     if (screen === "candidatures" && espace === "chercheur") return <CandidaturesScreen onNavigate={navigate} />;
@@ -12298,9 +12828,9 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "prestataires" && espace === "entreprise") return <PrestatairesSearchScreen />;
     if (screen === "formations") return <FormationsScreen key={presetFormationsTab + espace} initialTab={presetFormationsTab} dataset={espace === "prestataire" ? FORMATIONS_PRESTATAIRE_ALL : FORMATIONS_ALL} userName={currentUser.name} />;
     if (screen === "mentors") return <MentorsScreen key={(presetMentorId || "list") + espace} initialMentorId={presetMentorId} dataset={espace === "prestataire" ? MENTORS_PRESTATAIRE : MENTORS} />;
-    if (screen === "profil" && espace === "chercheur") return <ProfilScreen onNavigate={navigate} />;
-    if (screen === "profil" && espace === "prestataire") return <ProfilPrestataireScreen onNavigate={navigate} />;
-    if (screen === "profil" && espace === "entreprise") return <ProfilEntrepriseScreen offres={offresEntreprise} onNavigate={navigate} />;
+    if (screen === "profil" && espace === "chercheur") return <ProfilScreen onNavigate={navigate} user={currentUser} />;
+    if (screen === "profil" && espace === "prestataire") return <ProfilPrestataireScreen onNavigate={navigate} user={currentUser} />;
+    if (screen === "profil" && espace === "entreprise") return <ProfilEntrepriseScreen offres={offresEntreprise} onNavigate={navigate} user={currentUser} />;
     if (screen === "evaluations" && espace === "prestataire") return <EvaluationsScreen onNavigate={navigate} />;
     if (screen === "realisations" && espace === "prestataire") return <RealisationsScreen onBack={() => navigate("profil")} />;
     return (
@@ -12324,12 +12854,22 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
           onNavigate={navigate}
           user={currentUser}
           breadcrumb={breadcrumb}
-          badges={BADGES[espace]}
-          todos={todos}
+          badges={attenteDonnees ? {} : BADGES[espace]}
+          todos={attenteDonnees ? [] : todos}
         >
           {renderContent()}
           {upgrade && <UpgradeModal reasonKey={upgrade} onClose={() => setUpgrade(null)} onNavigate={navigate} />}
-          {payment && <PaymentModal key={payment.planId + payment.cycle} planId={payment.planId} initialCycle={payment.cycle} onClose={() => setPayment(null)} />}
+          {payment && (
+            <PaymentModal
+              key={payment.planId + payment.cycle + (payment.ref || "")}
+              planId={payment.planId}
+              initialCycle={payment.cycle}
+              refRetour={payment.ref || null}
+              moyenInitial={payment.moyen || "wave"}
+              telephoneInitial={payment.telephone || "77 123 45 67"}
+              onClose={() => setPayment(null)}
+            />
+          )}
           <Toaster />
         </AppShell>
       </PlanContext.Provider>
@@ -12340,7 +12880,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
 
   return (
     <ServeurContext.Provider value={serveurApi}>
-    <AuthShell mode={screen === "login" ? "connexion" : "inscription"}>
+    <AuthShell mode={screen === "login" ? "connexion" : "inscription"} etape={screen}>
       {screen === "login" && <ConnexionScreen onNavigate={navigate} />}
       {screen === "signup-choice" && <SignupChoiceScreen onNavigate={navigate} />}
       {screen === "signup-info" && <SignupInfoScreen profile={signupProfile} onNavigate={navigate} />}

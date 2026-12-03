@@ -50,7 +50,7 @@ comptes de démonstration compris, mettez `NEXT_PUBLIC_PUB_EXEMPLE=true` dans `.
 ## Branchements
 
 - **Application** : les boutons Connexion et Inscription mènent à `NEXT_PUBLIC_APP_URL`. L'inscription transmet le profil choisi : `?profil=chercheur`, `prestataire` ou `entreprise`, plus `formule` ou `objectif` selon le bouton. Côté app, il reste à lire ces paramètres pour présélectionner le profil.
-- **Offres en vitrine** : elles sont lues sur `APP_API_URL/offres/vitrine`, au format décrit dans `lib/offres.js`. Tant que l'API n'est pas branchée, `NEXT_PUBLIC_DEMO_OFFRES=true` affiche des offres d'exemple avec des entreprises fictives. **Passez cette variable à `false` avant la mise en ligne.**
+- **Offres en vitrine** : l'accueil affiche les offres actives de la base (vérifiées par l'admin), 8 au plus, mises à jour toutes les 10 minutes (`lib/offres.js`). `NEXT_PUBLIC_DEMO_OFFRES=true` affiche à la place des offres d'exemple, pour les captures. **Passez cette variable à `false` avant la mise en ligne.**
 - **Formulaires** : le contact, la démo, le Job Dating et la newsletter sont envoyés à `/api/formulaires`, qui les transmet à `FORM_WEBHOOK_URL`. Pour les recevoir dans Gmail (liggeey.sn@gmail.com) et une feuille Google Sheets, suivez [docs/formulaires-gmail/README.md](docs/formulaires-gmail/README.md). Make, Zapier ou un CRM marchent aussi. Les formulaires sont protégés contre les robots par un champ piège.
 - **Paiement du Job Dating** : renseignez les liens marchands Wave et Orange Money dans `NEXT_PUBLIC_WAVE_PAYMENT_URL` et `NEXT_PUBLIC_OM_PAYMENT_URL`.
 
@@ -65,7 +65,8 @@ Le prototype de l'application est intégré au site, sur `/plateforme`. Les bout
   - `/plateforme/offres` : offres d'emploi (espace chercheur de démonstration).
 - Plein écran, sans l'en-tête ni le pied de page du site (`components/layout/Cadre.jsx`). Non indexée par Google.
 - **Comptes réels** : l'inscription, la connexion (e-mail ou téléphone) et la déconnexion passent par l'API (`app/api/auth/`), avec une base PostgreSQL. Les écrans internes sont réservés, côté serveur, au compte connecté de l'espace. Voir « Back-end » ci-dessous.
-- Le reste des données (offres, candidatures, messages, paiements…) est encore de démonstration, gardé dans le navigateur (localStorage). Les paiements sont simulés.
+- Offres, candidatures, messagerie avec l'équipe LIGGEEY, profils et documents (CV, justificatifs, logos), services, missions, avis et régularisation des prestataires, Cap Métier et mentorat, abonnements et paiements, suivi post-embauche et coachings avec les mentors sont dans la base (`npm run db:amorcer` crée les données de test). Le reste (formations, planning et statistiques de l'admin…) est encore de démonstration, gardé dans le navigateur (localStorage).
+- **Paiements des formules** : Wave et Orange Money par l'agrégateur PayTech (`PAYTECH_API_KEY`, `PAYTECH_API_SECRET`, `PAYTECH_ENV`, voir `docs/mise-en-ligne.md`). Sans clés : paiements simulés en développement (confirmés en deux secondes), fermés en production.
 - Quand l'application sera déployée à part, mettez son adresse dans `NEXT_PUBLIC_APP_URL` : les liens du site la suivront.
 
 ## Back-end (comptes)
@@ -88,11 +89,23 @@ Le prototype de l'application est intégré au site, sur `/plateforme`. Les bout
   | --- | --- |
   | `npm run db:generer` | Créer une migration après une modification du schéma |
   | `npm run db:migrer` | Appliquer les migrations (lancé tout seul par le build Vercel en production) |
-  | `npm run db:amorcer` | Créer les comptes de démonstration, un par espace (refusé en production) |
+  | `npm run db:amorcer` | Créer les comptes de test (refusé en production). `-- --reinitialiser` les recrée à neuf |
   | `npm run db:admin` | Créer un compte admin (variables `ADMIN_NOM`, `ADMIN_EMAIL`, `ADMIN_TELEPHONE`, `ADMIN_MOT_DE_PASSE`) |
   | `npm run db:studio` | Explorer la base dans le navigateur |
 
-- **Comptes de démonstration** : `demo-chercheur@liggeey.sn`, `demo-prestataire@`, `demo-entreprise@`, `demo-capmetier@`, `demo-mentor@` et `demo-admin@liggeey.sn`, avec le mot de passe `demo1234`. Avec `NEXT_PUBLIC_COMPTES_DEMO=true`, l'écran de connexion les propose. **Passez cette variable à `false` avant la mise en ligne.**
+- **Comptes de test** (`lib/fixtures/comptes.mjs`, créés par `npm run db:amorcer`). Mot de passe commun : `test1234`. On se connecte par l'e-mail ou par le téléphone :
+
+  | Espace | Personnage | E-mail | Téléphone |
+  | --- | --- | --- | --- |
+  | Chercheur | Absatou Diallo | `absatou.diallo@test.liggeey.sn` | 33 000 00 01 |
+  | Prestataire | Mamadou Ndiaye | `mamadou.ndiaye@test.liggeey.sn` | 33 000 00 02 |
+  | Entreprise | Awa Diallo (Senegal Construction SARL) | `awa.diallo@test.liggeey.sn` | 33 000 00 03 |
+  | Cap Métier | Mame Diarra Sène | `mame.diarra.sene@test.liggeey.sn` | 33 000 00 04 |
+  | Mentor | Cheikh Fall | `cheikh.fall@test.liggeey.sn` | 33 000 00 05 |
+  | Admin | Admin LIGGEEY | `admin@test.liggeey.sn` | 33 000 00 06 |
+
+  S'y ajoute un compte par fiche de l'annuaire de l'admin (chercheurs, prestataires, entreprises, mentors : `lib/fixtures/annuaire.mjs`), par exemple `moussa.diop.chercheur@test.liggeey.sn` ou `thies.electrique@test.liggeey.sn`. L'admin lit et modifie ces fiches dans la base. Les comptes de test n'existent jamais en production : le script le refuse.
+
 
 ## ⚠️ Valeurs provisoires à remplacer avant la mise en ligne
 
