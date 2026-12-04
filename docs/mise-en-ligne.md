@@ -100,6 +100,11 @@ Les admins ne passent pas par l'inscription. Sur votre ordinateur :
 3. Répondez aux questions, une par une : l'adresse de la base (collez-la ; elle ne s'affiche pas), vos prénom et nom, votre e-mail, votre téléphone, puis un mot de passe de 12 caractères minimum avec au moins un chiffre (il ne s'affiche pas non plus, c'est normal). Vérifiez le récapitulatif et répondez `o`.
 4. Le message « Compte admin créé » s'affiche. Connectez-vous ensuite sur `/plateforme/connexion` avec cet e-mail ou ce téléphone.
 
+Si la commande échoue avec `ECONNRESET` (certains réseaux coupent les connexions aux bases de données, port 5432) :
+
+1. Lancez `npm run db:admin -- --sql` et répondez aux mêmes questions (sans l'adresse de la base). Rien n'est envoyé : la commande affiche une ligne `INSERT INTO utilisateurs …`.
+2. Dans Vercel, Storage › votre base Neon › **Open in Neon**, puis **SQL Editor**. Collez la ligne et cliquez sur **Run**.
+
 > L'adresse de la base donne un accès complet à toutes les données. Ne l'écrivez dans aucun fichier du projet, et ne l'envoyez ni par e-mail ni sur WhatsApp.
 
 ## 7. Brancher le domaine liggeey.sn
