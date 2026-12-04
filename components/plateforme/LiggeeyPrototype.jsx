@@ -3418,16 +3418,18 @@ const VERIF_CHERCHEUR = {
 };
 
 function useCompletionChercheur() {
+  const demo = useDemo();
   const [info] = useStore("profil-chercheur", PROFIL_CHERCHEUR_INITIAL);
   const [cv] = useStore("cv-chercheur", CV_CHERCHEUR_INITIAL);
   const [verif] = useStore("verif-chercheur", "a-transmettre");
   const items = [
-    { label: "Informations personnelles", fait: ["email", "telephone", "ville"].every((k) => String(info[k] || "").trim()) },
-    { label: "Métier recherché", fait: !!String(info.profession || "").trim() },
+    // Personnages : calcul d’origine (captures). Vrais comptes : le métier recherché compte à part.
+    { label: "Informations personnelles", fait: (demo ? ["email", "telephone", "ville", "profession"] : ["email", "telephone", "ville"]).every((k) => String(info[k] || "").trim()) },
+    !demo && { label: "Métier recherché", fait: !!String(info.profession || "").trim() },
     { label: "CV", fait: !!cv },
     { label: "Compétences et langues", fait: (info.competences ?? COMPETENCES_CHERCHEUR).length > 0 && (info.langues ?? LANGUES_CHERCHEUR).length > 0 },
     { label: "Vérification d’identité", fait: verif === "verifie" },
-  ];
+  ].filter(Boolean);
   return { items, valeur: pourcentageFait(items) };
 }
 
@@ -14105,7 +14107,8 @@ export {
   StatCard, StatMini, ProgressBar, UsageMeter, Stars, RatingInput, Stepper, CandidatureStepper, ChecklistItem, SSLNote,
   // Formulaires
   ProfileRadioCard, PROFILES, EditableTags, Pagination, ServiceForm, OffreEntrepriseForm, EventForm,
-  CheckinForm, SignalementForm, PasswordChanger, EquipeAdmins, ServeurContext, SERVICES_INITIAL, OFFRES_ENTREPRISE_INITIAL,
+  CheckinForm, SignalementForm, PasswordChanger, EquipeAdmins, ServeurContext,
+  CatalogueScreen, CatalogueAdminScreen, FormulaireSession, SERVICES_INITIAL, OFFRES_ENTREPRISE_INITIAL,
   // Navigation
   AuthShell, AppShell, Sidebar, IconRail, Breadcrumb, TodoPanel,
   // Cartes
