@@ -137,7 +137,8 @@ async function afficherCommandeSql() {
     texte(env.ADMIN_NOM.trim()),
     texte(normaliserEmail(env.ADMIN_EMAIL)),
     texte(telephone),
-    texte(await chiffrerMotDePasse(env.ADMIN_MOT_DE_PASSE)),
+    // Sans « $ » dans la commande : l’éditeur de Neon prend « $1 » pour un paramètre. chr(36) = « $ ».
+    `replace(${texte((await chiffrerMotDePasse(env.ADMIN_MOT_DE_PASSE)).replaceAll('$', '#'))}, '#', chr(36))`,
     "'{}'::jsonb",
     'now()',
   ];
