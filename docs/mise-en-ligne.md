@@ -93,16 +93,12 @@ Les formules Essentiel, Premium et Entreprise se paient par Wave ou Orange Money
 
 ## 6. Créer votre compte admin
 
-Les admins ne passent pas par l'inscription. Sur votre ordinateur, dans le dossier `site-liggeey` :
+Les admins ne passent pas par l'inscription. Sur votre ordinateur :
 
-1. Dans Vercel, Storage › votre base Neon, copiez l'adresse **directe** (`DATABASE_URL_UNPOOLED`).
-2. Lancez cette commande, en une seule ligne, avec vos vraies valeurs :
-
-```bash
-DATABASE_URL="postgresql://…adresse directe…" ADMIN_NOM="Prénom Nom" ADMIN_EMAIL="vous@liggeey.sn" ADMIN_TELEPHONE="77 000 00 00" ADMIN_MOT_DE_PASSE="un mot de passe d'au moins 12 caractères dont 1 chiffre" npm run db:admin
-```
-
-3. Connectez-vous ensuite sur `/plateforme/connexion` avec cet e-mail ou ce téléphone.
+1. Dans Vercel, Storage › votre base Neon, copiez l'adresse **directe** (`DATABASE_URL_UNPOOLED`, sans « pooler »).
+2. Dans le terminal de VS Code, dans le dossier `site-liggeey`, tapez `npm run db:admin`, puis Entrée.
+3. Répondez aux questions, une par une : l'adresse de la base (collez-la ; elle ne s'affiche pas), vos prénom et nom, votre e-mail, votre téléphone, puis un mot de passe de 12 caractères minimum avec au moins un chiffre (il ne s'affiche pas non plus, c'est normal). Vérifiez le récapitulatif et répondez `o`.
+4. Le message « Compte admin créé » s'affiche. Connectez-vous ensuite sur `/plateforme/connexion` avec cet e-mail ou ce téléphone.
 
 > L'adresse de la base donne un accès complet à toutes les données. Ne l'écrivez dans aucun fichier du projet, et ne l'envoyez ni par e-mail ni sur WhatsApp.
 
