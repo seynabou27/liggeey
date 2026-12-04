@@ -2608,7 +2608,7 @@ function CandidaturesScreen({ onNavigate }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-secondaire">
-        Suivez en temps réel l’avancement de vos candidatures. Chaque étape est mise à jour : jamais de silence indéfini.
+        Suivez l’avancement de vos candidatures : chaque réponse de l’entreprise apparaît ici.
       </p>
 
       <BarreFiltres label="Rechercher dans mes candidatures">
@@ -3428,7 +3428,8 @@ function useCompletionChercheur() {
   const [cv] = useStore("cv-chercheur", CV_CHERCHEUR_INITIAL);
   const [verif] = useStore("verif-chercheur", "a-transmettre");
   const items = [
-    { label: "Informations personnelles", fait: ["email", "telephone", "ville", "profession"].every((k) => String(info[k] || "").trim()) },
+    { label: "Informations personnelles", fait: ["email", "telephone", "ville"].every((k) => String(info[k] || "").trim()) },
+    { label: "Métier recherché", fait: !!String(info.profession || "").trim() },
     { label: "CV", fait: !!cv },
     { label: "Compétences et langues", fait: (info.competences ?? COMPETENCES_CHERCHEUR).length > 0 && (info.langues ?? LANGUES_CHERCHEUR).length > 0 },
     { label: "Vérification d’identité", fait: verif === "verifie" },
@@ -3447,7 +3448,7 @@ function useCompletionPrestataire() {
   const items = [
     { label: "Informations personnelles", fait: ["metier", "email", "telephone", "localisation"].every((k) => String(info[k] || "").trim()) },
     { label: "Au moins un service", fait: services.length > 0 },
-    { label: "Réalisations", fait: (info?.realisations ?? PORTFOLIO_REALISATIONS).length > 0 },
+    { label: "Réalisations", fait: useRealisations().length > 0 },
   ];
   return { items, valeur: pourcentageFait(items), regul };
 }
@@ -3529,14 +3530,16 @@ function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
   }
   const [selecteurJustificatifs, choisirJustificatifs] = useSelecteurFichiers({ accept: ".pdf,image/jpeg,image/png,image/webp", multiple: true, onPick: transmettre });
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
+  const demo = useDemo();
   const [formationsInscrites] = useStore("formations-inscrites-c", () => FORMATIONS_ALL.filter((f) => f.enrolled).map((f) => f.id));
+  const formationsReelles = useInscriptionsCatalogue("formation");
   const [editing, setEditing] = useState(false);
   const [showVerifInfo, setShowVerifInfo] = useState(false);
   const completion = useCompletionChercheur();
 
   const embauche = candidatures.find((c) => c.embauche);
   const enCours = candidatures.filter(GROUPES_CANDIDATURE.find((g) => g.id === "cours").test).length;
-  const mentor = MENTORS.find((m) => m.historique);
+  const mentor = demo ? MENTORS.find((m) => m.historique) : null;
   const etatVerif = VERIF_CHERCHEUR[verif] || VERIF_CHERCHEUR["a-transmettre"];
 
   return (
@@ -3561,10 +3564,10 @@ function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
             : <App.Badge ton="succes" point taille="moyen">Disponible immédiatement</App.Badge>}
         </>}
         titre={user.name}
-        sousTitre={embauche ? `${embauche.poste} · ${embauche.entreprise}` : info.profession}
+        sousTitre={embauche ? `${embauche.poste} · ${embauche.entreprise}` : info.profession || "Métier recherché à préciser"}
         meta={<>
-          <MetaOffre icone={MapPin}>{info.ville}</MetaOffre>
-          {!embauche && <MetaOffre icone={Briefcase}>Métier recherché : {info.profession}</MetaOffre>}
+          {info.ville && <MetaOffre icone={MapPin}>{info.ville}</MetaOffre>}
+          {!embauche && info.profession && <MetaOffre icone={Briefcase}>Métier recherché : {info.profession}</MetaOffre>}
           {embauche && <MetaOffre icone={HeartHandshake}>Suivi post-embauche en cours</MetaOffre>}
         </>}
         actions={<>
@@ -3576,7 +3579,7 @@ function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
         items={[
           { icone: FileText, valeur: candidatures.length, label: "Candidatures envoyées", detail: "Voir mes candidatures", onClick: () => onNavigate("candidatures") },
           { icone: ClipboardList, valeur: enCours, label: "Candidatures en cours", detail: "En attente de réponse", ton: "alerte", onClick: () => onNavigate("candidatures") },
-          { icone: GraduationCap, valeur: formationsInscrites.length, label: "Formations suivies", detail: "Voir mes formations", ton: "info", onClick: () => onNavigate("formations", { tab: "mes" }) },
+          { icone: GraduationCap, valeur: demo ? formationsInscrites.length : formationsReelles ?? "…", label: demo ? "Formations suivies" : "Formations à venir", detail: "Voir mes formations", ton: "info", onClick: () => onNavigate("formations", { tab: "mes" }) },
           { icone: UserCircle2, valeur: `${completion.valeur} %`, label: "Profil complété", detail: completion.valeur < 100 ? "Encore quelques étapes" : "Profil complet", ton: "succes" },
         ]}
       />
@@ -3726,6 +3729,7 @@ function DemandeCard({ d }) {
 }
 
 function PrestataireDashboardScreen({ user, onNavigate, todos }) {
+  const demo = useDemo();
   const COMPLETION = useCompletionPrestataire().valeur;
   const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
   const [tousServices] = useStore("services", SERVICES_INITIAL);
@@ -3734,6 +3738,10 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
   const missionsEnCours = missions.filter((m) => m.statut === "En cours" || m.statut === "Acceptée").length;
   const missionsTerminees = missions.filter((m) => m.statut === "Terminée").length;
   const maxMissions = Math.max(...services.map((sv) => sv.missions), 1);
+  // Vrais comptes : les propositions de mission en attente de réponse (les personnages gardent les demandes de démonstration).
+  const demandes = demo
+    ? DEMANDES_RECENTES
+    : missions.filter((m) => m.statut === "En attente").slice(0, 5).map((m) => ({ id: m.id, titre: m.titre, client: m.client, ville: m.ville, prix: m.budget || "À définir", date: m.dateDemande, priorite: "En attente" }));
   return (
     <div className="space-y-6">
       <p className="text-sm text-secondaire">Voici un aperçu de votre activité de prestataire.</p>
@@ -3741,7 +3749,7 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={ClipboardList} value={missionsEnCours} label="Missions en cours" detail="Acceptées ou en cours" onClick={() => onNavigate("missions")} />
         <StatCard icon={ClipboardCheck} value={missionsTerminees} label="Missions terminées" detail="Voir mes missions" tone="succes" onClick={() => onNavigate("missions")} />
-        <StatCard icon={Star} value={`${noteFr(AVG_NOTE)}/5`} label="Note moyenne" detail={`${REVIEWS_DATA.length} avis de vos clients`} tone="alerte" onClick={() => onNavigate("evaluations")} />
+        <StatCard icon={Star} value={REVIEWS_DATA.length ? `${noteFr(AVG_NOTE)}/5` : "—"} label="Note moyenne" detail={REVIEWS_DATA.length ? `${REVIEWS_DATA.length} avis de vos clients` : "Pas encore d’avis"} tone="alerte" onClick={() => onNavigate("evaluations")} />
         <App.CarteStat
           icone={UserCircle2}
           ton="info"
@@ -3761,14 +3769,15 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
         >
           <App.Tableau
             legende="Dernières demandes de mission"
-            cleLigne="titre"
-            lignes={DEMANDES_RECENTES}
+            cleLigne={demo ? "titre" : "id"}
+            lignes={demandes}
+            vide="Aucune demande pour l’instant. Les entreprises vous proposent des missions à partir de vos services publiés."
             onLigne={() => onNavigate("missions")}
             colonnes={[
               { cle: "titre", titre: "Demande", rendu: (d) => <App.CelluleIdentite visuel={<App.Avatar nom={d.client} taille="sm" />} titre={d.titre} sousTitre={`${d.client} · ${d.ville}`} /> },
               { cle: "prix", titre: "Budget", rendu: (d) => <span className="font-medium text-principal">{d.prix}</span> },
               { cle: "date", titre: "Reçue", masqueMobile: true },
-              { cle: "priorite", titre: "Priorité", rendu: (d) => <App.Badge ton={d.priorite === "Urgent" ? "danger" : "neutre"} taille="moyen">{d.priorite}</App.Badge> },
+              { cle: "priorite", titre: demo ? "Priorité" : "Statut", rendu: (d) => <App.Badge ton={d.priorite === "Urgent" ? "danger" : d.priorite === "En attente" ? "alerte" : "neutre"} taille="moyen">{d.priorite}</App.Badge> },
             ]}
           />
         </App.Carte>
@@ -3786,6 +3795,7 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
               valeur: `${sv.missions} missions`,
               visuel: <App.PastilleIcone icone={Wrench} taille="sm" />,
             }))}
+            vide="Aucun service publié. Ajoutez un service pour que les entreprises vous trouvent."
           />
         </App.Carte>
       </div>
@@ -4569,8 +4579,9 @@ function useAvisPrestataire() {
 
 /* Réalisations du prestataire connecté : dans son profil avec le serveur, sinon celles de démo. */
 function useRealisations() {
+  const demo = useDemo();
   const [info] = useStore("profil-prestataire", PROFIL_PRESTATAIRE_INITIAL);
-  return info?.realisations ?? PORTFOLIO_REALISATIONS;
+  return info?.realisations ?? (demo ? PORTFOLIO_REALISATIONS : []);
 }
 
 /** Moment d’une demande de mission : texte fixe (démo) ou calculé (« Aujourd’hui, 10 h 30 », « Hier, 9 h 10 », « 3 novembre »). */
@@ -4774,6 +4785,7 @@ function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire
 }
 
 function EvaluationsScreen({ onNavigate }) {
+  const demo = useDemo();
   const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
   const [filter, setFilter] = useState("tous");
   const [query, setQuery] = useState("");
@@ -4788,6 +4800,17 @@ function EvaluationsScreen({ onNavigate }) {
     return matchesQuery && matchesFilter;
   });
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  if (!REVIEWS_DATA.length) {
+    return (
+      <div className="space-y-6">
+        <BoutonRetour onClick={() => onNavigate("profil")}>Retour au profil</BoutonRetour>
+        <div className="rounded-lg border border-base bg-surface">
+          <App.EtatVide icone={Star} titre="Pas encore d’avis" texte="Après chaque mission terminée, votre client peut laisser un avis. Il apparaîtra ici et sur votre profil." />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -4816,11 +4839,13 @@ function EvaluationsScreen({ onNavigate }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-        {SOUS_SCORES.map((s) => (
-          <StatMini key={s.label} value={s.value} label={s.label} />
-        ))}
-      </div>
+      {demo && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+          {SOUS_SCORES.map((s) => (
+            <StatMini key={s.label} value={s.value} label={s.label} />
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <App.ChampRecherche
@@ -4856,7 +4881,7 @@ function EvaluationsScreen({ onNavigate }) {
               <p className="text-xs mt-1" style={{ color: COLORS.slateLight }}>{r.date}</p>
             </div>
           </div>
-          <p className="text-sm mt-2" style={{ color: COLORS.slateLight }}>"{r.commentaire}"</p>
+          <p className="text-sm mt-2" style={{ color: COLORS.slateLight }}>« {r.commentaire} »</p>
         </div>
       ))}
       {paged.length === 0 && <p className="text-sm" style={{ color: COLORS.slateLight }}>Aucun avis ne correspond à ce filtre.</p>}
@@ -4872,18 +4897,24 @@ function EvaluationsScreen({ onNavigate }) {
 const ENTREPRISE_DEMO_NOM = "Senegal Construction SARL";
 
 function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
+  const demo = useDemo();
+  const [profilEntreprise] = useStore("profil-entreprise", PROFIL_ENTREPRISE_INITIAL);
+  const nomEntreprise = demo ? ENTREPRISE_DEMO_NOM : profilEntreprise.nom || user?.name;
+  const enVerification = offres.filter((o) => o.statut === "En vérification").length;
   const [candidaturesRecues] = useStore("candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
   const actives = offres.filter((o) => o.statut === "Active");
   const COMPLETION = useCompletionEntreprise().valeur;
   const maxCand = Math.max(...actives.map((o) => o.nbCandidatures || 0), 1);
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Voici un aperçu de vos recrutements chez Senegal Construction SARL.</p>
+      <p className="text-sm text-secondaire">{nomEntreprise ? `Voici un aperçu de vos recrutements chez ${nomEntreprise}.` : "Voici un aperçu de vos recrutements."}</p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Briefcase} value={actives.length} label="Offres actives" detail="Visibles par les talents" onClick={() => onNavigate("offres")} />
         <StatCard icon={FileText} value={offres.reduce((t, o) => t + (o.nbCandidatures || 0), 0)} label="Candidatures reçues" detail="Toutes offres confondues" tone="info" onClick={() => onNavigate("candidatures")} />
-        <StatCard icon={Users2} value={8} label="Prestataires engagés" detail="Missions confiées" tone="succes" />
+        {demo
+          ? <StatCard icon={Users2} value={8} label="Prestataires engagés" detail="Missions confiées" tone="succes" />
+          : <StatCard icon={ShieldCheck} value={enVerification} label="Offres en vérification" detail="Publiées après la validation de LIGGEEY" tone="succes" onClick={() => onNavigate("offres")} />}
         <App.CarteStat
           icone={Building2}
           ton="alerte"
@@ -4904,6 +4935,7 @@ function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
           <App.Tableau
             legende="Dernières candidatures reçues"
             lignes={candidaturesRecues.slice(0, 5)}
+            vide="Aucune candidature pour l’instant. Elles arrivent ici dès qu’une offre est publiée."
             onLigne={() => onNavigate("candidatures")}
             colonnes={[
               { cle: "nom", titre: "Candidat", rendu: (c) => <IdentityCell nom={c.nom} sub={c.metier} photo={c.photo} /> },
@@ -4927,6 +4959,7 @@ function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
               valeur: `${o.nbCandidatures || 0}`,
               visuel: <App.PastilleIcone icone={Briefcase} taille="sm" />,
             }))}
+            vide="Aucune offre active. Publiez votre première offre : LIGGEEY la vérifie avant sa mise en ligne."
           />
         </App.Carte>
       </div>
@@ -5283,7 +5316,7 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
     <div className="space-y-6">
       <p className="text-sm text-secondaire">
         Gérez vos offres d’emploi et suivez les candidatures reçues.
-        {offresRestantes !== UNLIMITED && <span> {Math.max(0, offresRestantes)} nouvelle{offresRestantes > 1 ? "s" : ""} offre{offresRestantes > 1 ? "s" : ""} disponible{offresRestantes > 1 ? "s" : ""} ce mois-ci avec le profil {planApi.plan.nom}.</span>}
+        {offresRestantes !== UNLIMITED && <span> {Math.max(0, offresRestantes)} nouvelle{offresRestantes > 1 ? "s" : ""} offre{offresRestantes > 1 ? "s" : ""} disponible{offresRestantes > 1 ? "s" : ""} ce mois-ci avec {planApi.plan.id === "sans" ? "votre compte sans formule" : `la formule ${planApi.plan.nom}`}.</span>}
       </p>
 
       <BarreFiltres label="Rechercher dans mes offres">
@@ -5522,6 +5555,12 @@ function CandidaturesEntrepriseScreen() {
         <div className="space-y-4">
           {pagination.paged.map((c) => <CandidatureEntrepriseRow key={c.id} c={c} onOpen={(cc) => { setSelectedId(cc.id); window.scrollTo(0, 0); }} />)}
         </div>
+      ) : candidats.length === 0 ? (
+        <ListeVide
+          icone={ClipboardList}
+          titre="Aucune candidature reçue pour l’instant"
+          texte="Les candidatures arrivent ici dès qu’une de vos offres est validée par LIGGEEY et publiée."
+        />
       ) : (
         <ListeVide
           icone={ClipboardList}
@@ -5642,6 +5681,17 @@ function PrestataireProfilDetail({ p, onBack, onPropose }) {
   }
   const [contactOpen, setContactOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const demo = estDemo(serveur);
+  // Pas de messagerie entre utilisateurs : pour un vrai compte, le message part à l’équipe LIGGEEY, qui met en relation.
+  async function contacter() {
+    if (!demo) {
+      const r = await apiEnvoyerMessage(`Demande de contact avec le prestataire ${p.nom} :\n${message.trim()}`);
+      if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+      notify(`Message transmis à l’équipe LIGGEEY : elle vous met en relation avec ${p.nom}.`);
+    } else notify(`Message envoyé à ${p.nom}.`);
+    setMessage("");
+    setContactOpen(false);
+  }
   return (
     <div className="space-y-6">
       <BoutonRetour onClick={onBack}>Retour à la recherche</BoutonRetour>
@@ -5677,9 +5727,10 @@ function PrestataireProfilDetail({ p, onBack, onPropose }) {
       {contactOpen && (
         <App.Carte titre={`Message à ${p.nom}`}>
           <label htmlFor="contact-msg" className="sr-only">Message à {p.nom}</label>
+          {!demo && <p className="mb-3 text-sm text-secondaire">L’équipe LIGGEEY transmet votre message et vous met en relation.</p>}
           <textarea id="contact-msg" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Bonjour, je souhaiterais échanger sur un besoin…" className={FORM.zone()} />
           <div className="mt-3 flex flex-wrap gap-2">
-            <App.Bouton petit disabled={!message.trim()} onClick={() => { notify(`Message envoyé à ${p.nom}.`); setMessage(""); setContactOpen(false); }}>
+            <App.Bouton petit disabled={!message.trim()} onClick={contacter}>
               <Send size={15} aria-hidden="true" /> Envoyer
             </App.Bouton>
             <App.Bouton petit variante="neutre" onClick={() => setContactOpen(false)}>Annuler</App.Bouton>
@@ -6579,6 +6630,7 @@ function ChercheursAdminDetail(row, { onBack, update, remove }) {
 }
 
 function ChercheursAdminScreen() {
+  const [abonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   return (
     <AdminEntityModule
       title="Chercheurs d’emploi"
@@ -6588,11 +6640,11 @@ function ChercheursAdminScreen() {
       searchKeys={["nom", "metier", "ville"]}
       filters={[
         { key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v },
-        { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "chercheur") === v },
+        { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "chercheur", abonnes) === v },
       ]}
       columns={[
         { key: "nom", label: "Utilisateur", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={r.metier} photo={r.photo} />, exportSub: { label: "Métier", key: "metier" } },
-        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "chercheur") === "Premium"} size="sm" />, exportValue: (r) => adminTier(r.nom, "chercheur") },
+        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "chercheur", abonnes) === "Premium"} size="sm" />, exportValue: (r) => adminTier(r.nom, "chercheur", abonnes) },
         { key: "ville", label: "Localisation", flex: 1 },
         { key: "date", label: "Date d’inscription", flex: 1 },
         { key: "statut", label: "Statut", flex: 1, render: (r) => <StatusBadge status={r.statut} /> },
@@ -6646,6 +6698,7 @@ function PrestatairesAdminDetail(row, { onBack, update, remove }) {
 }
 
 function PrestatairesAdminScreen() {
+  const [abonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   return (
     <AdminEntityModule
       title="Prestataires"
@@ -6653,10 +6706,10 @@ function PrestatairesAdminScreen() {
       initialData={PRESTATAIRES_ADMIN_INITIAL}
       source={{ ressource: "utilisateurs", profil: "prestataire" }}
       searchKeys={["nom", "metier", "ville"]}
-      filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "prestataire") === v }]}
+      filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "prestataire", abonnes) === v }]}
       columns={[
         { key: "nom", label: "Prestataire", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={r.metier} photo={r.photo} />, exportSub: { label: "Métier", key: "metier" } },
-        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "prestataire") === "Premium"} size="sm" />, exportValue: (r) => adminTier(r.nom, "prestataire") },
+        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "prestataire", abonnes) === "Premium"} size="sm" />, exportValue: (r) => adminTier(r.nom, "prestataire", abonnes) },
         { key: "ville", label: "Localisation", flex: 1 },
         { key: "missions", label: "Missions", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.missions} missions</span> },
         { key: "note", label: "Note", flex: 1, render: (r) => <span className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>★ {noteFr(r.note)}</span> },
@@ -6712,6 +6765,7 @@ function EntreprisesAdminDetail(row, { onBack, update, remove }) {
 }
 
 function EntreprisesAdminScreen() {
+  const [abonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   return (
     <AdminEntityModule
       title="Entreprises"
@@ -6719,10 +6773,10 @@ function EntreprisesAdminScreen() {
       initialData={ENTREPRISES_ADMIN_INITIAL}
       source={{ ressource: "utilisateurs", profil: "entreprise" }}
       searchKeys={["nom", "secteur", "ville"]}
-      filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Sans formule", "Entreprise"], matcher: (r, v) => adminTier(r.nom, "entreprise") === v }]}
+      filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Sans formule", "Entreprise"], matcher: (r, v) => adminTier(r.nom, "entreprise", abonnes) === v }]}
       columns={[
         { key: "nom", label: "Entreprise", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={r.secteur} />, exportSub: { label: "Secteur", key: "secteur" } },
-        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "entreprise") === "Entreprise"} label={adminTier(r.nom, "entreprise")} size="sm" />, exportValue: (r) => adminTier(r.nom, "entreprise") },
+        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "entreprise", abonnes) === "Entreprise"} label={adminTier(r.nom, "entreprise", abonnes)} size="sm" />, exportValue: (r) => adminTier(r.nom, "entreprise", abonnes) },
         { key: "ville", label: "Localisation", flex: 1 },
         { key: "offresActives", label: "Offres actives", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.offresActives} offres</span> },
         { key: "employes", label: "Employés", flex: 1 },
@@ -6901,7 +6955,7 @@ function VerificationOffresAdmin({ offres, setOffres, entreprise, onDecision }) 
           lignes={aVerifier}
           colonnes={[
             { titre: "Offre", valeur: (o) => o.titre },
-            { titre: "Entreprise", valeur: () => entreprise },
+            { titre: "Entreprise", valeur: (o) => o.entreprise || entreprise },
             { titre: "Catégorie", valeur: (o) => o.categorie },
             { titre: "Contrat", valeur: (o) => o.contrat },
             { titre: "Lieu", valeur: (o) => o.localisation },
@@ -7233,7 +7287,6 @@ function CandidaturesAdminDetail(row, { onBack, update, remove }) {
       </div>
       <div className="flex gap-3">
         <ActionButton label="Supprimer" variant="danger" onClick={remove} />
-        <ActionButton label="Signaler" variant="warning" onClick={() => {}} />
         <ActionButton label="Valider" variant="primary" onClick={() => update({ statut: "Retenu" })} />
       </div>
     </div>
@@ -7794,7 +7847,7 @@ const ARCHIVES_INITIAL = [
   { id: "a5", titre: "Attestation formation Électricité Pro (lot de 15)", type: "Document", categorie: "Formations", date: "6 août 2026", taille: "4,8 Mo" },
   { id: "a6", titre: "Pièce d’identité — Ibrahima Faye", type: "Document", categorie: "Vérification", date: "30 juillet 2026", taille: "860 Ko" },
   { id: "a7", titre: "Demande de suppression de compte — Khady Ndour", type: "Discussion", categorie: "Comptes", date: "21 juillet 2026", taille: "6 messages" },
-  { id: "a8", titre: "Kbis / RCCM — Dakar Services SARL", type: "Document", categorie: "Vérification", date: "15 juillet 2026", taille: "1,9 Mo" },
+  { id: "a8", titre: "RCCM — Dakar Services SARL", type: "Document", categorie: "Vérification", date: "15 juillet 2026", taille: "1,9 Mo" },
   { id: "a9", titre: "Retour participants — Atelier couture à Pikine", type: "Discussion", categorie: "Formations", date: "2 juillet 2026", taille: "31 messages" },
 ];
 
@@ -8183,6 +8236,7 @@ function tempsNotification(n) {
 
 function CommunicationScreen({ onNavigate, ongletInitial }) {
   const serveur = React.useContext(ServeurContext);
+  const demo = estDemo(serveur);
   const [mainTab, setMainTab] = useState(ongletInitial || "Notifications");
   const [subTab, setSubTab] = useState("Toutes");
   const [notifsServeur, setNotifs] = useState(serveur ? null : NOTIFICATIONS_INITIAL); // null : en cours de chargement
@@ -8219,11 +8273,11 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Gérez les notifications, messages et archives de la plateforme LIGGEEY.</p>
 
       <div className="mb-5">
-        <App.Onglets label="Sections de la communication" onglets={["Notifications", "Messagerie", "Archives"].map((t) => ({ id: t, label: t }))} actif={mainTab} onChange={setMainTab} />
+        <App.Onglets label="Sections de la communication" onglets={(demo ? ["Notifications", "Messagerie", "Archives"] : ["Notifications", "Messagerie"]).map((t) => ({ id: t, label: t }))} actif={mainTab} onChange={setMainTab} />
       </div>
 
       {mainTab === "Messagerie" && <MessagerieTab />}
-      {mainTab === "Archives" && <ArchivesTab />}
+      {mainTab === "Archives" && demo && <ArchivesTab />}
 
       {mainTab === "Notifications" && (
         <div className="grid grid-cols-1 lg:grid-cols-[1.8fr,1fr] gap-4">
@@ -8264,21 +8318,31 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
             })}
           </div>
 
+          {demo ? (
           <div className="flex flex-col gap-4">
-            <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
-              <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>Statistiques de communication</h3>
-              <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Total envoyées</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>1 247</p></div>
-              <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Taux de lecture</p><p className="text-sm font-semibold" style={{ color: COLORS.success }}>78%</p></div>
-              <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Messages en attente</p><p className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>5</p></div>
+              <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
+                <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>Statistiques de communication</h3>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Total envoyées</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>1 247</p></div>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Taux de lecture</p><p className="text-sm font-semibold" style={{ color: COLORS.success }}>78 %</p></div>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Messages en attente</p><p className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>5</p></div>
+              </div>
+              <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
+                <div className="flex items-center gap-2 mb-2"><Archive size={16} color={COLORS.slate} /><h3 className="font-semibold" style={{ color: COLORS.slate }}>Archives plateforme</h3></div>
+                <p className="text-sm mb-3" style={{ color: COLORS.slateLight }}>Accédez à l’historique complet des dossiers archivés pour libérer l’espace actif de la base.</p>
+                <div className="flex items-center justify-between py-1"><p className="text-sm" style={{ color: COLORS.slateLight }}>Documents archivés</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>342</p></div>
+                <div className="flex items-center justify-between py-1 mb-3"><p className="text-sm" style={{ color: COLORS.slateLight }}>Discussions résolues</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>89</p></div>
+                <button type="button" onClick={() => setMainTab("Archives")} className="w-full rounded py-2.5 text-sm font-semibold" style={{ background: COLORS.softStrong, color: COLORS.slate }}>Consulter les archives</button>
+              </div>
             </div>
-            <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
-              <div className="flex items-center gap-2 mb-2"><Archive size={16} color={COLORS.slate} /><h3 className="font-semibold" style={{ color: COLORS.slate }}>Archives plateforme</h3></div>
-              <p className="text-sm mb-3" style={{ color: COLORS.slateLight }}>Accédez à l’historique complet des dossiers archivés pour libérer l’espace actif de la base.</p>
-              <div className="flex items-center justify-between py-1"><p className="text-sm" style={{ color: COLORS.slateLight }}>Documents archivés</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>342</p></div>
-              <div className="flex items-center justify-between py-1 mb-3"><p className="text-sm" style={{ color: COLORS.slateLight }}>Discussions résolues</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>89</p></div>
-              <button type="button" onClick={() => setMainTab("Archives")} className="w-full rounded py-2.5 text-sm font-semibold" style={{ background: COLORS.softStrong, color: COLORS.slate }}>Consulter les archives</button>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
+                <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>En bref</h3>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Notifications reçues</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{notifs.length}</p></div>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Non lues</p><p className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>{nonLues}</p></div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>
@@ -8618,7 +8682,7 @@ const LIMIT_LABELS = {
 
 const UPGRADE_REASONS = {
   candidatures: { titre: "Vous avez utilisé toutes vos candidatures du mois", texte: "Avec la formule Premium, postulez sans limite aux offres qui vous intéressent.", limit: "candidatures" },
-  formationsPremium: { titre: "Cette formation est réservée à la formule Premium", texte: "Débloquez toutes les formations et obtenez les certificats associés.", feature: "formationsPremium" },
+  formationsPremium: { titre: "Cette formation est réservée à la formule Premium", texte: "Accédez à toutes les sessions du catalogue, y compris celles réservées aux abonnés Premium.", feature: "formationsPremium" },
   mentorat: { titre: "Le mentorat est réservé à la formule Premium", texte: "Profitez des sessions de mentorat collectives avec des professionnels de votre secteur.", feature: "mentorat" },
   services: { titre: "Vous avez atteint le nombre maximum de services", texte: "Publiez autant de services que vous le souhaitez avec la formule Premium.", limit: "services" },
   contreOffre: { titre: "Les contre-propositions sont réservées à la formule Premium", texte: "Négociez le tarif d’une mission directement avec le client.", feature: "contreOffre" },
@@ -8782,7 +8846,7 @@ function UpgradeModal({ reasonKey, onClose, onNavigate }) {
       {target ? (
         <div className="p-6">
           <div className="flex items-baseline justify-between mb-3">
-            <p className="font-semibold" style={{ color: COLORS.slate }}>Profil {target.nom}</p>
+            <p className="font-semibold" style={{ color: COLORS.slate }}>Formule {target.nom}</p>
             <p className="text-sm" style={{ color: COLORS.slateLight }}><span className="text-xl font-semibold" style={{ color: COLORS.slate }}>{fcfa(target.prixMensuel)}</span> / mois</p>
           </div>
           <ul className="flex flex-col gap-2 mb-6">
@@ -8794,7 +8858,7 @@ function UpgradeModal({ reasonKey, onClose, onNavigate }) {
           </ul>
           <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
             <button type="button" onClick={() => { onClose(); onNavigate("abonnement"); }} className="rounded px-4 py-2.5 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>
-              Comparer les profils
+              Comparer les formules
             </button>
             <button type="button" onClick={() => { onClose(); api.startPayment(target.id, "mensuel"); }} className="rounded px-4 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange }}>
               Passer à {target.nom}
@@ -8802,7 +8866,7 @@ function UpgradeModal({ reasonKey, onClose, onNavigate }) {
           </div>
         </div>
       ) : (
-        <div className="p-6 text-sm" style={{ color: COLORS.slateLight }}>Aucun profil supérieur n’est disponible pour votre espace.</div>
+        <div className="p-6 text-sm" style={{ color: COLORS.slateLight }}>Aucune formule supérieure n’est proposée pour votre espace.</div>
       )}
     </ModalFrame>
   );
@@ -9121,6 +9185,7 @@ function AbonnementScreen() {
 function AbonnementsAdminScreen() {
   const api = usePlan();
   const serveur = React.useContext(ServeurContext);
+  const demo = estDemo(serveur);
   const [tab, setTab] = useState("abonnes");
   const [abonnes, setAbonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   const [query, setQuery] = useState("");
@@ -9131,9 +9196,17 @@ function AbonnementsAdminScreen() {
   const mensuel = (a) => (a.cycle === "Annuel" ? a.montant / 12 : a.montant);
   const actifs = abonnes.filter((a) => a.statut === "Actif");
   const mrr = actifs.reduce((s, a) => s + mensuel(a), 0);
-  const revenusMois = REVENUS_MOIS.map((r, i) => (i === REVENUS_MOIS.length - 1 ? { ...r, montant: mrr } : r));
   const echecs = api.transactions.filter((t) => t.statut === "Échoué").length;
   const payes = api.transactions.filter((t) => t.statut === "Payé");
+  // Vrais comptes : paiements confirmés des six derniers mois (les personnages gardent la courbe de démonstration).
+  const revenusMois = demo
+    ? REVENUS_MOIS.map((r, i) => (i === REVENUS_MOIS.length - 1 ? { ...r, montant: mrr } : r))
+    : Array.from({ length: 6 }, (_, i) => {
+        const d = new Date(demoNow().getFullYear(), demoNow().getMonth() - 5 + i, 1);
+        const cle = isoDate(d).slice(0, 7);
+        return { mois: MOIS_LONGS[d.getMonth()].replace(/^./, (c) => c.toUpperCase()), montant: payes.filter((t) => String(t.dateIso || "").startsWith(cle)).reduce((s, t) => s + t.montant, 0) };
+      });
+  const payesCeMois = payes.filter((t) => String(t.dateIso || "").startsWith(isoDate(demoNow()).slice(0, 7))).length;
   const parMoyen = PAYMENT_METHODS.map((pm) => ({ name: pm.nom, value: payes.filter((t) => t.moyen === pm.nom).reduce((s, t) => s + t.montant, 0), color: pm.couleur })).filter((x) => x.value > 0);
 
   const filteredAbonnes = abonnes.filter((a) => a.nom.toLowerCase().includes(query.toLowerCase()) && (espaceFilter === "tous" || a.espace === espaceFilter));
@@ -9155,7 +9228,9 @@ function AbonnementsAdminScreen() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard icon={CreditCard} value={fcfa(mrr)} label="Revenu mensuel récurrent" />
         <StatCard icon={Crown} value={actifs.length} label="Abonnés payants actifs" />
-        <StatCard icon={Sparkles} value="6,8 %" label="Passage Essentiel → Premium" />
+        {demo
+          ? <StatCard icon={TrendingUp} value="6,8 %" label="Passage Essentiel → Premium" />
+          : <StatCard icon={Receipt} value={payesCeMois} label="Paiements reçus ce mois-ci" />}
         <StatCard icon={AlertCircle} value={echecs} label="Paiements échoués" />
       </div>
 
@@ -9175,7 +9250,8 @@ function AbonnementsAdminScreen() {
         </div>
         <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
           <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Encaissements par moyen de paiement</h3>
-          <div style={{ height: 150 }}>
+          {parMoyen.length === 0 && <p className="py-12 text-center text-sm text-secondaire">Aucun paiement encaissé pour l’instant.</p>}
+          <div style={{ height: parMoyen.length ? 150 : 0 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={parMoyen} dataKey="value" nameKey="name" innerRadius={42} outerRadius={68} paddingAngle={2}>
@@ -9423,6 +9499,7 @@ function ProfileTierBadge() {
 
 function ProfileTierCard() {
   const api = usePlan();
+  const demo = useDemo();
   if (!api || api.isAdmin) return null;
   const premium = isPremiumPlan(api.plan);
   const premiumPlan = api.espacePlans.find((p) => isPremiumPlan(p));
@@ -9446,7 +9523,7 @@ function ProfileTierCard() {
         )}
       </div>
 
-      {premium && api.espace === "chercheur" && (
+      {premium && demo && api.espace === "chercheur" && (
         <div className="px-6 py-4 grid grid-cols-1 sm:grid-cols-[auto,1fr] gap-x-8 gap-y-3" style={{ borderBottom: `1px solid ${COLORS.border}` }}>
           <div>
             <p className="text-2xl font-semibold" style={{ color: COLORS.slate }}>48</p>
@@ -9466,7 +9543,7 @@ function ProfileTierCard() {
         <div className="px-6 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${COLORS.border}` }}>
           <TrendingUp size={18} color={COLORS.success} />
           <p className="text-sm" style={{ color: COLORS.slate }}>
-            {api.espace === "prestataire" ? "Votre profil s’affiche en priorité : 3,2 fois plus de vues que le mois dernier." : "Vos offres peuvent être sponsorisées et remonter en tête des résultats."}
+            {api.espace === "prestataire" ? (demo ? "Votre profil s’affiche en priorité : 3,2 fois plus de vues que le mois dernier." : "Votre profil s’affiche en priorité dans les recherches des entreprises.") : "Vos offres peuvent être sponsorisées et remonter en tête des résultats."}
           </p>
         </div>
       )}
@@ -9500,8 +9577,9 @@ function ProfileTierCard() {
 /* Niveaux affichés pour les autres utilisateurs (vus par les entreprises et l’admin) */
 const PREMIUM_CANDIDATS = new Set(["c1", "c3", "c8"]);
 
-function adminTier(nom, espace) {
-  const abonnement = ABONNES_ADMIN_INITIAL.find((a) => a.nom === nom && a.espace === espace && a.statut !== "Suspendu");
+/** Formule d’un compte vue par l’admin, d’après la liste des abonnés (celle du serveur pour un vrai admin). */
+function adminTier(nom, espace, abonnes = ABONNES_ADMIN_INITIAL) {
+  const abonnement = abonnes.find((a) => a.nom === nom && a.espace === espace && a.statut !== "Suspendu");
   // Les entreprises ont une formule unique (Entreprise) : abonnée ou sans formule.
   if (espace === "entreprise") return abonnement ? "Entreprise" : "Sans formule";
   return abonnement?.offre === "Premium" ? "Premium" : "Essentiel";
@@ -10383,6 +10461,7 @@ function SuiviRecruesScreen({ recrues, setRecrues, onSignal, actions = null }) {
 }
 
 function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues, placementsServeur = null, actions = null }) {
+  const modeDemo = useDemo();
   const placements = placementsServeur ?? [
     { id: "pl0", nom: "Absatou Diallo", entreprise: EMBAUCHE_CHERCHEUR.entreprise, poste: EMBAUCHE_CHERCHEUR.poste, jour: joursDepuis(EMBAUCHE_CHERCHEUR.dateIso), statut: "En période d’essai" },
     ...recrues.map((r) => ({ id: r.id, nom: r.nom, entreprise: "Senegal Construction SARL", poste: r.poste, jour: joursDepuis(r.dateIso), statut: r.statut })),
@@ -10394,7 +10473,9 @@ function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues, 
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Suivez les personnes placées via LIGGEEY et traitez les signalements des recrues et des employeurs.</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard icon={HeartHandshake} value={placements.length} label="Placements suivis" />
-        <StatCard icon={TrendingUp} value="87 %" label="Toujours en poste à 3 mois" />
+        {modeDemo
+          ? <StatCard icon={TrendingUp} value="87 %" label="Toujours en poste à 3 mois" />
+          : <StatCard icon={UserCheck} value={placements.filter((p) => p.statut === "Confirmé").length} label="Embauches confirmées" />}
         <StatCard icon={AlertCircle} value={placements.filter((p) => p.statut === "À risque").length} label="Placements à risque" />
         <StatCard icon={Flag} value={ouverts.length} label="Signalements ouverts" />
       </div>
@@ -10927,6 +11008,7 @@ function RegularisationScreen({ steps, setSteps }) {
    valider ou refuser passe par l’API et prévient le prestataire. */
 function RegularisationsAdminScreen({ steps, setSteps }) {
   const serveur = React.useContext(ServeurContext);
+  const modeDemo = estDemo(serveur);
   const [others, setOthers] = useStore("regul-autres", REGUL_DEMANDES_AUTRES);
   const [refusing, setRefusing] = useState(null);
   const [motif, setMotif] = useState("");
@@ -10966,8 +11048,13 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
         <StatCard icon={FileCheck2} value={demandes.length} label="Justificatifs à vérifier" />
-        <StatCard icon={BadgeCheck} value="38 %" label="Prestataires régularisés" />
-        <StatCard icon={Clock} value="41 h" label="Délai moyen de vérification" />
+        {modeDemo ? <>
+          <StatCard icon={BadgeCheck} value="38 %" label="Prestataires régularisés" />
+          <StatCard icon={Clock} value="41 h" label="Délai moyen de vérification" />
+        </> : <>
+          <StatCard icon={BadgeCheck} value={traitees.filter((o) => o.statut === "Validé").length} label="Justificatifs validés" />
+          <StatCard icon={AlertCircle} value={traitees.filter((o) => o.statut === "Refusé").length} label="Justificatifs refusés" />
+        </>}
       </div>
 
       <div className="flex flex-col gap-3 mb-6">
@@ -11884,6 +11971,13 @@ function MentoreDetail({ mentore, onBack }) {
   const sesNotes = notes[mentore.id] || [];
   const sesSeances = seances.filter((s) => s.mentoreId === mentore.id).sort(parDate);
   const serveur = React.useContext(ServeurContext);
+  const [signalement, setSignalement] = useState(null); // null : fermé
+  async function signaler() {
+    const r = await apiEnvoyerMessage(`Signalement concernant ${mentore.nom} (mentoré) :\n${signalement.trim()}`);
+    if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+    setSignalement(null);
+    notify("Signalement transmis à l’équipe LIGGEEY. Elle vous recontacte.");
+  }
   const majJeune = (patch) => {
     const avant = jeune;
     setJeunes((l) => l.map((j) => (j.id === mentore.id ? { ...j, ...patch } : j)));
@@ -11908,6 +12002,16 @@ function MentoreDetail({ mentore, onBack }) {
   return (
     <div className="space-y-6">
       <BoutonRetour onClick={onBack}>Retour aux mentorés</BoutonRetour>
+      {signalement !== null && (
+        <App.Carte titre="Signaler une situation" sousTitre="Votre message part à l’équipe LIGGEEY, qui vous recontacte.">
+          <label htmlFor="signal-mentore" className="sr-only">Décrivez la situation</label>
+          <textarea id="signal-mentore" rows={3} value={signalement} onChange={(e) => setSignalement(e.target.value)} placeholder="Décrivez ce qui vous inquiète…" className={FORM.zone()} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <App.Bouton petit disabled={!signalement.trim()} onClick={signaler}><Send size={15} aria-hidden="true" /> Envoyer</App.Bouton>
+            <App.Bouton petit variante="neutre" onClick={() => setSignalement(null)}>Annuler</App.Bouton>
+          </div>
+        </App.Carte>
+      )}
 
       <EnTeteFiche
         visuel={<AvatarListe nom={mentore.nom} taille="lg" />}
@@ -11923,7 +12027,7 @@ function MentoreDetail({ mentore, onBack }) {
           {jeune && <MetaOffre icone={Flag}>Étape {jeune.etape + 1} / {ETAPES_CAP.length}</MetaOffre>}
         </>}
         actions={
-          <App.Bouton variante="neutre" onClick={() => notify("Signalement transmis à l’équipe LIGGEEY. Elle vous recontacte rapidement.")}>
+          <App.Bouton variante="neutre" onClick={() => (estDemo(serveur) ? notify("Signalement transmis à l’équipe LIGGEEY. Elle vous recontacte rapidement.") : setSignalement(""))}>
             <AlertCircle size={16} aria-hidden="true" /> Signaler une situation
           </App.Bouton>
         }
@@ -12083,7 +12187,9 @@ function MentoresScreen({ initialId }) {
           ))}
         </div>
       ) : (
-        <ListeVide icone={Users2} titre="Aucun mentoré" texte="Aucun mentoré ne correspond à votre recherche." />
+        mentores.length === 0
+          ? <ListeVide icone={Users2} titre="Aucun mentoré pour l’instant" texte="L’équipe LIGGEEY vous attribue vos premiers mentorés une fois votre profil validé. Vous serez prévenu(e) dans vos messages." />
+          : <ListeVide icone={Users2} titre="Aucun mentoré" texte="Aucun mentoré ne correspond à votre recherche." />
       )}
 
       <PiedListe pagination={pagination} />
@@ -12564,6 +12670,19 @@ function quandSession(f) {
   return `${f.dateFr}${heures}`;
 }
 const libellePublics = (publics) => PUBLICS_SESSION.filter((p) => publics.includes(p.id)).map((p) => p.label).join(", ");
+
+/** Vrais comptes : nombre de sessions du catalogue où la personne est inscrite (null pendant le chargement). */
+function useInscriptionsCatalogue(type) {
+  const demo = useDemo();
+  const [n, setN] = useState(null);
+  useEffect(() => {
+    if (demo) return undefined;
+    let actif = true;
+    apiFormations().then((r) => { if (actif) setN(r.ok ? r.formations.filter((f) => f.type === type && f.inscrit && !f.passee).length : 0); });
+    return () => { actif = false; };
+  }, [demo, type]);
+  return n;
+}
 
 /* Création ou modification d’une session par l’admin (fenêtre). */
 function FormulaireSession({ initial = null, dateParDefaut = "", onEnregistre, onFermer }) {
