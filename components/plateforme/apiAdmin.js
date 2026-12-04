@@ -260,3 +260,27 @@ export const apiMentors = () => appeler('/api/mentors');
 
 /** Profil public du mentor connecté : { bio, competences, langues, formats } → { ok, mentorMoi } */
 export const apiProfilMentor = (profil) => appeler('/api/espace/cap', { method: 'PATCH', corps: { profil } });
+
+/* ---------- Catalogue : formations et ateliers ---------- */
+
+/** Sessions proposées à l’espace connecté. → { ok, formations } */
+export const apiFormations = () => appeler('/api/formations');
+
+/** Inscription (inscrire = true) ou désinscription. → { ok, formation } ou { ok: false, erreur, raison } */
+export const apiInscriptionFormation = (id, inscrire) =>
+  appeler(`/api/formations/${encodeURIComponent(id)}/inscription`, { method: inscrire ? 'POST' : 'DELETE', corps: {} });
+
+/** Catalogue de l’admin. → { ok, formations } */
+export const apiFormationsAdmin = () => appeler('/api/admin/formations');
+
+/** Session et inscrits. → { ok, formation, inscrits } */
+export const apiFormationAdmin = (id) => appeler(element('formations', id));
+
+/** Création. → { ok, formation } ou { ok: false, erreur, erreurs } */
+export const apiCreerFormation = (session) => appeler('/api/admin/formations', { method: 'POST', corps: { session } });
+
+/** Modification (champs envoyés seulement). → { ok, formation } */
+export const apiModifierFormation = (id, session) => appeler(element('formations', id), { method: 'PATCH', corps: { session } });
+
+/** Suppression (sans inscrit). → { ok } */
+export const apiSupprimerFormation = (id) => appeler(element('formations', id), { method: 'DELETE' });

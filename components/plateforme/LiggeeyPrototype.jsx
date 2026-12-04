@@ -133,7 +133,8 @@ import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, ap
   apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
   apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor,
   apiAbonnement, apiResilier, apiPayer, apiPaiement, apiAbonnementsAdmin, apiModifierAbonne, apiModifierTransaction, apiEnregistrerFormules,
-  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin, apiStatistiques, apiChangerMotDePasse, apiReinitialiserMotDePasse, apiMentors, apiProfilMentor } from "./apiAdmin";
+  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin, apiStatistiques, apiChangerMotDePasse, apiReinitialiserMotDePasse, apiMentors, apiProfilMentor,
+  apiFormations, apiInscriptionFormation, apiFormationsAdmin, apiFormationAdmin, apiCreerFormation, apiModifierFormation, apiSupprimerFormation } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
   PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
@@ -1732,6 +1733,8 @@ const STATUT_TONS = {
   "En pause": "alerte",
   "Complète": "neutre",
   "Brouillon": "neutre",
+  "Publiée": "succes",
+  "Passée": "neutre",
   "Expirée": "neutre",
   "Inactif": "neutre",
   "Annulée": "danger",
@@ -7871,6 +7874,7 @@ function ArchivesTab() {
 
 const EVENT_TYPE_COLORS = {
   Formation: { bg: COLORS.infoSoft, color: COLORS.info },
+  Atelier: { bg: COLORS.orangeSoft, color: COLORS.orangeStrong },
   Mission: { bg: COLORS.orangeSoft, color: COLORS.orangeStrong },
   "Date limite": { bg: COLORS.dangerSoft, color: COLORS.danger },
   Événement: { bg: COLORS.successSoft, color: COLORS.success },
@@ -7973,12 +7977,42 @@ function EventForm({ defaultDate, onSave, onCancel }) {
   );
 }
 
+/** Session du catalogue vue dans le planning (vrais comptes). */
+const evenementSession = (s) => ({
+  id: s.id,
+  titre: s.titre,
+  type: s.type === "atelier" ? "Atelier" : "Formation",
+  debut: s.date,
+  fin: s.date,
+  meta: s.statut === "Brouillon" ? "Brouillon, pas encore publiée" : `${s.inscrits} / ${s.places} inscrits`,
+});
+
 function PlanningScreen() {
+  const demo = useDemo();
   const [view, setView] = useState("Mois");
-  const [cursor, setCursor] = useState(new Date(DEMO_TODAY.getFullYear(), DEMO_TODAY.getMonth(), 1));
+  const [cursor, setCursor] = useState(() => { const d = demoNow(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [selected, setSelected] = useState(demoNow());
-  const [events, setEvents] = useState(PLANNING_EVENTS_INITIAL);
+  const [events, setEvents] = useState(demo ? PLANNING_EVENTS_INITIAL : []);
   const [formOpen, setFormOpen] = useState(false);
+
+  // Vrais comptes : le planning montre les formations et ateliers du catalogue (hors sessions annulées).
+  useEffect(() => {
+    if (demo) return undefined;
+    let actif = true;
+    apiFormationsAdmin().then((r) => {
+      if (!actif) return;
+      if (r.ok) setEvents(r.formations.filter((s) => s.statut !== "Annulée").map(evenementSession));
+      else notify(r.erreur || "Chargement du planning impossible pour le moment.", "info");
+    });
+    return () => { actif = false; };
+  }, [demo]);
+  function ajoute(ev) {
+    setEvents((list) => [...list, ev]);
+    setFormOpen(false);
+    const d = parseIso(ev.debut);
+    setSelected(d);
+    setCursor(new Date(d.getFullYear(), d.getMonth(), 1));
+  }
 
   function move(dir) {
     if (view === "Mois") {
@@ -8021,10 +8055,10 @@ function PlanningScreen() {
     <div>
       <div className="flex items-start justify-between gap-4 mb-1 flex-wrap">
         <div>
-          <p className="text-sm" style={{ color: COLORS.slateLight }}>Gérez le calendrier des formations, événements et activités de la plateforme LIGGEEY.</p>
+          <p className="text-sm" style={{ color: COLORS.slateLight }}>{demo ? "Gérez le calendrier des formations, événements et activités de la plateforme LIGGEEY." : "Les formations et ateliers du catalogue, à leur date. Une nouvelle session s’ajoute au catalogue et au planning."}</p>
         </div>
         <button type="button" onClick={() => setFormOpen(true)} className="flex items-center gap-1.5 rounded px-4 py-2.5 text-sm font-semibold text-sur-marque shrink-0" style={{ background: COLORS.orange }}>
-          <Plus size={15} /> Ajouter un événement
+          <Plus size={15} /> {demo ? "Ajouter un événement" : "Nouvelle session"}
         </button>
       </div>
 
@@ -8070,8 +8104,8 @@ function PlanningScreen() {
             <div className="p-5">
               {dayEvents.length === 0 ? (
                 <div className="text-center py-10">
-                  <p className="text-sm font-semibold" style={{ color: COLORS.slate }}>Aucun événement ce jour-là</p>
-                  <button type="button" onClick={() => setFormOpen(true)} className="mt-3 text-sm font-semibold" style={{ color: COLORS.orangeText }}>Planifier un événement</button>
+                  <p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{demo ? "Aucun événement ce jour-là" : "Aucune session ce jour-là"}</p>
+                  <button type="button" onClick={() => setFormOpen(true)} className="mt-3 text-sm font-semibold" style={{ color: COLORS.orangeText }}>{demo ? "Planifier un événement" : "Créer une session ce jour-là"}</button>
                 </div>
               ) : dayEvents.map((e) => (
                 <div key={e.id} className="rounded p-4 mb-3" style={{ background: EVENT_TYPE_COLORS[e.type].bg }}>
@@ -8102,17 +8136,23 @@ function PlanningScreen() {
         </div>
       </div>
 
-      {formOpen && (
+      {formOpen && demo && (
         <EventForm
           defaultDate={selKey}
           onCancel={() => setFormOpen(false)}
           onSave={(ev) => {
-            setEvents((list) => [...list, ev]);
-            setFormOpen(false);
-            const d = parseIso(ev.debut);
-            setSelected(d);
-            setCursor(new Date(d.getFullYear(), d.getMonth(), 1));
+            ajoute(ev);
             notify(`« ${ev.titre} » ajouté au planning.`);
+          }}
+        />
+      )}
+      {formOpen && !demo && (
+        <FormulaireSession
+          dateParDefaut={selKey >= isoDuJour() ? selKey : ""}
+          onFermer={() => setFormOpen(false)}
+          onEnregistre={(s) => {
+            ajoute(evenementSession(s));
+            notify(s.statut === "Brouillon" ? "Session enregistrée en brouillon." : "Session publiée : elle apparaît dans le catalogue.");
           }}
         />
       )}
@@ -8125,7 +8165,7 @@ function PlanningScreen() {
 /* Notifications de l’admin. Données de démo : NOTIFICATIONS_INITIAL (lib/fixtures/messagerie.mjs).
    Avec le serveur (étape 3), elles sont lues par l’API : données de test, plus les vraies
    (nouvelle inscription, offre à vérifier). « Gérer » et « Tout marquer comme lu » sont enregistrés. */
-const ICONES_NOTIFICATION = { UserPlus, AlertCircle, CheckCircle2, Briefcase, Building2, Compass, Heart, FileText };
+const ICONES_NOTIFICATION = { UserPlus, AlertCircle, CheckCircle2, Briefcase, Building2, Compass, Heart, FileText, GraduationCap };
 
 /** Moment d’une notification : texte fixe (données de démo) ou calculé depuis sa date. */
 function tempsNotification(n) {
@@ -12500,6 +12540,554 @@ function CapMetierAdminScreen() {
 }
 
 /* =====================================================================
+   CATALOGUE : FORMATIONS ET ATELIERS (vrais comptes, décembre 2026)
+   - l’admin crée les sessions (FormulaireSession), les publie, voit les inscrits (CatalogueAdminScreen) ;
+   - le planning de l’admin les affiche (PlanningScreen, mode réel) ;
+   - chercheurs, prestataires (formations) et jeunes de Cap Métier (ateliers) s’y inscrivent (CatalogueScreen).
+   Les personnages de test et Storybook gardent les écrans de démonstration.
+   ===================================================================== */
+
+const PUBLICS_SESSION = [
+  { id: "chercheur", label: "Chercheurs d’emploi" },
+  { id: "prestataire", label: "Prestataires" },
+  { id: "jeune", label: "Cap Métier" },
+];
+const SESSION_VIDE = {
+  type: "formation", titre: "", theme: "", description: "", publics: ["chercheur"], acces: "essentiel", format: "Présentiel",
+  lieu: "", organisme: "", date: "", heureDebut: "", heureFin: "", duree: "", places: "20",
+};
+const HEURE_SESSION = /^([01]?\d|2[0-3])( h( [0-5]\d)?)?$/;
+
+/** Date et heures d’une session : « 12 janvier 2027 · 9 h – 12 h ». */
+function quandSession(f) {
+  const heures = f.heureDebut ? ` · ${f.heureDebut}${f.heureFin ? ` – ${f.heureFin}` : ""}` : "";
+  return `${f.dateFr}${heures}`;
+}
+const libellePublics = (publics) => PUBLICS_SESSION.filter((p) => publics.includes(p.id)).map((p) => p.label).join(", ");
+
+/* Création ou modification d’une session par l’admin (fenêtre). */
+function FormulaireSession({ initial = null, dateParDefaut = "", onEnregistre, onFermer }) {
+  const [envoi, setEnvoi] = useState(false);
+  const [erreursServeur, setErreursServeur] = useState({});
+  const [erreurServeur, setErreurServeur] = useState("");
+  const depart = initial
+    ? { ...SESSION_VIDE, ...initial, places: String(initial.places) }
+    : { ...SESSION_VIDE, date: dateParDefaut };
+  const f = useFormulaire(depart, (v) => ({
+    titre: v.titre.trim().length < 3 && "Indiquez le titre.",
+    publics: !v.publics.length && "Choisissez au moins un public.",
+    lieu: !v.lieu.trim() && (v.format === "En ligne" ? "Indiquez le lien ou la plateforme de la séance." : "Indiquez le lieu."),
+    date: !v.date && "Indiquez la date.",
+    heureDebut: v.heureDebut && !HEURE_SESSION.test(v.heureDebut.trim()) && "Ex. : 9 h 30",
+    heureFin: v.heureFin && !HEURE_SESSION.test(v.heureFin.trim()) && "Ex. : 12 h",
+    places: !(Number.isInteger(Number(v.places)) && Number(v.places) >= 1 && Number(v.places) <= 1000) && "Entre 1 et 1 000 places.",
+  }));
+  const { v, attrs } = f;
+  const err = (k) => f.err(k) || erreursServeur[k] || null;
+  const basculerPublic = (id) => f.set("publics", v.publics.includes(id) ? v.publics.filter((x) => x !== id) : [...v.publics, id]);
+  const choisirType = (type) => f.setV((s) => ({ ...s, type, publics: type === "atelier" ? ["jeune"] : s.publics.filter((p) => p !== "jeune").length ? s.publics.filter((p) => p !== "jeune") : ["chercheur"] }));
+  const pourAbonnes = v.publics.some((p) => p !== "jeune");
+
+  const envoyer = (statut) => f.soumettre(async (val) => {
+    setEnvoi(true);
+    setErreursServeur({});
+    setErreurServeur("");
+    const session = { ...val, titre: val.titre.trim(), lieu: val.lieu.trim(), heureDebut: val.heureDebut.trim(), heureFin: val.heureFin.trim(), places: Number(val.places), ...(statut ? { statut } : {}) };
+    delete session.id; delete session.inscrits; delete session.restantes; delete session.inscrit; delete session.passee; delete session.dateFr;
+    if (session.statut === "Complète") delete session.statut;
+    const r = initial ? await apiModifierFormation(initial.id, session) : await apiCreerFormation(session);
+    setEnvoi(false);
+    if (!r.ok) {
+      setErreursServeur(r.erreurs || {});
+      setErreurServeur(r.erreurs ? "" : r.erreur || "Enregistrement impossible pour le moment.");
+      return;
+    }
+    onEnregistre(r.formation);
+  });
+
+  return (
+    <ModalFrame onClose={onFermer} labelledBy="session-titre" maxWidth="max-w-2xl">
+      <form onSubmit={envoyer(initial ? null : "Publiée")} noValidate className="p-6">
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 id="session-titre" className="text-lg font-semibold text-principal">{initial ? "Modifier la session" : "Nouvelle session"}</h2>
+            <p className="mt-0.5 text-sm text-discret">Les champs marqués d’un * sont obligatoires.</p>
+          </div>
+          <App.BoutonIcone icone={X} label="Fermer" onClick={onFermer} />
+        </div>
+        <div className="mb-5">
+          <App.Segments
+            label="Type de session"
+            actif={v.type}
+            onChange={choisirType}
+            options={[{ id: "formation", label: "Formation" }, { id: "atelier", label: "Atelier Cap Métier" }]}
+          />
+        </div>
+        <div className={FORM.grille}>
+          <Champ id="se-titre" label="Titre" requis erreur={err("titre")} large>
+            <input {...attrs("se-titre", "titre", { requis: true })} maxLength={120} placeholder={v.type === "atelier" ? "Ex. : Découvrir la couture" : "Ex. : Excel pour la gestion"} className={FORM.champ(err("titre"))} />
+          </Champ>
+          <Champ id="se-theme" label="Thème" aide="Ex. : Informatique, BTP, Couture">
+            <input {...attrs("se-theme", "theme", { aide: true })} maxLength={80} className={FORM.champ()} />
+          </Champ>
+          <Champ id="se-organisme" label="Intervenant ou organisme" aide="Qui anime la session">
+            <input {...attrs("se-organisme", "organisme", { aide: true })} maxLength={120} className={FORM.champ()} />
+          </Champ>
+          <Champ id="se-description" label="Description" aide="Ce que les participants vont apprendre, prérequis, matériel à apporter." large>
+            <textarea {...attrs("se-description", "description", { aide: true })} rows={4} maxLength={3000} className={FORM.zone()} />
+          </Champ>
+          {v.type === "formation" && (
+            <fieldset className="sm:col-span-2">
+              <legend className={AUTH.libelle}>Public <span aria-hidden="true" className="text-marque">*</span></legend>
+              <div className="flex flex-wrap gap-2">
+                {PUBLICS_SESSION.filter((p) => p.id !== "jeune").map((p) => (
+                  <button key={p.id} type="button" aria-pressed={v.publics.includes(p.id)} onClick={() => basculerPublic(p.id)} className={FORM.pastille(v.publics.includes(p.id))}>{p.label}</button>
+                ))}
+              </div>
+              {err("publics") && <p className={AUTH.aide(true)}>{err("publics")}</p>}
+            </fieldset>
+          )}
+          {pourAbonnes && (
+            <Champ id="se-acces" label="Accès">
+              <ListeChamp {...attrs("se-acces", "acces")}>
+                <option value="essentiel">Ouverte à tous les inscrits</option>
+                <option value="premium">Réservée à la formule Premium</option>
+              </ListeChamp>
+            </Champ>
+          )}
+          <Champ id="se-format" label="Format">
+            <ListeChamp {...attrs("se-format", "format")}>
+              <option>Présentiel</option>
+              <option>En ligne</option>
+            </ListeChamp>
+          </Champ>
+          <Champ id="se-lieu" label={v.format === "En ligne" ? "Lien ou plateforme" : "Lieu"} requis erreur={err("lieu")} large>
+            <input {...attrs("se-lieu", "lieu", { requis: true })} maxLength={160} placeholder={v.format === "En ligne" ? "Ex. : Google Meet, le lien est envoyé la veille" : `Ex. : ${site.bureau.nom}, ${site.bureau.adresse}`} className={FORM.champ(err("lieu"))} />
+          </Champ>
+          <Champ id="se-date" label="Date" requis erreur={err("date")}>
+            <input {...attrs("se-date", "date", { requis: true })} type="date" min={initial ? undefined : isoDuJour()} className={FORM.champ(err("date"))} />
+          </Champ>
+          <Champ id="se-places" label="Nombre de places" requis erreur={err("places")}>
+            <input {...attrs("se-places", "places", { requis: true })} type="number" min={1} max={1000} inputMode="numeric" className={FORM.champ(err("places"))} />
+          </Champ>
+          <Champ id="se-debut" label="Heure de début" erreur={err("heureDebut")} aide="Ex. : 9 h 30">
+            <input {...attrs("se-debut", "heureDebut", { aide: true })} maxLength={10} className={FORM.champ(err("heureDebut"))} />
+          </Champ>
+          <Champ id="se-fin" label="Heure de fin" erreur={err("heureFin")} aide="Ex. : 12 h">
+            <input {...attrs("se-fin", "heureFin", { aide: true })} maxLength={10} className={FORM.champ(err("heureFin"))} />
+          </Champ>
+          <Champ id="se-duree" label="Durée totale" aide="Si la formation dure plusieurs jours. Ex. : 3 jours" large>
+            <input {...attrs("se-duree", "duree", { aide: true })} maxLength={40} className={FORM.champ()} />
+          </Champ>
+        </div>
+        <AlerteFormulaire visible={f.essai && f.invalide} />
+        {erreurServeur && <p role="alert" className="mt-5 text-sm text-statut-danger">{erreurServeur}</p>}
+        <div className={FORM.actions}>
+          <App.Bouton variante="neutre" onClick={onFermer} disabled={envoi}>Annuler</App.Bouton>
+          {!initial && <App.Bouton variante="doux" onClick={envoyer("Brouillon")} disabled={envoi}>Enregistrer en brouillon</App.Bouton>}
+          <App.Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : initial ? "Enregistrer" : "Publier"}</App.Bouton>
+        </div>
+      </form>
+    </ModalFrame>
+  );
+}
+
+/* Fiche d’une session pour l’admin : informations, inscrits, actions. */
+function SessionAdminDetail({ id, onRetour, onMaj, onSupprimee }) {
+  const [detail, setDetail] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [edition, setEdition] = useState(false);
+  const [confirmer, setConfirmer] = useState(null); // annuler | supprimer
+
+  useEffect(() => {
+    let actif = true;
+    apiFormationAdmin(id).then((r) => {
+      if (!actif) return;
+      if (r.ok) setDetail({ formation: r.formation, inscrits: r.inscrits });
+      else setErreur(r.erreur || "Chargement impossible pour le moment.");
+    });
+    return () => { actif = false; };
+  }, [id]);
+
+  if (!detail) {
+    return (
+      <div className="space-y-4">
+        <BoutonRetour onClick={onRetour}>Retour au catalogue</BoutonRetour>
+        <p className="text-sm text-secondaire" role="status">{erreur || "Chargement…"}</p>
+      </div>
+    );
+  }
+  const { formation: s, inscrits } = detail;
+  const maj = (formation) => { setDetail((d) => ({ ...d, formation })); onMaj(formation); };
+  async function changerStatut(statut, message) {
+    const r = await apiModifierFormation(s.id, { statut });
+    if (!r.ok) { notify(r.erreur || "Modification impossible pour le moment.", "info"); return; }
+    maj(r.formation);
+    setConfirmer(null);
+    notify(message);
+  }
+  async function supprimer() {
+    const r = await apiSupprimerFormation(s.id);
+    if (!r.ok) { notify(r.erreur || "Suppression impossible pour le moment.", "info"); return; }
+    notify("Session supprimée.");
+    onSupprimee(s.id);
+  }
+
+  return (
+    <div className="space-y-6">
+      <BoutonRetour onClick={onRetour}>Retour au catalogue</BoutonRetour>
+      <EnTeteFiche
+        visuel={<App.PastilleIcone icone={s.type === "atelier" ? Compass : GraduationCap} taille="lg" />}
+        badges={<>
+          <StatusBadge status={s.statut} />
+          {s.acces === "premium" && <App.Badge ton="neutre" taille="moyen"><Crown size={13} aria-hidden="true" /> Premium</App.Badge>}
+        </>}
+        titre={s.titre}
+        sousTitre={[s.type === "atelier" ? "Atelier Cap Métier" : "Formation", s.theme].filter(Boolean).join(" · ")}
+        meta={<>
+          <MetaOffre icone={CalendarDays}>{quandSession(s)}</MetaOffre>
+          <MetaOffre icone={MapPin}>{s.format === "En ligne" ? `En ligne · ${s.lieu}` : s.lieu}</MetaOffre>
+          <MetaOffre icone={Users2}>{s.inscrits} / {s.places} inscrits</MetaOffre>
+        </>}
+        actions={<App.Bouton variante="neutre" onClick={() => setEdition(true)}><Pencil size={15} aria-hidden="true" /> Modifier</App.Bouton>}
+      />
+      <MiseEnPageFiche
+        principal={<>
+          <App.Carte titre="Description">
+            <p className="whitespace-pre-line text-[15px] leading-[1.7] text-secondaire">{s.description || "Pas de description."}</p>
+          </App.Carte>
+          <App.Carte
+            titre={`Inscrits (${inscrits.length})`}
+            actions={inscrits.length > 0 && (
+              <App.MenuExport
+                titre={`Inscrits · ${s.titre}`}
+                sousTitre={quandSession(s)}
+                lignes={inscrits}
+                colonnes={[
+                  { titre: "Nom", valeur: (i) => i.nom },
+                  { titre: "Profil", valeur: (i) => i.profil },
+                  { titre: "Téléphone", valeur: (i) => i.telephone },
+                  { titre: "E-mail", valeur: (i) => i.email },
+                  { titre: "Inscrit le", valeur: (i) => i.le },
+                ]}
+                onTermine={(nom) => notify(`${nom} téléchargé.`)}
+                onErreur={() => notify("Export impossible pour le moment.", "info")}
+              />
+            )}
+          >
+            <App.Tableau
+              legende="Inscrits à la session"
+              lignes={inscrits}
+              vide="Personne n’est encore inscrit."
+              colonnes={[
+                { cle: "nom", titre: "Nom", rendu: (i) => <IdentityCell nom={i.nom} sub={i.profil} /> },
+                { cle: "telephone", titre: "Téléphone" },
+                { cle: "email", titre: "E-mail", masqueMobile: true },
+                { cle: "le", titre: "Inscrit le", masqueMobile: true },
+              ]}
+            />
+          </App.Carte>
+        </>}
+        cote={<>
+          <ApercuFiche
+            titre="Informations"
+            items={[
+              { icone: Users2, libelle: "Public", valeur: libellePublics(s.publics) },
+              { icone: Crown, libelle: "Accès", valeur: s.publics.every((p) => p === "jeune") ? "Gratuit (Cap Métier)" : s.acces === "premium" ? "Formule Premium" : "Tous les inscrits" },
+              { icone: Building2, libelle: "Intervenant", valeur: s.organisme || "—" },
+              { icone: Clock, libelle: "Durée", valeur: s.duree || "—" },
+              { icone: Users2, libelle: "Places restantes", valeur: s.restantes },
+            ]}
+          />
+          <App.Carte titre="Actions">
+            <div className="flex flex-col gap-3">
+              {s.statut === "Brouillon" && <App.Bouton onClick={() => changerStatut("Publiée", "Session publiée : elle est visible par son public.")}>Publier</App.Bouton>}
+              {(s.statut === "Publiée" || s.statut === "Complète") && <App.Bouton variante="neutre" onClick={() => changerStatut("Brouillon", "Session retirée du catalogue.")}>Retirer du catalogue</App.Bouton>}
+              {s.statut === "Annulée" && <App.Bouton variante="neutre" onClick={() => changerStatut("Publiée", "Session publiée à nouveau.")}>Publier à nouveau</App.Bouton>}
+              {s.statut !== "Annulée" && (confirmer === "annuler" ? (
+                <div className="rounded-md border border-base p-3 text-sm">
+                  <p className="text-principal">Annuler la session ? {s.inscrits > 0 ? `Les ${s.inscrits} inscrits seront prévenus dans leurs messages.` : ""}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <App.Bouton petit variante="neutre" onClick={() => setConfirmer(null)}>Non</App.Bouton>
+                    <BoutonDanger className="min-h-[36px] px-4 text-sm" onClick={() => changerStatut("Annulée", "Session annulée.")}>Oui, annuler</BoutonDanger>
+                  </div>
+                </div>
+              ) : (
+                <App.Bouton variante="neutre" onClick={() => setConfirmer("annuler")}>Annuler la session</App.Bouton>
+              ))}
+              {s.inscrits === 0 && (confirmer === "supprimer" ? (
+                <div className="rounded-md border border-base p-3 text-sm">
+                  <p className="text-principal">Supprimer définitivement cette session ?</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <App.Bouton petit variante="neutre" onClick={() => setConfirmer(null)}>Non</App.Bouton>
+                    <BoutonDanger className="min-h-[36px] px-4 text-sm" onClick={supprimer}>Supprimer</BoutonDanger>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmer("supprimer")} className="min-h-[44px] text-sm font-semibold text-statut-danger">Supprimer</button>
+              ))}
+            </div>
+          </App.Carte>
+        </>}
+      />
+      {edition && (
+        <FormulaireSession
+          initial={s}
+          onFermer={() => setEdition(false)}
+          onEnregistre={(formation) => { maj(formation); setEdition(false); notify("Session enregistrée."); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* Catalogue de l’admin : toutes les sessions, filtres, création. */
+function CatalogueAdminScreen() {
+  const [sessions, setSessions] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [filtre, setFiltre] = useState("avenir");
+  const [query, setQuery] = useState("");
+  const [ouverte, setOuverte] = useState(null);
+  const [creation, setCreation] = useState(false);
+
+  useEffect(() => {
+    let actif = true;
+    apiFormationsAdmin().then((r) => {
+      if (!actif) return;
+      if (r.ok) setSessions(r.formations);
+      else setErreur(r.erreur || "Chargement impossible pour le moment.");
+    });
+    return () => { actif = false; };
+  }, []);
+
+  const remplacer = (f) => setSessions((l) => (l.some((x) => x.id === f.id) ? l.map((x) => (x.id === f.id ? f : x)) : [...l, f].sort((a, b) => a.date.localeCompare(b.date))));
+
+  if (ouverte) {
+    return (
+      <SessionAdminDetail
+        id={ouverte}
+        onRetour={() => setOuverte(null)}
+        onMaj={remplacer}
+        onSupprimee={(id) => { setSessions((l) => l.filter((x) => x.id !== id)); setOuverte(null); }}
+      />
+    );
+  }
+
+  const liste = sessions || [];
+  const FILTRES = {
+    avenir: (s) => !s.passee && s.statut !== "Brouillon" && s.statut !== "Annulée",
+    brouillons: (s) => s.statut === "Brouillon",
+    passees: (s) => s.passee && s.statut !== "Annulée",
+    annulees: (s) => s.statut === "Annulée",
+    toutes: () => true,
+  };
+  const n = (k) => liste.filter(FILTRES[k]).length;
+  const q = sansAccents(query.trim());
+  const visibles = liste.filter(FILTRES[filtre]).filter((s) => !q || sansAccents([s.titre, s.theme, s.organisme, s.lieu].join(" ")).includes(q));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="max-w-2xl text-sm text-secondaire">Formations pour les chercheurs d’emploi et les prestataires, ateliers découverte pour Cap Métier. Une session publiée est visible par son public, qui peut s’y inscrire.</p>
+        <App.Bouton onClick={() => setCreation(true)}><Plus size={16} aria-hidden="true" /> Nouvelle session</App.Bouton>
+      </div>
+
+      {sessions === null ? (
+        <App.Carte><p className="py-8 text-center text-sm text-secondaire" role="status">{erreur || "Chargement…"}</p></App.Carte>
+      ) : liste.length === 0 ? (
+        <div className="rounded-lg border border-base bg-surface">
+          <App.EtatVide
+            icone={GraduationCap}
+            titre="Aucune session pour l’instant"
+            texte="Créez la première formation ou le premier atelier : il apparaîtra dans l’espace de son public et dans le planning."
+            action={<App.Bouton petit onClick={() => setCreation(true)}>Créer une session</App.Bouton>}
+          />
+        </div>
+      ) : (
+        <>
+          <BarreFiltres label="Rechercher et filtrer les sessions">
+            <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder="Titre, thème, lieu…" label="Rechercher une session" className="w-full lg:flex-1" />
+          </BarreFiltres>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <App.Segments
+              label="Filtrer les sessions"
+              actif={filtre}
+              onChange={setFiltre}
+              options={[
+                { id: "avenir", label: `À venir (${n("avenir")})` },
+                { id: "brouillons", label: `Brouillons (${n("brouillons")})` },
+                { id: "passees", label: `Passées (${n("passees")})` },
+                { id: "annulees", label: `Annulées (${n("annulees")})` },
+                { id: "toutes", label: `Toutes (${n("toutes")})` },
+              ]}
+            />
+            <CompteResultats n={visibles.length} nom="session" feminin />
+          </div>
+          <App.Carte>
+            <App.Tableau
+              legende="Sessions du catalogue"
+              lignes={visibles}
+              onLigne={(s) => setOuverte(s.id)}
+              vide="Aucune session dans cette catégorie."
+              colonnes={[
+                { cle: "titre", titre: "Session", rendu: (s) => <App.CelluleIdentite visuel={<App.PastilleIcone icone={s.type === "atelier" ? Compass : GraduationCap} taille="sm" />} titre={s.titre} sousTitre={[s.type === "atelier" ? "Atelier Cap Métier" : "Formation", s.theme].filter(Boolean).join(" · ")} /> },
+                { cle: "date", titre: "Date", rendu: (s) => quandSession(s) },
+                { cle: "publics", titre: "Public", masqueMobile: true, rendu: (s) => libellePublics(s.publics) },
+                { cle: "inscrits", titre: "Inscrits", rendu: (s) => `${s.inscrits} / ${s.places}` },
+                { cle: "statut", titre: "Statut", rendu: (s) => <StatusBadge status={s.passee && s.statut !== "Annulée" && s.statut !== "Brouillon" ? "Passée" : s.statut} /> },
+              ]}
+            />
+          </App.Carte>
+        </>
+      )}
+
+      {creation && (
+        <FormulaireSession
+          onFermer={() => setCreation(false)}
+          onEnregistre={(f) => { remplacer(f); setCreation(false); notify(f.statut === "Brouillon" ? "Session enregistrée en brouillon." : "Session publiée."); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* Carte d’une session dans l’espace d’un chercheur, d’un prestataire ou d’un jeune. */
+function CarteSession({ s, onBasculer, envoi, bloquee }) {
+  const d = new Date(`${s.date}T12:00:00`);
+  const fermee = s.passee || s.statut === "Annulée" || (s.statut === "Complète" && !s.inscrit);
+  return (
+    <article className="flex flex-col gap-4 rounded-lg border border-base bg-surface p-5 sm:flex-row">
+      <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-lg bg-marque-doux text-marque-fort" aria-hidden="true">
+        <span className="text-xl font-semibold leading-none">{d.getDate()}</span>
+        <span className="mt-1 text-xs font-semibold">{MOIS_LONGS[d.getMonth()]}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-base font-semibold text-principal">{s.titre}</h3>
+          {s.acces === "premium" && s.publics.some((p) => p !== "jeune") && <App.Badge ton="neutre" taille="petit"><Crown size={12} aria-hidden="true" /> Premium</App.Badge>}
+          {s.inscrit && <App.Badge ton="succes" point taille="petit">Inscrit</App.Badge>}
+          {s.statut === "Annulée" && <App.Badge ton="danger" taille="petit">Annulée</App.Badge>}
+          {s.statut === "Complète" && !s.inscrit && <App.Badge ton="neutre" taille="petit">Complète</App.Badge>}
+        </div>
+        {(s.theme || s.organisme) && <p className="mt-0.5 text-sm text-secondaire">{[s.theme, s.organisme].filter(Boolean).join(" · ")}</p>}
+        {s.description && <p className="mt-2 line-clamp-3 text-sm leading-[1.6] text-secondaire">{s.description}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <MetaOffre icone={CalendarDays}>{quandSession(s)}</MetaOffre>
+          <MetaOffre icone={MapPin}>{s.format === "En ligne" ? `En ligne · ${s.lieu}` : s.lieu}</MetaOffre>
+          {s.duree && <MetaOffre icone={Clock}>{s.duree}</MetaOffre>}
+          {!s.passee && s.statut !== "Annulée" && <MetaOffre icone={Users2}>{s.restantes > 0 ? `${s.restantes} place${s.restantes > 1 ? "s" : ""} restante${s.restantes > 1 ? "s" : ""}` : "Complet"}</MetaOffre>}
+        </div>
+      </div>
+      {!fermee && (
+        <div className="flex shrink-0 items-end justify-end sm:items-center">
+          <App.Bouton petit variante={s.inscrit ? "neutre" : "principal"} disabled={envoi} onClick={() => onBasculer(s)}>
+            {s.inscrit ? "Me désinscrire" : bloquee ? <><Lock size={14} aria-hidden="true" /> M’inscrire</> : "M’inscrire"}
+          </App.Bouton>
+        </div>
+      )}
+    </article>
+  );
+}
+
+/* Formations (chercheur, prestataire) ou ateliers (Cap Métier) d’un vrai compte. */
+function CatalogueScreen({ type = "formation" }) {
+  const serveur = React.useContext(ServeurContext);
+  const planApi = usePlan();
+  const atelier = type === "atelier";
+  const [sessions, setSessions] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [vue, setVue] = useState("avenir");
+  const [query, setQuery] = useState("");
+  const [envoi, setEnvoi] = useState(null);
+  const { moi } = useJeuneConnecte();
+  const mineur = atelier && moi && estMineur(moi);
+
+  useEffect(() => {
+    let actif = true;
+    apiFormations().then((r) => {
+      if (!actif) return;
+      if (r.ok) setSessions(r.formations.filter((f) => f.type === type));
+      else setErreur(r.erreur || "Chargement impossible pour le moment.");
+    });
+    return () => { actif = false; };
+  }, [type]);
+
+  const premiumRequis = (s) => s.acces === "premium" && serveur?.compte?.profil !== "jeune" && planApi && !planApi.can("formationsPremium");
+  async function basculer(s) {
+    if (!s.inscrit && premiumRequis(s)) { planApi.requestUpgrade("formationsPremium"); return; }
+    setEnvoi(s.id);
+    const r = await apiInscriptionFormation(s.id, !s.inscrit);
+    setEnvoi(null);
+    if (!r.ok) {
+      if (r.raison && planApi) planApi.requestUpgrade(r.raison);
+      else notify(r.erreur || "Action impossible pour le moment.", "info");
+      return;
+    }
+    setSessions((l) => l.map((x) => (x.id === s.id ? r.formation : x)));
+    if (s.inscrit) notify("Inscription annulée.", "info");
+    else notify(mineur ? "Inscription enregistrée. L’équipe LIGGEEY prévient votre parent ou tuteur." : "Inscription enregistrée. Vous recevrez les détails dans vos messages si quelque chose change.");
+  }
+
+  const liste = sessions || [];
+  const mes = liste.filter((s) => s.inscrit);
+  const avenir = liste.filter((s) => !s.passee && s.statut !== "Annulée");
+  const base = vue === "mes" ? mes : avenir;
+  const q = sansAccents(query.trim());
+  const visibles = base.filter((s) => !q || sansAccents([s.titre, s.theme, s.organisme, s.description].join(" ")).includes(q));
+  const intro = atelier
+    ? "Des ateliers courts pour découvrir un métier avant de vous lancer, avec des professionnels."
+    : "Des formations courtes pour progresser, animées par des professionnels et organisées par LIGGEEY. Inscrivez-vous, l’équipe vous confirme les détails.";
+
+  return (
+    <div className="space-y-6">
+      <p className="text-sm text-secondaire">{intro}</p>
+      {sessions === null ? (
+        <App.Carte><p className="py-8 text-center text-sm text-secondaire" role="status">{erreur || "Chargement…"}</p></App.Carte>
+      ) : liste.length === 0 ? (
+        <div className="rounded-lg border border-base bg-surface">
+          <App.EtatVide
+            icone={atelier ? Compass : GraduationCap}
+            titre={atelier ? "Les prochains ateliers arrivent bientôt" : "Les prochaines formations arrivent bientôt"}
+            texte={atelier
+              ? "L’équipe LIGGEEY prépare les ateliers découverte. Ils apparaîtront ici dès qu’une date sera fixée."
+              : "L’équipe LIGGEEY prépare son calendrier de formations. Elles apparaîtront ici dès qu’une date sera fixée."}
+            action={<a href={lienWhatsApp(atelier ? "Bonjour LIGGEEY, je voudrais savoir quand auront lieu les prochains ateliers découverte." : "Bonjour LIGGEEY, je voudrais être prévenu(e) des prochaines formations.")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded border border-forte px-4 text-sm font-semibold text-principal hover:bg-doux"><MessageCircle size={16} aria-hidden="true" /> Poser une question sur WhatsApp</a>}
+          />
+        </div>
+      ) : (
+        <>
+          <BarreFiltres label={atelier ? "Rechercher un atelier" : "Rechercher une formation"}>
+            <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder={atelier ? "Métier, thème…" : "Titre, thème, intervenant…"} label={atelier ? "Rechercher un atelier" : "Rechercher une formation"} className="w-full lg:flex-1" />
+          </BarreFiltres>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <App.Segments
+              label="Choisir la liste"
+              actif={vue}
+              onChange={setVue}
+              options={[{ id: "avenir", label: `À venir (${avenir.length})` }, { id: "mes", label: `Mes inscriptions (${mes.length})` }]}
+            />
+            <CompteResultats n={visibles.length} nom="session" feminin />
+          </div>
+          {visibles.length ? (
+            <div className="space-y-4">
+              {visibles.map((s) => <CarteSession key={s.id} s={s} onBasculer={basculer} envoi={envoi === s.id} bloquee={premiumRequis(s)} />)}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-base bg-surface">
+              <App.EtatVide
+                icone={Search}
+                titre={q ? "Aucune session ne correspond à votre recherche" : vue === "mes" ? "Vous n’êtes inscrit à aucune session" : "Aucune session à venir pour l’instant"}
+                texte={q ? "Essayez d’autres mots-clés." : vue === "mes" ? "Choisissez une session dans « À venir »." : "Revenez bientôt : de nouvelles dates sont ajoutées régulièrement."}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* =====================================================================
    VERSION DE TEST
    - Sauvegarde automatique dans le navigateur du testeur (localStorage)
    - Barre « Mode test » : scénarios à dérouler, commentaire sur l’écran,
@@ -13260,7 +13848,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (espace === "jeune") {
       if (screen === "dashboard") return <CapParcoursScreen onNavigate={navigate} todos={todos} />;
       if (screen === "orientation") return <CapOrientationScreen onNavigate={navigate} />;
-      if (screen === "ateliers") return <CapAteliersScreen />;
+      if (screen === "ateliers") return demoRacine ? <CapAteliersScreen /> : <CatalogueScreen type="atelier" />;
       if (screen === "mentor") return <CapMentorScreen />;
       if (screen === "profil") return <CapProfilScreen onNavigate={navigate} />;
     }
@@ -13276,7 +13864,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "entreprises" && espace === "admin") return <EntreprisesAdminScreen />;
     if (screen === "offres" && espace === "admin") return <OffresAdminScreen offresEntreprise={offresEntreprise} setOffresEntreprise={setOffresEntreprise} />;
     if (screen === "candidatures" && espace === "admin") return <CandidaturesAdminScreen />;
-    if (screen === "formations" && espace === "admin") return <FormationsAdminScreen />;
+    if (screen === "formations" && espace === "admin") return demoRacine ? <FormationsAdminScreen /> : <CatalogueAdminScreen />;
     if (screen === "mentorat" && espace === "admin") return <MentoratAdminScreen />;
     if (screen === "services" && espace === "admin") return <ServicesAdminScreen />;
     if (screen === "missions" && espace === "admin") return <MissionsAdminScreen />;
@@ -13299,6 +13887,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "candidatures" && espace === "chercheur") return <CandidaturesScreen onNavigate={navigate} />;
     if (screen === "candidatures" && espace === "entreprise") return <CandidaturesEntrepriseScreen />;
     if (screen === "prestataires" && espace === "entreprise") return <PrestatairesSearchScreen />;
+    if (screen === "formations" && !demoRacine) return <CatalogueScreen type="formation" />;
     if (screen === "formations") return <FormationsScreen key={presetFormationsTab + espace} initialTab={presetFormationsTab} dataset={espace === "prestataire" ? FORMATIONS_PRESTATAIRE_ALL : FORMATIONS_ALL} userName={currentUser.name} />;
     if (screen === "mentors") return <MentorsScreen key={(presetMentorId || "list") + espace} initialMentorId={presetMentorId} dataset={espace === "prestataire" ? MENTORS_PRESTATAIRE : MENTORS} />;
     if (screen === "profil" && espace === "chercheur") return <ProfilScreen onNavigate={navigate} user={currentUser} />;
