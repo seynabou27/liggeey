@@ -99,7 +99,6 @@ import {
   Crown,
   CreditCard,
   Smartphone,
-  Sparkles,
   Receipt,
   Loader2,
   HeartHandshake,
@@ -274,7 +273,7 @@ function Logo({ color = COLORS.brandPale, iconColor, height = 24, iconOnly = fal
 }
 
 /* ---------- Coquille des écrans de connexion et d’inscription ----------
-   Écran partagé : panneau de marque à gauche (dégradé bleu ardoise, accents orange),
+   Écran partagé : panneau de marque à gauche (ardoise unie, accents orange),
    formulaire à droite. Le panneau change de message selon le mode : connexion ou inscription.
    Sur mobile, le panneau est remplacé par un bandeau ardoise compact au-dessus du formulaire. */
 
@@ -376,13 +375,9 @@ function AuthPanneau({ mode, profil }) {
   const t = AUTH_PANNEAU[mode] || AUTH_PANNEAU.connexion;
   return (
     <aside
-      className="relative hidden md:flex h-full flex-col overflow-hidden text-sur-sombre px-10 py-10 lg:px-14 lg:py-12 [@media(max-height:900px)]:py-8 [@media(max-height:820px)]:!py-6"
-      style={{
-        background: "linear-gradient(155deg, rgb(var(--neutre-750)) 0%, rgb(var(--neutre-800)) 45%, rgb(var(--neutre-900)) 100%)",
-      }}
+      className="relative hidden md:flex h-full flex-col overflow-hidden bg-sombre text-sur-sombre px-10 py-10 lg:px-14 lg:py-12 [@media(max-height:900px)]:py-8 [@media(max-height:820px)]:!py-6"
     >
-      {/* Décor : reflet orange discret en haut, grand monogramme en filigrane en bas */}
-      <div className="pointer-events-none absolute -left-40 -top-40 h-[28rem] w-[28rem] rounded-full blur-3xl" style={{ background: "rgb(var(--primaire-500) / 0.11)" }} aria-hidden="true" />
+      {/* Décor : grand monogramme en filigrane en bas (fond uni, sans dégradé ni halo) */}
       <div className="pointer-events-none absolute -right-28 -bottom-24 opacity-[0.035]" aria-hidden="true">
         <Logo iconOnly height={560} color="rgb(var(--neutre-50))" />
       </div>
@@ -442,8 +437,7 @@ function AuthShell({ children, mode = "connexion", etape }) {
           <App.BoutonTheme />
         </div>
         {/* Mobile : bandeau ardoise avec le message du panneau, le formulaire remonte dessus en feuille arrondie */}
-        <div className="md:hidden relative overflow-hidden px-5 pt-2 pb-10 text-sur-sombre" style={{ background: "linear-gradient(155deg, rgb(var(--neutre-750)) 0%, rgb(var(--neutre-800)) 45%, rgb(var(--neutre-900)) 100%)" }}>
-          <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full blur-3xl" style={{ background: "rgb(var(--primaire-500) / 0.14)" }} aria-hidden="true" />
+        <div className="md:hidden relative overflow-hidden bg-sombre px-5 pt-2 pb-10 text-sur-sombre">
           <div className="relative flex items-center justify-between gap-2">
             <a href={SITE_URL} aria-label="LIGGEEY, retour au site" className="inline-flex min-h-[44px] items-center">
               <Logo color="rgb(var(--texte-sur-sombre))" iconColor={COLORS.orange} height={22} />
@@ -2918,24 +2912,24 @@ function CertificateScreen({ formation, userName, onBack, dataset }) {
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: COLORS.orangeSoft }}>
           <ShieldCheck size={28} color={COLORS.orange} />
         </div>
-        <h2 className="text-2xl font-semibold mb-1" style={{ color: COLORS.slate }}>CERTIFICAT DE RÉUSSITE</h2>
-        <p className="text-xs mb-5" style={{ color: COLORS.slateLight }}>Délivré par la plateforme nationale LIGGEEY pour l’insertion des professionnels</p>
+        <h2 className="text-2xl font-semibold mb-1" style={{ color: COLORS.slate }}>Certificat de réussite</h2>
+        <p className="text-xs mb-5" style={{ color: COLORS.slateLight }}>Délivré par LIGGEEY</p>
         <p className="text-sm" style={{ color: COLORS.slateLight }}>Ce document atteste que</p>
         <p className="text-xl font-semibold mb-3" style={{ color: COLORS.slate }}>{userName}</p>
         <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>a suivi et validé avec succès l’ensemble des modules obligatoires requis pour la formation :</p>
         <p className="text-lg font-semibold mb-6" style={{ color: COLORS.orangeText }}>{formation.nom}</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4" style={{ borderTop: `1px solid ${COLORS.border}` }}>
-          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>DATE D’OBTENTION</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>30 octobre 2026</p></div>
-          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>VOLUME HORAIRE</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{formation.modules} modules · {formation.heures}h</p></div>
-          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>MENTION</p><p className="text-sm font-semibold" style={{ color: COLORS.success }}>Très bien (87/100)</p></div>
-          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>ID UNIQUE</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>CERT-{formation.id.slice(0, 2).toUpperCase()}-2026-0042</p></div>
+          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>Date d’obtention</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>30 octobre 2026</p></div>
+          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>Volume horaire</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{formation.modules} modules · {formation.heures} h</p></div>
+          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>Mention</p><p className="text-sm font-semibold" style={{ color: COLORS.success }}>Très bien (87/100)</p></div>
+          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>Numéro</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>CERT-{formation.id.slice(0, 2).toUpperCase()}-2026-0042</p></div>
         </div>
       </div>
 
       <div className="flex gap-3 mb-8">
         <button type="button" onClick={() => setFeedback("téléchargé")} className="rounded px-5 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange }}>Télécharger (PDF)</button>
         <button type="button" onClick={() => setFeedback("partagé")} className="rounded px-5 py-2.5 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Partager</button>
-        {feedback && <span className="self-center text-sm" style={{ color: COLORS.success }}>Certificat {feedback} (démo).</span>}
+        {feedback && <span className="self-center text-sm" style={{ color: COLORS.success }}>Certificat {feedback}.</span>}
       </div>
 
       <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>Formations recommandées pour vous</h3>
@@ -3178,7 +3172,7 @@ function StatMini({ value, label }) {
 }
 
 const MENTORS_PRESTATAIRE = [
-  { id: "cheikh-fall-artisan", domaines: ["electricite"], nom: "Cheikh Fall", role: "Maître électricien", exp: 12, photo: "/images/plateforme/portraits/cheikh-fall.jpg", tagline: "Accompagne les électriciens et techniciens depuis 8 ans sur les normes de sécurité, la gestion de chantier et le développement de leur activité.", competences: ["Normes électriques", "Devis & Facturation", "Relation client", "Installation solaire", "Gestion de chantier", "Domotique"], stats: { mentores: 24, note: "4,8/5", anciennete: "3 ans", heures: 156 }, historique: [
+  { id: "cheikh-fall-artisan", domaines: ["electricite"], nom: "Cheikh Fall", role: "Maître électricien", exp: 12, photo: "/images/plateforme/portraits/cheikh-fall.jpg", tagline: "Accompagne les électriciens et techniciens depuis 8 ans sur les normes de sécurité, la gestion de chantier et le développement de leur activité.", competences: ["Normes électriques", "Devis et facturation", "Relation client", "Installation solaire", "Gestion de chantier", "Domotique"], stats: { mentores: 24, note: "4,8/5", anciennete: "3 ans", heures: 156 }, historique: [
       { date: "30 juillet 2026", note: "Revue des procédures de sécurité électrique : mise en conformité NF C 15-100, check-list d’intervention et documentation des travaux. Point à travailler : devis détaillés avec schémas." },
       { date: "18 juillet 2026", note: "Stratégie de spécialisation : positionnement sur l’installation de panneaux solaires et la domotique, deux marchés en forte croissance au Sénégal." },
       { date: "2 juillet 2026", note: "Premier échange : évaluation des compétences techniques, identification des certifications à obtenir et plan de développement." },
@@ -3189,7 +3183,7 @@ const MENTORS_PRESTATAIRE = [
     ], prochainRdv: "Jeudi 11 août 2026 · 15 h – 16 h" },
   { id: "aminata-ndiaye-couture", domaines: ["couture"], competences: ["Couture sur mesure", "Patronage", "Gestion d’atelier", "Tarifs et devis"], nom: "Aminata Ndiaye", role: "Couturière et styliste", exp: 15, photo: "/images/plateforme/portraits/aminata-ndiaye.jpg" },
   { id: "moussa-diop-menuisier", domaines: ["menuiserie"], competences: ["Mobilier sur mesure", "Lecture de plans", "Devis", "Sécurité en atelier"], nom: "Moussa Diop", role: "Maître menuisier", exp: 10, photo: "/images/plateforme/portraits/moussa-diop.jpg" },
-  { id: "fatou-sarr-elec", domaines: ["electricite"], competences: ["Normes NF C 15-100", "Installation résidentielle", "Sécurité sur chantier", "Devis & Facturation"], nom: "Fatou Sarr", role: "Électricienne bâtiment", exp: 18, photo: "/images/plateforme/portraits/fatou-sarr.jpg" },
+  { id: "fatou-sarr-elec", domaines: ["electricite"], competences: ["Normes NF C 15-100", "Installation résidentielle", "Sécurité sur chantier", "Devis et facturation"], nom: "Fatou Sarr", role: "Électricienne bâtiment", exp: 18, photo: "/images/plateforme/portraits/fatou-sarr.jpg" },
   { id: "ousmane-ba-macon", domaines: ["btp"], competences: ["Maçonnerie", "Lecture de plans", "Gestion de chantier", "Devis"], nom: "Ousmane Ba", role: "Chef maçon BTP", exp: 8, photo: "/images/plateforme/portraits/ousmane-ba.jpg" },
   { id: "mariama-sow-plomberie", domaines: ["plomberie"], competences: ["Installation sanitaire", "Recherche de fuite", "Relation client", "Devis"], nom: "Mariama Sow", role: "Plombière sanitaire", exp: 14, photo: "/images/plateforme/portraits/mariama-sow.jpg" },
   { id: "ibrahima-diallo-soudeur", domaines: ["metallerie"], competences: ["Soudure TIG/MIG", "Portails et grilles", "Sécurité", "Devis"], nom: "Ibrahima Diallo", role: "Soudeur industriel", exp: 20, photo: "/images/plateforme/portraits/ibrahima-diallo.jpg" },
@@ -5145,7 +5139,7 @@ function OffreEntrepriseDetail({ offre, onEdit, onToggleStatut, onSponsor, onBac
               </span>
             ) : (
               <App.Bouton variante="doux" onClick={() => planApi.gate("sponsoring", onSponsor)}>
-                {planApi.can("sponsoring") ? <Sparkles size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />} Sponsoriser
+                {planApi.can("sponsoring") ? <TrendingUp size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />} Sponsoriser
               </App.Bouton>
             )
           )}
@@ -7200,7 +7194,7 @@ function ServicesAdminDetail(row, { onBack, update }) {
         </div>
         <div className="flex flex-col gap-4">
           <AdminInfoCard title="Statut du service" rows={[{ label: "Statut administratif", value: row.statut, badge: true }]} />
-          <AdminInfoCard title="Performance & Activité" rows={[{ label: "Demandes de devis reçues", value: `${row.devisRecus} demandes` }, { label: "Missions terminées avec succès", value: `${row.missionsTerminees} terminées` }, { label: "Note moyenne globale", value: `${row.note} / 5` }]} />
+          <AdminInfoCard title="Performance et activité" rows={[{ label: "Demandes de devis reçues", value: `${row.devisRecus} demandes` }, { label: "Missions terminées avec succès", value: `${row.missionsTerminees} terminées` }, { label: "Note moyenne globale", value: `${row.note} / 5` }]} />
           <AdminSubListCard title={`Derniers avis clients (${row.avis.length})`} items={row.avis} />
         </div>
       </div>
@@ -9043,8 +9037,26 @@ function PaymentModal({ planId, initialCycle, onClose, refRetour = null, moyenIn
 
 /* ----- Écran « Abonnement » (chercheur, prestataire, entreprise) ----- */
 
+/** Reçu d’un paiement, dans une page à imprimer ou à enregistrer en PDF (vrais comptes). */
+function imprimerRecu(t, nom) {
+  const fenetre = window.open("", "_blank", "width=640,height=760");
+  if (!fenetre) { notify("Autorisez les fenêtres de ce site pour afficher le reçu.", "info"); return; }
+  const e = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const ligne = (l, v) => `<tr><th>${e(l)}</th><td>${e(v)}</td></tr>`;
+  fenetre.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Reçu ${e(t.ref)}</title>
+<style>body{font-family:system-ui,sans-serif;color:#1E2733;margin:40px;font-size:15px}h1{font-size:22px;font-weight:600;margin:0 0 4px}
+p{margin:0 0 24px;color:#56606d}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 0;border-bottom:1px solid #e3e6ea}
+th{font-weight:500;color:#56606d;width:40%}footer{margin-top:32px;font-size:13px;color:#56606d}</style></head><body>
+<h1>Reçu de paiement</h1><p>${e(site.nom)} · ${e(site.bureau.adresse)}, ${e(site.bureau.ville)}</p>
+<table>${ligne("Référence", t.ref)}${ligne("Date", t.date)}${ligne("Client", nom)}${ligne("Formule", `${t.offre} · ${t.cycle}`)}${ligne("Montant", fcfa(t.montant))}${ligne("Moyen de paiement", t.moyen)}${ligne("Statut", t.statut)}</table>
+<footer>Pour toute question sur ce paiement, écrivez-nous sur WhatsApp ou passez au bureau d’accueil.</footer>
+<script>window.onload=()=>window.print()</script></body></html>`);
+  fenetre.document.close();
+}
+
 function AbonnementScreen() {
   const api = usePlan();
+  const demo = useDemo();
   const { plan, sub, espacePlans } = api;
   const [confirmDowngrade, setConfirmDowngrade] = useState(false);
   // Avec le serveur, les transactions reçues sont déjà celles du compte.
@@ -9064,7 +9076,7 @@ function AbonnementScreen() {
             {plan.nom} {plan.id !== "essentiel" && !api.sansFormule && <Crown size={20} color={COLORS.orange} />}
           </p>
           <p className="text-sm mt-1" style={{ color: COLORS.orangeOnDark }}>
-            {api.sansFormule ? "Aucun abonnement en cours" : `${fcfa(plan.prixMensuel)} / mois${sub.prochain ? ` · renouvellement le ${sub.prochain}` : ""}`}
+            {api.sansFormule ? "Aucun abonnement en cours" : api.serveur && !demo && !sub.depuis ? "Offerte : aucun abonnement à payer" : `${fcfa(plan.prixMensuel)} / mois${sub.prochain ? ` · renouvellement le ${sub.prochain}` : ""}`}
           </p>
           {canDowngrade && (
             <button type="button" onClick={() => setConfirmDowngrade(true)} className="text-xs font-semibold mt-4 underline" style={{ color: COLORS.onDarkMuted }}>
@@ -9148,7 +9160,7 @@ function AbonnementScreen() {
                   <td className="px-4 py-3" style={{ color: COLORS.slateLight }}>{t.ref}</td>
                   <td className="px-4 py-3"><StatusBadge status={t.statut} /></td>
                   <td className="px-4 py-3 text-right">
-                    <button type="button" onClick={() => notify(`Reçu ${t.ref} téléchargé.`)} aria-label={`Télécharger le reçu ${t.ref}`}><Download size={16} color={COLORS.slateLight} /></button>
+                    <button type="button" onClick={() => (demo ? notify(`Reçu ${t.ref} téléchargé.`) : imprimerRecu(t, api.user?.name))} aria-label={`Télécharger le reçu ${t.ref}`} className="inline-flex h-11 w-11 items-center justify-center rounded hover:bg-doux"><Download size={16} color={COLORS.slateLight} /></button>
                   </td>
                 </tr>
               ))}
@@ -13227,17 +13239,19 @@ function decodeState(text) {
 const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire", "regul-choix", "regul-autres",
   "cap-jeunes", "mentorat-seances", "mentorat-notes", "cap-moi", "cap-orientation", "cap-ateliers", "cap-mentor-moi", "mentor-disponible", "cap-mentors",
   "abonnes-admin", "embauche-chercheur", "placements-admin", "coachings-c", "coachings-p"];
-function loadSnapshot() {
+/** Clé de sauvegarde : une par compte connecté (téléphone partagé : chaque compte retrouve seulement ses propres choix). */
+const cleSauvegarde = (compteId) => (compteId ? `${TEST_STORAGE_KEY}:${compteId}` : TEST_STORAGE_KEY);
+function loadSnapshot(compteId = null) {
   try {
-    const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
+    const raw = window.localStorage.getItem(cleSauvegarde(compteId));
     return raw ? decodeState(raw) : null;
   } catch (e) {
     return null;
   }
 }
-function saveSnapshot(snapshot) {
+function saveSnapshot(snapshot, compteId = null) {
   try {
-    window.localStorage.setItem(TEST_STORAGE_KEY, encodeState(snapshot));
+    window.localStorage.setItem(cleSauvegarde(compteId), encodeState(snapshot));
   } catch (e) {
     /* stockage indisponible : la démo fonctionne sans sauvegarde */
   }
@@ -13435,7 +13449,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   horlogeReelle(modeServeur && !(compteCourant && estPersonnage(compteCourant.email)));
   const compteRef = useRef(compteCourant);
   compteRef.current = compteCourant;
-  const [saved] = useState(loadSnapshot);
+  const [saved] = useState(() => loadSnapshot(compte?.id));
   const [depart] = useState(() => ecranDeDepart({ ecranInitial, espaceInitial, profilInitial, cheminInitial, profilAdresse, saved, compte }));
   const [screen, setScreen] = useState(depart.screen);
   const [espace, setEspace] = useState(depart.espace);
@@ -13507,7 +13521,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
       const local = modeServeur
         ? { plans: PLANS_INITIAL, subs: SUBS_INITIAL, usage: USAGE_INITIAL, transactions: TRANSACTIONS_INITIAL, suiviChercheur: SUIVI_CHERCHEUR_INITIAL, signalements: SIGNALEMENTS_INITIAL, recrues: RECRUES_INITIAL }
         : { plans, subs, usage, transactions, suiviChercheur, signalements, recrues };
-      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, ...local, regulSteps: modeServeur ? REGUL_STEPS_INITIAL : regulSteps, storeData: memoire });
+      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, ...local, regulSteps: modeServeur ? REGUL_STEPS_INITIAL : regulSteps, storeData: memoire }, compteRef.current?.id);
     }, 300);
     return () => clearTimeout(t);
   }, [screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData]);
@@ -14047,7 +14061,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
               initialCycle={payment.cycle}
               refRetour={payment.ref || null}
               moyenInitial={payment.moyen || "wave"}
-              telephoneInitial={payment.telephone || "77 123 45 67"}
+              telephoneInitial={payment.telephone || (compteCourant && !estPersonnage(compteCourant.email) ? (numeroMobile(compteCourant.telephone) || "").replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, "$1 $2 $3 $4") : "77 123 45 67")}
               onClose={() => setPayment(null)}
             />
           )}
