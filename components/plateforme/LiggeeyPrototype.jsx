@@ -133,7 +133,7 @@ import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, ap
   apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
   apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor,
   apiAbonnement, apiResilier, apiPayer, apiPaiement, apiAbonnementsAdmin, apiModifierAbonne, apiModifierTransaction, apiEnregistrerFormules,
-  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching } from "./apiAdmin";
+  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
   PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
@@ -8122,6 +8122,139 @@ function PasswordChanger() {
   );
 }
 
+/* Équipe LIGGEEY : comptes admin, et ajout d’un admin (avec le serveur seulement : rien en démonstration ni dans Storybook).
+   Le mot de passe est choisi ici et transmis de vive voix à la personne. */
+const CHAMPS_ADMIN = [
+  { k: "nom", l: "Prénom et nom", type: "text", auto: "off", exemple: "Ex. : Moussa Diop" },
+  { k: "email", l: "Adresse e-mail", type: "email", auto: "off", exemple: "Ex. : moussa.diop@exemple.sn" },
+  { k: "telephone", l: "Téléphone", type: "tel", auto: "off", exemple: "Ex. : 77 000 00 00" },
+  { k: "motDePasse", l: "Mot de passe", type: "password", auto: "new-password", aide: "12 caractères minimum, dont un chiffre. Transmettez-le à la personne de vive voix." },
+  { k: "confirmation", l: "Confirmer le mot de passe", type: "password", auto: "new-password" },
+];
+const ADMIN_VIDE = { nom: "", email: "", telephone: "", motDePasse: "", confirmation: "" };
+
+function EquipeAdmins() {
+  const serveur = React.useContext(ServeurContext);
+  const [admins, setAdmins] = useState(null); // null : chargement
+  const [erreurChargement, setErreurChargement] = useState("");
+  const [ouvert, setOuvert] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreursServeur, setErreursServeur] = useState({});
+  const [erreurServeur, setErreurServeur] = useState("");
+  const f = useFormulaire(ADMIN_VIDE, (p) => ({
+    nom: p.nom.trim().length < 3 && "Indiquez le prénom et le nom.",
+    email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email.trim()) && "Adresse e-mail invalide.",
+    telephone: !normaliserTelephone(p.telephone) && "Numéro sénégalais attendu, par exemple 77 000 00 00.",
+    motDePasse: (p.motDePasse.length < 12 || !/\d/.test(p.motDePasse)) && "12 caractères minimum, dont un chiffre.",
+    confirmation: p.motDePasse !== p.confirmation && "Les deux mots de passe ne correspondent pas.",
+  }));
+
+  useEffect(() => {
+    if (!serveur) return undefined;
+    let actif = true;
+    apiAdmins().then((r) => {
+      if (!actif) return;
+      if (r.ok) setAdmins(r.admins);
+      else setErreurChargement(r.erreur || "Chargement impossible pour le moment.");
+    });
+    return () => { actif = false; };
+  }, [serveur]);
+
+  if (!serveur) return null;
+
+  const erreurChamp = (k) => f.err(k) || erreursServeur[k] || null;
+
+  function fermer() {
+    f.setV(ADMIN_VIDE);
+    f.setEssai(false);
+    setErreursServeur({});
+    setErreurServeur("");
+    setOuvert(false);
+  }
+
+  const ajouter = f.soumettre(async (p) => {
+    setEnvoi(true);
+    setErreursServeur({});
+    setErreurServeur("");
+    const r = await apiCreerAdmin({ nom: p.nom, email: p.email, telephone: p.telephone, motDePasse: p.motDePasse });
+    setEnvoi(false);
+    if (!r.ok) {
+      setErreursServeur(r.erreurs || {});
+      setErreurServeur(r.erreurs ? "" : r.erreur || "Création impossible pour le moment.");
+      return;
+    }
+    setAdmins((l) => [...(l || []), r.admin]);
+    fermer();
+    notify(`Compte admin créé pour ${r.admin.nom}. Transmettez-lui son mot de passe de vive voix.`);
+  });
+
+  return (
+    <App.Carte
+      titre="Administrateurs"
+      sousTitre="Les comptes de l’équipe LIGGEEY qui ont accès à cet espace."
+      className="mb-4"
+      actions={!ouvert && (
+        <App.Bouton petit onClick={() => setOuvert(true)}>
+          <UserPlus size={15} aria-hidden="true" /> Ajouter un admin
+        </App.Bouton>
+      )}
+    >
+      {admins === null && !erreurChargement && <p className="text-sm text-discret">Chargement…</p>}
+      {erreurChargement && <p role="alert" className="text-sm text-statut-danger">{erreurChargement}</p>}
+      {admins && (
+        <ul className="divide-y divide-[rgb(var(--bordure-base))]">
+          {admins.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-principal">
+                  {a.nom}{a.id === serveur.compte?.id && <span className="font-normal text-discret"> (vous)</span>}
+                </span>
+                <span className="block text-sm text-secondaire">{a.email} · {a.telephone}</span>
+              </span>
+              <span className="text-xs text-discret">Depuis le {a.depuis}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {ouvert && (
+        <form onSubmit={ajouter} noValidate className="mt-4 rounded-lg border border-base p-5">
+          <h3 className="mb-4 text-sm font-semibold text-principal">Nouveau compte admin</h3>
+          <div className={FORM.grille}>
+            {CHAMPS_ADMIN.map((c) => {
+              const id = `admin-${c.k}`;
+              const erreur = erreurChamp(c.k);
+              return (
+                <Champ key={c.k} id={id} label={c.l} requis aide={c.aide} erreur={erreur} large={c.k === "nom"}>
+                  <input
+                    {...f.attrs(id, c.k, { requis: true, aide: c.aide })}
+                    onChange={(e) => {
+                      f.set(c.k, e.target.value);
+                      if (erreursServeur[c.k]) setErreursServeur((s) => ({ ...s, [c.k]: null }));
+                    }}
+                    aria-invalid={erreur ? true : undefined}
+                    aria-describedby={erreur || c.aide ? `${id}-aide` : undefined}
+                    type={c.type}
+                    autoComplete={c.auto}
+                    placeholder={c.exemple}
+                    className={FORM.champ(erreur)}
+                  />
+                </Champ>
+              );
+            })}
+          </div>
+          <AlerteFormulaire visible={f.essai && f.invalide} />
+          {erreurServeur && <p role="alert" className="mt-5 text-sm text-statut-danger">{erreurServeur}</p>}
+          <div className={FORM.actions}>
+            <App.Bouton variante="neutre" onClick={fermer} disabled={envoi}>Annuler</App.Bouton>
+            <App.Bouton type="submit" disabled={envoi}>{envoi ? "Création…" : "Créer le compte admin"}</App.Bouton>
+          </div>
+        </form>
+      )}
+    </App.Carte>
+  );
+}
+
 function ParametresScreen() {
   const [toggles, setToggles] = useState({
     notifNouveauProfil: true,
@@ -8156,6 +8289,8 @@ function ParametresScreen() {
           <PasswordChanger />
         </div>
       </div>
+
+      <EquipeAdmins />
 
       <App.Carte titre="Apparence" sousTitre="Le thème s’applique tout de suite et reste mémorisé sur cet appareil." className="mb-4">
         <App.ChoixTheme label="Thème de la plateforme" />
@@ -12910,7 +13045,7 @@ export {
   StatCard, StatMini, ProgressBar, UsageMeter, Stars, RatingInput, Stepper, CandidatureStepper, ChecklistItem, SSLNote,
   // Formulaires
   ProfileRadioCard, PROFILES, EditableTags, Pagination, ServiceForm, OffreEntrepriseForm, EventForm,
-  CheckinForm, SignalementForm, PasswordChanger, SERVICES_INITIAL, OFFRES_ENTREPRISE_INITIAL,
+  CheckinForm, SignalementForm, PasswordChanger, EquipeAdmins, ServeurContext, SERVICES_INITIAL, OFFRES_ENTREPRISE_INITIAL,
   // Navigation
   AuthShell, AppShell, Sidebar, IconRail, Breadcrumb, TodoPanel,
   // Cartes
