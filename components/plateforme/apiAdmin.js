@@ -47,6 +47,9 @@ export const apiAdmins = () => appeler('/api/admin/admins');
 /** { nom, email, telephone, motDePasse } → { ok, admin } ou { ok: false, erreur, erreurs: { champ: message } } */
 export const apiCreerAdmin = (admin) => appeler('/api/admin/admins', { method: 'POST', corps: admin });
 
+/** Statistiques du tableau de bord de l’admin, comptées dans la base. → { ok, statistiques } */
+export const apiStatistiques = () => appeler('/api/admin/statistiques');
+
 /* ---------- Espaces ---------- */
 
 /** Offres et candidatures de l’espace connecté (chercheur, entreprise, admin). */
@@ -241,3 +244,19 @@ export const apiCoachings = () => appeler('/api/coachings');
 
 /** Réserver, reprogrammer, annuler ou noter un coaching. → { ok, coachings } ; refus Premium : raison « mentorat ». */
 export const apiCoaching = (action) => appeler('/api/coachings', { method: 'PATCH', corps: action });
+
+/* ---------- Mots de passe ---------- */
+
+/** Changement par la personne connectée : { actuel, nouveau } → { ok } ou { ok: false, erreur, erreurs } */
+export const apiChangerMotDePasse = (actuel, nouveau) => appeler('/api/compte/mot-de-passe', { method: 'POST', corps: { actuel, nouveau } });
+
+/** Réinitialisation par l’admin → { ok, motDePasse } (mot de passe provisoire à transmettre de vive voix). */
+export const apiReinitialiserMotDePasse = (id) => appeler(`${element('utilisateurs', id)}/mot-de-passe`, { method: 'POST', corps: {} });
+
+/* ---------- Mentors ---------- */
+
+/** Mentors validés par l’admin (chercheur, prestataire). → { ok, mentors } */
+export const apiMentors = () => appeler('/api/mentors');
+
+/** Profil public du mentor connecté : { bio, competences, langues, formats } → { ok, mentorMoi } */
+export const apiProfilMentor = (profil) => appeler('/api/espace/cap', { method: 'PATCH', corps: { profil } });

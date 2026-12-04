@@ -133,7 +133,7 @@ import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, ap
   apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
   apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor,
   apiAbonnement, apiResilier, apiPayer, apiPaiement, apiAbonnementsAdmin, apiModifierAbonne, apiModifierTransaction, apiEnregistrerFormules,
-  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin } from "./apiAdmin";
+  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin, apiStatistiques, apiChangerMotDePasse, apiReinitialiserMotDePasse, apiMentors, apiProfilMentor } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
   PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
@@ -208,8 +208,14 @@ function dateFr(d) {
   const j = d.getDate();
   return `${j === 1 ? "1er" : j} ${MOIS_LONGS[d.getMonth()]} ${d.getFullYear()}`;
 }
+/* Horloge : la date de démo pour Storybook et les personnages de test, la vraie date pour les vrais comptes
+   (et pour la connexion et l’inscription avec le serveur). Réglée par le composant racine (horlogeReelle). */
+let HORLOGE_REELLE = false;
+function horlogeReelle(oui) {
+  HORLOGE_REELLE = !!oui;
+}
 function demoNow() {
-  return new Date(DEMO_TODAY.getTime());
+  return HORLOGE_REELLE ? new Date() : new Date(DEMO_TODAY.getTime());
 }
 
 const StoreContext = React.createContext(null);
@@ -218,6 +224,16 @@ const StoreContext = React.createContext(null);
    null dans Storybook : la connexion et l’inscription restent simulées, comme dans le prototype d’origine.
    { compte, onConnecte(compte), onDeconnexion() } */
 const ServeurContext = React.createContext(null);
+
+/* Données de démonstration (mentor attitré, formations commencées, statistiques…) : seulement dans Storybook
+   et pour les personnages de test, dont l’affichage reste celui des captures. Un vrai compte voit ses vraies
+   données, ou un état vide. */
+function estDemo(serveur) {
+  return !serveur?.compte || estPersonnage(serveur.compte.email);
+}
+function useDemo() {
+  return estDemo(React.useContext(ServeurContext));
+}
 
 function useStore(key, initial) {
   const store = React.useContext(StoreContext);
@@ -754,7 +770,7 @@ function ConnexionScreen({ onNavigate }) {
      Sans serveur (Storybook) : simulation, avec le choix de l’espace à ouvrir. */
   const serveur = React.useContext(ServeurContext);
   const avecDemo = !serveur;
-  const [mode, setMode] = useState("login"); // login | forgot | sent
+  const [mode, setMode] = useState("login"); // login | forgot
   const [email, setEmail] = useState(serveur ? "" : "demo@liggeey.sn");
   const [password, setPassword] = useState(serveur ? "" : "demo1234");
   const [espace, setEspace] = useState("chercheur");
@@ -764,12 +780,9 @@ function ConnexionScreen({ onNavigate }) {
   const [status, setStatus] = useState(null);
   const [erreurServeur, setErreurServeur] = useState("");
   const [envoi, setEnvoi] = useState(false);
-  const [resetEmail, setResetEmail] = useState("");
-  const [resetTouched, setResetTouched] = useState(false);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || (!!serveur && !!normaliserTelephone(email));
   const passwordValid = password.length >= 8;
-  const resetEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail);
 
   function choisirEspace(id) {
     setEspace(id);
@@ -795,50 +808,33 @@ function ConnexionScreen({ onNavigate }) {
     else setErreurServeur(r.erreur || "Connexion impossible pour le moment.");
   }
 
-  function handleResetSubmit(e) {
-    if (e && e.preventDefault) e.preventDefault();
-    setResetTouched(true);
-    if (resetEmailValid) setMode("sent");
-  }
-
-  if (mode === "forgot" || mode === "sent") {
-    const erreur = resetTouched && !resetEmailValid;
+  /* Mot de passe oublié : pas encore d’envoi par SMS ni par e-mail. L’équipe vérifie l’identité sur WhatsApp
+     ou au bureau, puis l’admin crée un mot de passe provisoire depuis l’annuaire. */
+  if (mode === "forgot") {
     return (
-      <form onSubmit={handleResetSubmit} noValidate>
+      <div>
         <button type="button" onClick={() => setMode("login")} className={`inline-flex min-h-[44px] items-center gap-1.5 text-sm mb-3 ${AUTH.lien}`}>
           <ArrowLeft size={15} aria-hidden="true" /> Retour à la connexion
         </button>
         <h2 className={AUTH.titre}>Mot de passe oublié</h2>
         <p className={`${AUTH.intro} mb-6`}>
-          Saisissez votre adresse e-mail, nous vous enverrons un lien pour réinitialiser votre mot de passe.
+          Écrivez-nous sur WhatsApp depuis le numéro de votre compte, ou passez au bureau. Après une courte vérification, nous vous donnons un mot de passe provisoire, à changer ensuite dans votre espace.
         </p>
-
-        {mode === "sent" ? (
-          <div role="status" className="flex items-start gap-3 rounded-md bg-statut-succes-doux px-4 py-3 text-sm text-statut-succes mb-2">
-            <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>Un lien de réinitialisation a été envoyé à <strong>{resetEmail}</strong>. Vérifiez votre boîte de réception.</span>
-          </div>
-        ) : (
-          <>
-            <label htmlFor="reset-email" className={AUTH.libelle}>Adresse e-mail</label>
-            <input
-              id="reset-email"
-              type="email"
-              autoComplete="email"
-              value={resetEmail}
-              onChange={(e) => setResetEmail(e.target.value)}
-              placeholder="exemple@liggeey.sn"
-              aria-invalid={erreur || undefined}
-              aria-describedby="reset-email-aide"
-              className={AUTH.champ(erreur)}
-            />
-            <p id="reset-email-aide" className={`${AUTH.aide(erreur)} mb-6`}>
-              {erreur ? "Veuillez saisir une adresse e-mail valide." : "Utilisez l’adresse associée à votre compte LIGGEEY"}
-            </p>
-            <button type="submit" className={AUTH.principal}>Envoyer le lien</button>
-          </>
-        )}
-      </form>
+        <a
+          href={lienWhatsApp("Bonjour LIGGEEY, j’ai oublié le mot de passe de mon compte. Mon nom : ")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${AUTH.principal} gap-2`}
+        >
+          <MessageCircle size={18} aria-hidden="true" /> Écrire sur WhatsApp
+        </a>
+        <div className="mt-6 rounded-md border border-base bg-doux px-4 py-3 text-sm text-secondaire">
+          <p className="font-semibold text-principal">{site.bureau.nom}</p>
+          <p>{site.bureau.adresse}, {site.bureau.ville}</p>
+          <p>{site.bureau.horairesCourts}</p>
+        </div>
+        <p className="mt-4 text-xs text-discret">L’équipe LIGGEEY ne vous demandera jamais votre ancien mot de passe ni un code Wave ou Orange Money.</p>
+      </div>
     );
   }
 
@@ -1238,7 +1234,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
         <fieldset className="mb-4 rounded-lg border border-base bg-doux p-4">
           <legend className="px-1 text-sm font-semibold text-principal">Votre parent ou tuteur</legend>
           <p className="mb-4 text-sm text-secondaire">
-            Vous avez {age} ans. Avant 18 ans, la loi demande l’accord d’un parent ou d’un tuteur. Il recevra un SMS pour confirmer, et il sera prévenu de vos séances.
+            Vous avez {age} ans. Avant 18 ans, la loi demande l’accord d’un parent ou d’un tuteur. {serveur ? "L’équipe LIGGEEY l’appellera pour le confirmer, et il sera prévenu de vos séances." : "Il recevra un SMS pour confirmer, et il sera prévenu de vos séances."}
           </p>
           {[
             { name: "parentNom", label: "Nom du parent ou tuteur", placeholder: "Ex. : Ndèye Sarr" },
@@ -1463,7 +1459,7 @@ const USER_BY_ESPACE = {
   entreprise: { name: "Awa Diallo", role: "Senegal Construction SARL", initials: "AD" },
   jeune: { name: "Mame Diarra Sène", role: "Cap Métier · 16 ans", initials: "MS" },
   mentor: { name: "Cheikh Fall", role: "Mentor · Responsable RH", initials: "CF" },
-  admin: { name: "Admin LIGGEEY", role: "Super admin", initials: "AL" },
+  admin: { name: "Admin LIGGEEY", role: "Administrateur", initials: "AL" },
 };
 
 /* La coquille vient de la bibliothèque de l’application (components/app/Coquille.jsx) :
@@ -1655,7 +1651,7 @@ function AppShell({ espace, navItems, active, onNavigate, user, breadcrumb, badg
       logo={<LogoMenu />}
       logoReduit={<LogoMenuReduit />}
       encart={<EncartFormule onNavigate={onNavigate} />}
-      salutation={estAdmin ? "Bonjour !" : `Bonjour, ${prenom} !`}
+      salutation={estAdmin && user.name === USER_BY_ESPACE.admin.name ? "Bonjour !" : `Bonjour, ${prenom} !`}
       notifications={notifications}
       utilisateur={{ nom: user.name, role: user.role }}
       menuUtilisateur={menuCompte}
@@ -1772,11 +1768,24 @@ function StatusBadge({ status }) {
 }
 
 
+/* Prochain coaching d’un vrai compte avec un vrai mentor (le premier mentor qui a une séance à venir). */
+function prochainCoachingReel(mentors, coachings) {
+  for (const m of mentors) {
+    const u = coachings[m.id]?.upcoming?.[0];
+    if (u) return { mentor: m, coaching: u };
+  }
+  return null;
+}
+
 function DashboardScreen({ user, onNavigate, todos }) {
+  const demo = useDemo();
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const [coachings] = useStore("coachings-c", {});
-  const mentor = MENTORS[0];
-  const prochainCoaching = (coachings[mentor.id] || defaultCoachings(mentor)).upcoming[0];
+  const [mentorsReels] = useStore("cap-mentors", []);
+  const [embauche] = useStore("embauche-chercheur", null);
+  const reel = demo ? null : prochainCoachingReel(mentorsReels, coachings);
+  const mentor = demo ? MENTORS[0] : reel?.mentor;
+  const prochainCoaching = demo ? (coachings[mentor.id] || defaultCoachings(mentor)).upcoming[0] : reel?.coaching;
   const enAttente = candidatures.filter((c) => c.statut === "Candidature reçue" || c.statut === "Vue par le recruteur").length;
   const entretiens = candidatures.filter((c) => c.statut === "Entretien programmé").length;
   const COMPLETION = useCompletionChercheur().valeur;
@@ -1794,12 +1803,12 @@ function DashboardScreen({ user, onNavigate, todos }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Voici un aperçu de votre recherche d’emploi et de votre nouveau poste.</p>
+      <p className="text-sm text-secondaire">{demo || embauche ? "Voici un aperçu de votre recherche d’emploi et de votre nouveau poste." : "Voici un aperçu de votre recherche d’emploi."}</p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={FileText} value={candidatures.length} label="Candidatures envoyées" detail="Depuis votre inscription" onClick={() => onNavigate("candidatures")} />
         <StatCard icon={CalendarCheck} value={entretiens} label="Entretiens programmés" detail={entretiens ? "Préparez-vous avec votre mentor" : "Aucun pour le moment"} tone="info" />
-        <StatCard icon={Clock} value={enAttente} label="En attente de retour" detail="Les recruteurs répondent sous 15 jours" tone="alerte" />
+        <StatCard icon={Clock} value={enAttente} label="En attente de retour" detail={demo ? "Les recruteurs répondent sous 15 jours" : "Candidatures sans réponse pour l’instant"} tone="alerte" />
         <App.CarteStat
           icone={UserCircle2}
           ton="succes"
@@ -1831,9 +1840,19 @@ function DashboardScreen({ user, onNavigate, todos }) {
           />
         </App.Carte>
 
-        <App.Carte titre="Mon mentor">
+        {!mentor ? (
+          <App.Carte titre="Être accompagné">
+            <App.EtatVide
+              icone={UsersRound}
+              titre="Un mentor pour vous préparer"
+              texte="Des professionnels validés par LIGGEEY vous aident pour votre CV, vos entretiens et votre orientation."
+              action={<App.Bouton petit variante="neutre" onClick={() => onNavigate("mentors")}>Découvrir les mentors</App.Bouton>}
+            />
+          </App.Carte>
+        ) : (
+        <App.Carte titre={demo ? "Mon mentor" : "Mon prochain coaching"}>
           <div className="flex flex-col items-center text-center">
-            <SafeImg src={mentor.photo} alt={mentor.nom} className="mb-3 h-20 w-20 rounded-full object-cover" />
+            {mentor.photo ? <SafeImg src={mentor.photo} alt={mentor.nom} className="mb-3 h-20 w-20 rounded-full object-cover" /> : <div className="mb-3"><App.Avatar nom={mentor.nom} taille="lg" /></div>}
             <p className="font-semibold text-principal">{mentor.nom}</p>
             <p className="text-sm text-discret">{mentor.role}</p>
           </div>
@@ -1845,14 +1864,24 @@ function DashboardScreen({ user, onNavigate, todos }) {
             </span>
           </div>
           <App.Bouton pleineLargeur variante="neutre" onClick={() => onNavigate("mentors", { mentorId: mentor.id })}>
-            Voir mon mentor
+            {demo ? "Voir mon mentor" : "Voir le mentor"}
           </App.Bouton>
         </App.Carte>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <App.Carte titre="Où en sont mes candidatures" sousTitre="Répartition par statut" className="xl:col-span-2">
-          <App.ListeClassee elements={parStatut} />
+          {parStatut.length ? (
+            <App.ListeClassee elements={parStatut} />
+          ) : (
+            <App.EtatVide
+              icone={ClipboardList}
+              titre="Pas encore de candidature"
+              texte="Dès votre première candidature, vous verrez ici où en est chacune."
+              action={<App.Bouton petit onClick={() => onNavigate("offres")}>Voir les offres</App.Bouton>}
+            />
+          )}
         </App.Carte>
         <TodoPanel items={todos} onNavigate={onNavigate} />
       </div>
@@ -3110,13 +3139,16 @@ function MentorCard({ m, onOpen }) {
           </div>
           <p className="mt-0.5 text-sm text-secondaire">{m.role} · {m.exp} ans d’expérience</p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>
-            <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>
-            <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>
+            {!m.reel && <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>}
+            {(!m.reel || profil.stats.mentores > 0) && <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>}
+            {profil.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>}
+            {m.reel && <MetaOffre icone={Video}>{profil.formats.join(", ")}</MetaOffre>}
           </div>
-          <div className="mt-3">
-            <Etiquettes items={themes} max={3} />
-          </div>
+          {themes.length > 0 && (
+            <div className="mt-3">
+              <Etiquettes items={themes} max={3} />
+            </div>
+          )}
         </div>
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0">
@@ -3208,10 +3240,13 @@ function MentorAttitreCard({ m, coachings, onOpen }) {
 const FORMATS_MENTORAT = ["Visio", "Téléphone", "Au bureau de Dakar"];
 
 function MentorsScreen({ initialMentorId, dataset }) {
-  const BASE = dataset || MENTORS;
-  const estPrestataire = BASE === MENTORS_PRESTATAIRE;
+  const demo = useDemo();
+  const [mentorsReels] = useStore("cap-mentors", []);
+  // Vrai compte : seulement les mentors validés par l’admin ; personnages et Storybook : mentors de démonstration.
+  const BASE = demo ? dataset || MENTORS : mentorsReels;
+  const estPrestataire = dataset === MENTORS_PRESTATAIRE;
   const { metier, domaine } = useDomainePrestataire();
-  const ALL = estPrestataire ? BASE.filter((m) => dansDomaine(m, domaine)) : BASE;
+  const ALL = demo && estPrestataire ? BASE.filter((m) => dansDomaine(m, domaine)) : BASE;
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState("tous");
   const [selected, setSelected] = useState(() => ALL.find((m) => m.id === initialMentorId) || null);
@@ -3250,6 +3285,25 @@ function MentorsScreen({ initialMentorId, dataset }) {
     );
   }
 
+  const intro = estPrestataire
+    ? "Des professionnels de votre métier, vérifiés par LIGGEEY, vous aident à développer votre activité : devis, normes, clientèle."
+    : "Des professionnels vérifiés par LIGGEEY vous accompagnent pour préparer votre insertion : CV, entretiens, orientation.";
+  if (!demo && ALL.length === 0) {
+    return (
+      <div className="space-y-6">
+        <p className="text-sm text-secondaire">{intro}</p>
+        <div className="rounded-lg border border-base bg-surface">
+          <App.EtatVide
+            icone={UsersRound}
+            titre="Les premiers mentors arrivent bientôt"
+            texte="L’équipe LIGGEEY sélectionne et vérifie chaque mentor avant de vous le proposer. En attendant, écrivez-nous : nous vous orientons vers la bonne personne."
+            action={<a href={lienWhatsApp("Bonjour LIGGEEY, je cherche un mentor pour m’accompagner.")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded border border-forte px-4 text-sm font-semibold text-principal hover:bg-doux"><MessageCircle size={16} aria-hidden="true" /> Écrire sur WhatsApp</a>}
+          />
+        </div>
+      </div>
+    );
+  }
+
   // Le mentor attitré est mis en avant à part ; la liste montre les autres mentors à découvrir.
   const attitre = ALL.find((m) => m.historique);
   const autres = attitre ? ALL.filter((m) => m.id !== attitre.id) : ALL;
@@ -3266,12 +3320,8 @@ function MentorsScreen({ initialMentorId, dataset }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">
-        {estPrestataire
-          ? "Des professionnels de votre métier, vérifiés par LIGGEEY, vous aident à développer votre activité : devis, normes, clientèle."
-          : "Des professionnels vérifiés par LIGGEEY vous accompagnent pour préparer votre insertion : CV, entretiens, orientation."}
-      </p>
-      {estPrestataire && <NoteDomaine metier={metier} domaine={domaine} texte="Mentors choisis" />}
+      <p className="text-sm text-secondaire">{intro}</p>
+      {demo && estPrestataire && <NoteDomaine metier={metier} domaine={domaine} texte="Mentors choisis" />}
 
       {attitre && <MentorAttitreCard m={attitre} coachings={coachings[attitre.id] || defaultCoachings(attitre)} onOpen={ouvrir} />}
 
@@ -6049,6 +6099,46 @@ function ActionButton({ label, variant = "primary", onClick, icon: Icon }) {
   );
 }
 
+/* Mot de passe oublié : l’admin crée un mot de passe provisoire (vrais comptes seulement), après avoir vérifié
+   l’identité de la personne sur WhatsApp ou au bureau. Le mot de passe n’est affiché qu’une fois. */
+const ID_COMPTE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function ReinitialiserMotDePasse({ row }) {
+  const serveur = React.useContext(ServeurContext);
+  const [etape, setEtape] = useState("repos"); // repos | confirmer | envoi | fait
+  const [provisoire, setProvisoire] = useState("");
+  if (!serveur || !ID_COMPTE.test(String(row.id))) return null;
+
+  async function confirmer() {
+    setEtape("envoi");
+    const r = await apiReinitialiserMotDePasse(row.id);
+    if (!r.ok) { setEtape("repos"); notify(r.erreur || "Réinitialisation impossible pour le moment.", "info"); return; }
+    setProvisoire(r.motDePasse);
+    setEtape("fait");
+  }
+
+  if (etape === "fait") {
+    return (
+      <div role="status" className="w-full rounded-lg border border-base bg-doux p-4 text-sm">
+        <p className="font-semibold text-principal">Mot de passe provisoire de {row.nom}</p>
+        <p className="mt-2 font-mono text-lg tracking-wider text-principal">{provisoire}</p>
+        <p className="mt-2 text-secondaire">Transmettez-le de vive voix ou sur WhatsApp. Il ne sera plus affiché. La personne a été déconnectée et pourra le changer dans son espace.</p>
+      </div>
+    );
+  }
+  if (etape === "confirmer" || etape === "envoi") {
+    return (
+      <div className="w-full rounded-lg border border-base p-4 text-sm">
+        <p className="text-principal">Avez-vous vérifié l’identité de {row.nom} (numéro du compte ou pièce d’identité) ? Son mot de passe actuel ne fonctionnera plus.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <App.Bouton petit variante="neutre" onClick={() => setEtape("repos")} disabled={etape === "envoi"}>Annuler</App.Bouton>
+          <App.Bouton petit onClick={confirmer} disabled={etape === "envoi"}>{etape === "envoi" ? "Création…" : "Créer un mot de passe provisoire"}</App.Bouton>
+        </div>
+      </div>
+    );
+  }
+  return <ActionButton label="Réinitialiser le mot de passe" variant="neutral" icon={Lock} onClick={() => setEtape("confirmer")} />;
+}
+
 function AdminSubListCard({ title, items }) {
   return (
     <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
@@ -6237,22 +6327,59 @@ function IdentityCell({ nom, sub, photo }) {
 /* ---------- Admin Dashboard ---------- */
 
 const INSCRIPTIONS_MENSUELLES = [
-  { mois: "Jan", valeur: 320 }, { mois: "Fév", valeur: 360 }, { mois: "Mar", valeur: 430 },
-  { mois: "Avr", valeur: 390 }, { mois: "Mai", valeur: 460 }, { mois: "Jun", valeur: 520 },
-  { mois: "Jul", valeur: 560 }, { mois: "Aoû", valeur: 610 },
+  { mois: "janvier", valeur: 320 }, { mois: "février", valeur: 360 }, { mois: "mars", valeur: 430 },
+  { mois: "avril", valeur: 390 }, { mois: "mai", valeur: 460 }, { mois: "juin", valeur: 520 },
+  { mois: "juillet", valeur: 560 }, { mois: "août", valeur: 610 },
 ];
+const COULEURS_PROFILS = ["rgb(var(--primaire-500))", "rgb(var(--texte-secondaire))", "rgb(var(--primaire-250))", "rgb(var(--statut-info))", "rgb(var(--neutre-400))"];
 const REPARTITION_PROFILS = [
-  { name: "Chercheurs", value: 58, color: "rgb(var(--primaire-500))" },
-  { name: "Prestataires", value: 27, color: "rgb(var(--texte-secondaire))" },
-  { name: "Entreprises", value: 15, color: "rgb(var(--primaire-250))" },
+  { name: "Chercheurs", value: 58, color: COULEURS_PROFILS[0] },
+  { name: "Prestataires", value: 27, color: COULEURS_PROFILS[1] },
+  { name: "Entreprises", value: 15, color: COULEURS_PROFILS[2] },
 ];
 const DERNIERES_INSCRIPTIONS = [
   { nom: "Amadou Diallo", type: "Chercheur d’emploi", ville: "Dakar", date: "12 juillet 2026", statut: "Nouveau" },
   { nom: "Sokhna Fall", type: "Prestataire", ville: "Thiès", date: "11 juillet 2026", statut: "Vérifié" },
-  { nom: "Senegal Construction", type: "Entreprise", ville: "Dakar", date: "10 juillet 2026", statut: "Nouveau" },
+  { nom: "Senegal Construction SARL", type: "Entreprise", ville: "Dakar", date: "10 juillet 2026", statut: "Nouveau" },
   { nom: "Marième Diop", type: "Chercheur d’emploi", ville: "Dakar", date: "9 juillet 2026", statut: "Vérifié" },
   { nom: "Amadou Sow", type: "Prestataire", ville: "Thiès", date: "8 juillet 2026", statut: "Nouveau" },
 ];
+/* Tableau de bord des personnages de test et de Storybook (captures) */
+const TABLEAU_ADMIN_DEMO = {
+  kpis: [
+    { label: "Utilisateurs", value: "25 694", delta: "+12 % sur le mois", tendance: "hausse" },
+    { label: "Offres actives", value: "847", delta: "+8 % sur le mois", tendance: "hausse" },
+    { label: "Candidatures", value: "3 421", delta: "+15 % sur le mois", tendance: "hausse" },
+    { label: "Missions en cours", value: "156", delta: "+5 % sur le mois", tendance: "hausse" },
+  ],
+  inscriptions: INSCRIPTIONS_MENSUELLES,
+  repartition: REPARTITION_PROFILS,
+  dernieres: DERNIERES_INSCRIPTIONS,
+  vigilance: [23, 7, 4, null],
+};
+
+/* Tableau de bord d’un vrai compte admin : chiffres comptés dans la base (/api/admin/statistiques). */
+function tableauAdminReel(st) {
+  const n = (x) => x.toLocaleString("fr-FR");
+  const pl = (x, un, plusieurs) => `${n(x)} ${x > 1 ? plusieurs : un}`;
+  const libelles = { chercheur: "Chercheurs", prestataire: "Prestataires", entreprise: "Entreprises", jeune: "Cap Métier", mentor: "Mentors" };
+  const total = st.utilisateurs.total;
+  const repartition = Object.entries(st.utilisateurs.parProfil)
+    .filter(([, v]) => v > 0)
+    .map(([p, v], i) => ({ name: libelles[p], value: Math.round((v * 1000) / total) / 10, nombre: v, color: COULEURS_PROFILS[i % COULEURS_PROFILS.length] }));
+  return {
+    kpis: [
+      { label: "Utilisateurs", value: n(total), delta: st.utilisateurs.ceMois ? `${pl(st.utilisateurs.ceMois, "inscrit", "inscrits")} ce mois-ci` : "Aucune inscription ce mois-ci" },
+      { label: "Offres actives", value: n(st.offresActives), delta: "Visibles par les talents" },
+      { label: "Candidatures", value: n(st.candidatures.total), delta: st.candidatures.ceMois ? `${pl(st.candidatures.ceMois, "envoyée", "envoyées")} ce mois-ci` : "Aucune ce mois-ci" },
+      { label: "Missions en cours", value: n(st.missionsEnCours), delta: "Acceptées ou commencées" },
+    ],
+    inscriptions: st.inscriptions,
+    repartition,
+    dernieres: st.dernieresInscriptions,
+    vigilance: [st.vigilance.documentsAVerifier, st.vigilance.signalementsOuverts, st.vigilance.suspendus, st.vigilance.mentorsAValider],
+  };
+}
 
 /* Infobulle des graphiques, aux couleurs de la bibliothèque */
 function InfoBulleGraphique({ active, payload, label, unite = "" }) {
@@ -6268,67 +6395,99 @@ function InfoBulleGraphique({ active, payload, label, unite = "" }) {
 const AXE = { fontSize: 12, fill: COLORS.slateLight };
 
 function AdminDashboardScreen({ onNavigate, todos }) {
-  const kpis = [
-    { label: "Utilisateurs", value: "25 694", delta: "+12 % sur le mois", icon: Users2, to: "chercheurs" },
-    { label: "Offres actives", value: "847", delta: "+8 % sur le mois", icon: Briefcase, to: "offres" },
-    { label: "Candidatures", value: "3 421", delta: "+15 % sur le mois", icon: ClipboardList, to: "candidatures" },
-    { label: "Missions en cours", value: "156", delta: "+5 % sur le mois", icon: ClipboardCheck, to: "missions" },
-  ];
+  const demo = useDemo();
+  const [stats, setStats] = useState(null);
+  const [erreur, setErreur] = useState(null);
+  useEffect(() => {
+    if (demo) return undefined;
+    let actif = true;
+    apiStatistiques().then((r) => {
+      if (!actif) return;
+      if (r.ok) setStats(r.statistiques);
+      else setErreur(r.erreur || "Les statistiques sont indisponibles pour le moment.");
+    });
+    return () => { actif = false; };
+  }, [demo]);
+
+  if (!demo && !stats) {
+    return (
+      <div className="space-y-6">
+        <p className="text-sm text-secondaire">Vue d’ensemble de la plateforme LIGGEEY et de ses utilisateurs.</p>
+        <App.Carte>
+          <p className="py-8 text-center text-sm text-secondaire" role="status">{erreur || "Chargement des statistiques…"}</p>
+        </App.Carte>
+      </div>
+    );
+  }
+
+  const t = demo ? TABLEAU_ADMIN_DEMO : tableauAdminReel(stats);
+  const ICONES_KPI = [Users2, Briefcase, ClipboardList, ClipboardCheck];
+  const CIBLES_KPI = ["chercheurs", "offres", "candidatures", "missions"];
   const alertes = [
-    { label: "Profils en attente de vérification", value: 23, target: "verifications", icon: ShieldCheck, ton: "alerte" },
-    { label: "Signalements en cours", value: 7, target: "candidatures", icon: Flag, ton: "danger" },
-    { label: "Utilisateurs suspendus", value: 4, target: "chercheurs", icon: Users2, ton: "neutre" },
-  ];
+    { label: "Documents à vérifier", value: t.vigilance[0], target: "verifications", icon: ShieldCheck, ton: "alerte" },
+    { label: "Signalements post-embauche ouverts", value: t.vigilance[1], target: "suivi", icon: Flag, ton: "danger" },
+    { label: "Utilisateurs suspendus", value: t.vigilance[2], target: "chercheurs", icon: Users2, ton: "neutre" },
+    { label: "Mentors à valider", value: t.vigilance[3], target: "mentorat", icon: UserCheck, ton: "info" },
+  ].filter((a) => a.value !== null);
+  if (demo) {
+    alertes[0].label = "Profils en attente de vérification";
+    alertes[1].label = "Signalements en cours";
+  }
+  const aucuneInscription = t.inscriptions.every((m) => m.valeur === 0);
   return (
     <div className="space-y-6">
       <p className="text-sm text-secondaire">Vue d’ensemble de la plateforme LIGGEEY et de ses utilisateurs.</p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((k) => (
-          <App.CarteStat key={k.label} icone={k.icon} titre={k.label} detail={k.delta} tendance="hausse" valeur={k.value} onClick={() => onNavigate(k.to)} />
+        {t.kpis.map((k, i) => (
+          <App.CarteStat key={k.label} icone={ICONES_KPI[i]} titre={k.label} detail={k.delta} tendance={k.tendance || "aucune"} valeur={k.value} onClick={() => onNavigate(CIBLES_KPI[i])} />
         ))}
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte titre="Inscriptions mensuelles" sousTitre="Nouveaux comptes créés, tous profils" className="xl:col-span-2">
-          <div style={{ width: "100%", height: 280 }}>
-            <ResponsiveContainer>
-              <AreaChart data={INSCRIPTIONS_MENSUELLES} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="degradeInscriptions" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="rgb(var(--primaire-500))" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="rgb(var(--primaire-500))" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
-                <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} />
-                <YAxis tick={AXE} axisLine={false} tickLine={false} />
-                <Tooltip content={<InfoBulleGraphique unite=" inscriptions" />} cursor={{ stroke: "rgb(var(--bordure-forte))" }} />
-                <Area type="monotone" dataKey="valeur" stroke="rgb(var(--primaire-500))" strokeWidth={2.5} fill="url(#degradeInscriptions)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+        <App.Carte titre="Inscriptions mensuelles" sousTitre={demo ? "Nouveaux comptes créés, tous profils" : "Nouveaux comptes créés ces 6 derniers mois, tous profils"} className="xl:col-span-2">
+          {aucuneInscription ? (
+            <App.EtatVide icone={UserPlus} titre="Aucune inscription sur la période" texte="Les nouveaux comptes apparaîtront ici, mois par mois." />
+          ) : (
+            <div style={{ width: "100%", height: 280 }}>
+              <ResponsiveContainer>
+                <BarChart data={t.inscriptions} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
+                  <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
+                  <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} />
+                  <YAxis tick={AXE} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip content={<InfoBulleGraphique unite=" inscriptions" />} cursor={{ fill: "rgb(var(--fond-doux))" }} />
+                  <Bar dataKey="valeur" fill="rgb(var(--primaire-500))" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </App.Carte>
 
         <App.Carte titre="Répartition des profils" sousTitre="Part de chaque type de compte">
-          <div className="mx-auto" style={{ width: 200, height: 200 }}>
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={REPARTITION_PROFILS} dataKey="value" innerRadius={68} outerRadius={92} paddingAngle={3} stroke="none">
-                  {REPARTITION_PROFILS.map((p) => <Cell key={p.name} fill={p.color} />)}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm">
-            {REPARTITION_PROFILS.map((p) => (
-              <li key={p.name} className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} aria-hidden="true" />
-                <span className="text-secondaire">{p.name}</span>
-                <span className="font-semibold text-principal">{p.value} %</span>
-              </li>
-            ))}
-          </ul>
+          {t.repartition.length === 0 ? (
+            <App.EtatVide icone={Users2} titre="Aucun compte pour l’instant" />
+          ) : (
+            <>
+              <div className="mx-auto" style={{ width: 200, height: 200 }}>
+                <ResponsiveContainer>
+                  <PieChart>
+                    <Pie data={t.repartition} dataKey="value" innerRadius={68} outerRadius={92} paddingAngle={t.repartition.length > 1 ? 3 : 0} stroke="none">
+                      {t.repartition.map((p) => <Cell key={p.name} fill={p.color} />)}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm">
+                {t.repartition.map((p) => (
+                  <li key={p.name} className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} aria-hidden="true" />
+                    <span className="text-secondaire">{p.name}</span>
+                    <span className="font-semibold text-principal">{p.nombre !== undefined ? p.nombre.toLocaleString("fr-FR") : `${noteFr(p.value)} %`}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </App.Carte>
       </div>
 
@@ -6340,8 +6499,9 @@ function AdminDashboardScreen({ onNavigate, todos }) {
         >
           <App.Tableau
             legende="Dernières inscriptions"
-            cleLigne="nom"
-            lignes={DERNIERES_INSCRIPTIONS}
+            cleLigne={demo ? "nom" : "id"}
+            lignes={t.dernieres}
+            vide="Aucune inscription pour l’instant."
             colonnes={[
               { cle: "nom", titre: "Utilisateur", rendu: (d) => <IdentityCell nom={d.nom} sub={d.type} /> },
               { cle: "ville", titre: "Ville" },
@@ -6405,10 +6565,11 @@ function ChercheursAdminDetail(row, { onBack, update, remove }) {
           <AdminSubListCard title="Formations suivies" items={row.formations} />
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <ActionButton label="Supprimer le compte" variant="danger" onClick={remove} />
         <ActionButton label={row.statut === "Suspendu" ? "Réactiver" : "Suspendre"} variant="warning" onClick={() => update({ statut: row.statut === "Suspendu" ? "Actif" : "Suspendu" })} />
         <ActionButton label="Vérifier le profil" variant="primary" onClick={() => update({ statut: "Vérifié" })} />
+        <ReinitialiserMotDePasse row={row} />
       </div>
     </div>
   );
@@ -6471,10 +6632,11 @@ function PrestatairesAdminDetail(row, { onBack, update, remove }) {
           <AdminSubListCard title="Avis clients récents" items={row.avis} />
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <ActionButton label="Supprimer" variant="danger" onClick={remove} />
         <ActionButton label={row.statut === "Suspendu" ? "Réactiver" : "Suspendre"} variant="warning" onClick={() => update({ statut: row.statut === "Suspendu" ? "Actif" : "Suspendu" })} />
         <ActionButton label="Vérifier le profil" variant="primary" onClick={() => update({ statut: "Vérifié" })} />
+        <ReinitialiserMotDePasse row={row} />
       </div>
     </div>
   );
@@ -6536,10 +6698,11 @@ function EntreprisesAdminDetail(row, { onBack, update, remove }) {
           <AdminSubListCard title={`Recrutements récents (${row.recrutements.length})`} items={row.recrutements} />
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <ActionButton label="Supprimer" variant="danger" onClick={remove} />
         <ActionButton label={row.statut === "Suspendu" ? "Réactiver" : "Suspendre"} variant="warning" onClick={() => update({ statut: row.statut === "Suspendu" ? "Actif" : "Suspendu" })} />
         <ActionButton label="Vérifier l’entreprise" variant="primary" onClick={() => update({ statut: "Vérifié" })} />
+        <ReinitialiserMotDePasse row={row} />
       </div>
     </div>
   );
@@ -6916,10 +7079,14 @@ function MentoratAdminDetail(row, { onBack, update, remove }) {
           <AdminSubListCard title={`Membres accompagnés actuellement (${row.membresActuels.length})`} items={row.membresActuels} />
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <ActionButton label="Supprimer" variant="danger" onClick={remove} />
-        <ActionButton label={row.statut === "Inactif" ? "Réactiver" : "Désactiver"} variant="warning" onClick={() => update({ statut: row.statut === "Inactif" ? "Actif" : "Inactif" })} />
-        <ActionButton label="Vérifier le profil" variant="primary" onClick={() => update({ statut: "Actif" })} />
+        {row.statut === "En attente" ? (
+          <ActionButton label="Valider le mentor" variant="primary" icon={UserCheck} onClick={() => update({ statut: "Actif" })} />
+        ) : (
+          <ActionButton label={row.statut === "Inactif" ? "Réactiver" : "Désactiver"} variant="warning" onClick={() => update({ statut: row.statut === "Inactif" ? "Actif" : "Inactif" })} />
+        )}
+        <ReinitialiserMotDePasse row={row} />
       </div>
     </div>
   );
@@ -6938,7 +7105,7 @@ function MentoratAdminScreen() {
         { key: "nom", label: "Mentor", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={r.metier} photo={r.photo} />, exportSub: { label: "Métier", key: "metier" } },
         { key: "mentoresActifs", label: "Mentorés actifs", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.mentoresActifs} mentorés</span> },
         { key: "specialite", label: "Spécialité", flex: 1 },
-        { key: "note", label: "Note globale", flex: 1, render: (r) => <span className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>★ {noteFr(r.note)}/5</span> },
+        { key: "note", label: "Note globale", flex: 1, render: (r) => (r.note > 0 ? <span className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>★ {noteFr(r.note)}/5</span> : <span className="text-sm text-discret">Pas encore de note</span>) },
         { key: "statut", label: "Statut", flex: 1, render: (r) => <StatusBadge status={r.statut} /> },
       ]}
       exportExtra={[{ label: "Téléphone", key: "telephone" }, { label: "E-mail", key: "email" }]}
@@ -8082,23 +8249,42 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
 
 const CHAMPS_MOT_DE_PASSE = [
   { k: "actuel", l: "Mot de passe actuel", auto: "current-password" },
-  { k: "nouveau", l: "Nouveau mot de passe", auto: "new-password", aide: "8 caractères minimum." },
+  { k: "nouveau", l: "Nouveau mot de passe", auto: "new-password" },
   { k: "confirmation", l: "Confirmer le nouveau mot de passe", auto: "new-password" },
 ];
 
-function PasswordChanger() {
+function PasswordChanger({ minimum = 8 }) {
+  const serveur = React.useContext(ServeurContext);
   const [open, setOpen] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreursServeur, setErreursServeur] = useState({});
+  const aide = `${minimum} caractères minimum, dont un chiffre.`;
   const f = useFormulaire({ actuel: "", nouveau: "", confirmation: "" }, (p) => ({
     actuel: !p.actuel && "Saisissez votre mot de passe actuel.",
-    nouveau: p.nouveau.length < 8 && "Le nouveau mot de passe doit contenir au moins 8 caractères.",
+    nouveau: (p.nouveau.length < minimum || !/\d/.test(p.nouveau)) && `Le nouveau mot de passe doit contenir au moins ${minimum} caractères, dont un chiffre.`,
     confirmation: p.nouveau !== p.confirmation && "Les deux nouveaux mots de passe ne correspondent pas.",
   }));
 
   function fermer() {
     f.setV({ actuel: "", nouveau: "", confirmation: "" });
     f.setEssai(false);
+    setErreursServeur({});
     setOpen(false);
   }
+
+  const enregistrer = f.soumettre(async (p) => {
+    if (!serveur?.compte) { fermer(); notify("Mot de passe modifié."); return; }
+    setEnvoi(true);
+    const r = await apiChangerMotDePasse(p.actuel, p.nouveau);
+    setEnvoi(false);
+    if (!r.ok) {
+      setErreursServeur(r.erreurs || {});
+      if (!r.erreurs) notify(r.erreur || "Modification impossible pour le moment.", "info");
+      return;
+    }
+    fermer();
+    notify("Mot de passe modifié.");
+  });
 
   if (!open) {
     return (
@@ -8108,15 +8294,26 @@ function PasswordChanger() {
     );
   }
   return (
-    <form onSubmit={f.soumettre(() => { fermer(); notify("Mot de passe modifié."); })} noValidate className="mt-3 max-w-md space-y-4 rounded-lg border border-base p-5">
-      {CHAMPS_MOT_DE_PASSE.map((c) => (
-        <Champ key={c.k} id={`pwd-${c.k}`} label={c.l} requis aide={c.aide} erreur={f.err(c.k)}>
-          <input {...f.attrs(`pwd-${c.k}`, c.k, { requis: true, aide: c.aide })} type="password" autoComplete={c.auto} className={FORM.champ(f.err(c.k))} />
-        </Champ>
-      ))}
+    <form onSubmit={enregistrer} noValidate className="mt-3 max-w-md space-y-4 rounded-lg border border-base p-5">
+      {CHAMPS_MOT_DE_PASSE.map((c) => {
+        const aideChamp = c.k === "nouveau" ? aide : c.aide;
+        const erreur = f.err(c.k) || erreursServeur[c.k] || null;
+        return (
+          <Champ key={c.k} id={`pwd-${c.k}`} label={c.l} requis aide={aideChamp} erreur={erreur}>
+            <input
+              {...f.attrs(`pwd-${c.k}`, c.k, { requis: true, aide: aideChamp })}
+              onChange={(e) => { f.set(c.k, e.target.value); if (erreursServeur[c.k]) setErreursServeur((x) => ({ ...x, [c.k]: null })); }}
+              aria-invalid={erreur ? true : undefined}
+              type="password"
+              autoComplete={c.auto}
+              className={FORM.champ(erreur)}
+            />
+          </Champ>
+        );
+      })}
       <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
-        <App.Bouton variante="neutre" onClick={fermer}>Annuler</App.Bouton>
-        <App.Bouton type="submit">Changer le mot de passe</App.Bouton>
+        <App.Bouton variante="neutre" onClick={fermer} disabled={envoi}>Annuler</App.Bouton>
+        <App.Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Changer le mot de passe"}</App.Bouton>
       </div>
     </form>
   );
@@ -8256,6 +8453,9 @@ function EquipeAdmins() {
 }
 
 function ParametresScreen() {
+  const serveur = React.useContext(ServeurContext);
+  const demo = estDemo(serveur);
+  const compte = serveur?.compte;
   const [toggles, setToggles] = useState({
     notifNouveauProfil: true,
     notifSignalement: true,
@@ -8276,17 +8476,31 @@ function ParametresScreen() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
           <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Compte administrateur</h3>
-          <Row label="Nom" value="Admin LIGGEEY" /><div className="h-2" />
-          <Row label="Rôle" value="Super admin" /><div className="h-2" />
-          <Row label="E-mail" value="admin@liggeey.sn" />
+          {demo ? (
+            <>
+              <Row label="Nom" value="Admin LIGGEEY" /><div className="h-2" />
+              <Row label="Rôle" value="Administrateur" /><div className="h-2" />
+              <Row label="E-mail" value="admin@liggeey.sn" />
+            </>
+          ) : (
+            <>
+              <Row label="Nom" value={compte.nom} /><div className="h-2" />
+              <Row label="Rôle" value={compte.role || "Administrateur"} /><div className="h-2" />
+              <Row label="E-mail" value={compte.email || "—"} />
+            </>
+          )}
         </div>
         <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
           <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Sécurité</h3>
-          <label className="flex items-center justify-between py-1.5 cursor-pointer">
-            <span className="text-sm" style={{ color: COLORS.slate }}>Authentification à deux facteurs</span>
-            <input type="checkbox" checked={toggles.doubleAuth} onChange={() => toggle("doubleAuth")} className="w-4 h-4 accent-primaire-500" />
-          </label>
-          <PasswordChanger />
+          {demo ? (
+            <label className="flex items-center justify-between py-1.5 cursor-pointer">
+              <span className="text-sm" style={{ color: COLORS.slate }}>Authentification à deux facteurs</span>
+              <input type="checkbox" checked={toggles.doubleAuth} onChange={() => toggle("doubleAuth")} className="w-4 h-4 accent-primaire-500" />
+            </label>
+          ) : (
+            <p className="text-sm text-secondaire">Choisissez un mot de passe d’au moins 12 caractères, que vous n’utilisez nulle part ailleurs.</p>
+          )}
+          <PasswordChanger minimum={demo ? 8 : 12} />
         </div>
       </div>
 
@@ -8296,6 +8510,7 @@ function ParametresScreen() {
         <App.ChoixTheme label="Thème de la plateforme" />
       </App.Carte>
 
+      {demo && (<>
       <div className="rounded-lg border bg-surface p-6 mb-4" style={{ borderColor: COLORS.border }}>
         <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Notifications administrateur</h3>
         {[
@@ -8314,6 +8529,7 @@ function ParametresScreen() {
         Enregistrer les modifications
       </button>
       {saved && <span className="ml-3 text-sm" style={{ color: COLORS.success }}>Préférences enregistrées.</span>}
+      </>)}
     </div>
   );
 }
@@ -9268,6 +9484,18 @@ function hashStr(s) {
 }
 
 function mentorProfile(m) {
+  // Vrai mentor (compte validé) : seulement ce qu’il a écrit dans son profil, rien d’inventé.
+  if (m.reel) {
+    const st = m.stats || {};
+    return {
+      bio: m.bio || `${m.role} avec ${m.exp} ans d’expérience.`,
+      langues: m.langues || [],
+      formats: m.formats?.length ? m.formats : ["Visio", "Téléphone", "Au bureau de Dakar"],
+      stats: { mentores: st.mentores ?? 0, note: "Pas encore de note", anciennete: st.anciennete || "—", heures: st.heures ?? 0 },
+      parcours: [],
+      themes: m.competences || [],
+    };
+  }
   const h = hashStr(m.id);
   const emp = (k) => MENTOR_EMPLOYEURS[(h + k) % MENTOR_EMPLOYEURS.length];
   const debut = 2026 - m.exp;
@@ -9456,7 +9684,10 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
         </>}
         titre={mentor.nom}
         sousTitre={`${mentor.role} · ${mentor.exp} ans d’expérience`}
-        meta={<>
+        meta={mentor.reel ? <>
+          <MetaOffre icone={Video}>{profile.formats.join(", ")}</MetaOffre>
+          {profile.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profile.langues.join(", ")}</MetaOffre>}
+        </> : <>
           <MetaOffre icone={Star}>{profile.stats.note}</MetaOffre>
           <MetaOffre icone={UsersRound}>{profile.stats.mentores} mentorés</MetaOffre>
           <MetaOffre icone={Clock}>{profile.stats.heures} h de mentorat</MetaOffre>
@@ -9474,16 +9705,20 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
             titre="Aperçu du mentor"
             items={[
               { icone: Briefcase, libelle: "Expérience", valeur: `${mentor.exp} ans · ${mentor.role}` },
-              { icone: MessageCircle, libelle: "Langues", valeur: profile.langues.join(", ") },
+              { icone: MessageCircle, libelle: "Langues", valeur: profile.langues.join(", ") || "—" },
               { icone: Video, libelle: "Formats des séances", valeur: profile.formats.join(", ") },
-              { icone: UsersRound, libelle: "Mentorés accompagnés", valeur: profile.stats.mentores },
-              { icone: Star, libelle: "Note de satisfaction", valeur: profile.stats.note },
+              ...(mentor.reel ? [] : [
+                { icone: UsersRound, libelle: "Mentorés accompagnés", valeur: profile.stats.mentores },
+                { icone: Star, libelle: "Note de satisfaction", valeur: profile.stats.note },
+              ]),
               { icone: CalendarDays, libelle: "Sur LIGGEEY depuis", valeur: profile.stats.anciennete },
             ]}
           />
-          <App.Carte titre="Domaines d’accompagnement">
-            <Etiquettes items={themes} />
-          </App.Carte>
+          {themes.length > 0 && (
+            <App.Carte titre="Domaines d’accompagnement">
+              <Etiquettes items={themes} />
+            </App.Carte>
+          )}
         </>}
         principal={<>
       <App.Onglets onglets={tabs} actif={tab} onChange={setTab} label="Sections du profil du mentor" />
@@ -9493,7 +9728,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
           <App.Carte titre="À propos">
             <p className="text-[15px] leading-[1.7] text-secondaire">{profile.bio}</p>
           </App.Carte>
-          <App.Carte titre="Parcours professionnel">
+          {profile.parcours.length > 0 && <App.Carte titre="Parcours professionnel">
             <ol className="relative">
               {profile.parcours.map((p, i) => (
                 <li key={i} className="flex gap-3 pb-5 last:pb-0">
@@ -9509,7 +9744,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
                 </li>
               ))}
             </ol>
-          </App.Carte>
+          </App.Carte>}
         </div>
       )}
 
@@ -9553,7 +9788,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
                   </div>
                 ) : (
                   <div className="flex gap-2 flex-wrap">
-                    {u.format !== "Au bureau de Dakar" && (
+                    {u.format !== "Au bureau de Dakar" && !mentor.reel && (
                       <button type="button" onClick={() => notify(`Connexion à la séance avec ${mentor.nom}…`)} className="rounded px-4 py-2 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange }}>Rejoindre</button>
                     )}
                     <button type="button" onClick={() => setBooking({ mode: "move", id: u.id })} className="rounded px-4 py-2 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Reprogrammer</button>
@@ -10964,9 +11199,11 @@ function useJeuneConnecte() {
   return { moi, majMoi, jeunes };
 }
 
-/** Mentors de démo (MENTORS), plus les vrais mentors avec le serveur. */
+/** Mentors de démo (MENTORS), plus les vrais mentors avec le serveur. Un vrai compte ne voit que les vrais mentors. */
 function useMentors() {
+  const demo = useDemo();
   const [autres] = useStore("cap-mentors", []);
+  if (!demo) return autres;
   return autres.length ? [...MENTORS, ...autres.filter((a) => !MENTORS.some((m) => m.id === a.id))] : MENTORS;
 }
 const mentorParId = (liste, id) => (id ? liste.find((m) => m.id === id) : undefined);
@@ -10994,6 +11231,7 @@ function useListeJeune(cle, initial, champ) {
 /* ---------- Cap Métier (jeune) : mon parcours ---------- */
 
 function CapParcoursScreen({ onNavigate, todos }) {
+  const demo = useDemo();
   const { moi } = useJeuneConnecte();
   const [seances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const mentor = mentorParId(useMentors(), moi.mentorId);
@@ -11052,7 +11290,7 @@ function CapParcoursScreen({ onNavigate, todos }) {
       {mineur && moi.parent && (
         <NoteMineur>
           {moi.parent.accord === "Confirmé"
-            ? `${moi.parent.nom} (${moi.parent.lien.toLowerCase()}) a donné son accord et reçoit un SMS avant chaque séance. `
+            ? `${moi.parent.nom} (${moi.parent.lien.toLowerCase()}) a donné son accord${demo ? " et reçoit un SMS avant chaque séance" : " et sera prévenu de vos séances"}. `
             : `Nous attendons l’accord de ${moi.parent.nom}. `}
           Avant 18 ans, vos séances ont lieu en groupe ou au bureau de Dakar. À partir du {dateMajorite(moi.naissance)}, vous pourrez aussi ouvrir l’espace emploi ou l’espace prestataire.
         </NoteMineur>
@@ -11142,6 +11380,7 @@ function CapOrientationScreen({ onNavigate }) {
 /* ---------- Cap Métier (jeune) : ateliers découverte ---------- */
 
 function CapAteliersScreen() {
+  const demo = useDemo();
   const { moi } = useJeuneConnecte();
   const [inscrits, setInscrits] = useListeJeune("cap-ateliers", ["at-couture"], "ateliers");
   const [vue, setVue] = useState("tous");
@@ -11154,7 +11393,7 @@ function CapAteliersScreen() {
       notify("Inscription annulée.", "info");
     } else {
       setInscrits((l) => [...l, a.id]);
-      notify(mineur ? "Inscription enregistrée. Votre parent ou tuteur est prévenu par SMS." : "Inscription enregistrée.");
+      notify(mineur ? (demo ? "Inscription enregistrée. Votre parent ou tuteur est prévenu par SMS." : "Inscription enregistrée. L’équipe LIGGEEY prévient votre parent ou tuteur.") : "Inscription enregistrée.");
     }
   }
 
@@ -11357,7 +11596,7 @@ function CapMentorScreen() {
             <DemandeSeanceForm
               mineur={mineur}
               onEnvoyer={(s) => {
-                const avertir = () => notify(mineur ? `Demande envoyée à ${mentor.nom}. Votre parent ou tuteur est prévenu par SMS.` : `Demande envoyée à ${mentor.nom}.`);
+                const avertir = () => notify(mineur ? `Demande envoyée à ${mentor.nom}. ${serveur ? "L’équipe LIGGEEY prévient votre parent ou tuteur." : "Votre parent ou tuteur est prévenu par SMS."}` : `Demande envoyée à ${mentor.nom}.`);
                 if (!serveur) { setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: moi.id, statut: "Demandée", ...s }]); avertir(); return; }
                 apiCreerSeance({ ...s, mentoreId: moi.id }).then((r) => {
                   if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
@@ -11924,9 +12163,72 @@ function SeancesMentorScreen() {
 
 /* ---------- Espace mentor : mon profil ---------- */
 
+/* Profil public d’un vrai mentor : il le remplit lui-même (présentation, domaines, langues, formats).
+   C’est ce que voient les chercheurs, les prestataires et l’admin. */
+const LANGUES_MENTOR = ["Français", "Wolof", "Anglais", "Pulaar", "Sérère", "Diola", "Mandingue", "Soninké", "Arabe"];
+function FormulaireProfilMentor({ mentor, onFermer }) {
+  const [, setMoi] = useStore("cap-mentor-moi", null);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const f = useFormulaire(
+    { bio: mentor.bio || "", competences: (mentor.competences || []).join(", "), langues: mentor.langues || [], formats: mentor.formats || [] },
+    (p) => ({
+      bio: p.bio.trim().length < 20 && "Présentez-vous en quelques phrases (20 caractères au moins).",
+      formats: !p.formats.length && "Choisissez au moins un format de séance.",
+    }),
+  );
+  const basculer = (k, val) => f.set(k, f.v[k].includes(val) ? f.v[k].filter((x) => x !== val) : [...f.v[k], val]);
+  const enregistrer = f.soumettre(async (p) => {
+    setEnvoi(true);
+    setErreur("");
+    const competences = p.competences.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+    const r = await apiProfilMentor({ bio: p.bio.trim(), competences, langues: p.langues, formats: p.formats });
+    setEnvoi(false);
+    if (!r.ok) { setErreur(r.erreur || "Enregistrement impossible pour le moment."); return; }
+    setMoi(r.mentorMoi);
+    notify("Profil enregistré.");
+    onFermer();
+  });
+  return (
+    <App.Carte titre="Modifier mon profil de mentor" sousTitre="Ces informations sont visibles par les personnes que vous pouvez accompagner.">
+      <form onSubmit={enregistrer} noValidate className="space-y-5">
+        <Champ id="mentor-bio" label="À propos de vous" requis erreur={f.err("bio")} aide="Votre métier, ce que vous aimez transmettre, les personnes que vous accompagnez.">
+          <textarea {...f.attrs("mentor-bio", "bio", { requis: true, aide: true })} rows={5} maxLength={1200} className={FORM.zone(f.err("bio"))} />
+        </Champ>
+        <Champ id="mentor-competences" label="Domaines d’accompagnement" aide="Séparés par des virgules. Ex. : Préparation d’entretien, Rédaction de CV, Comptabilité">
+          <input {...f.attrs("mentor-competences", "competences", { aide: true })} className={FORM.champ()} />
+        </Champ>
+        <fieldset>
+          <legend className={AUTH.libelle}>Langues parlées</legend>
+          <div className="flex flex-wrap gap-2">
+            {LANGUES_MENTOR.map((l) => (
+              <button key={l} type="button" aria-pressed={f.v.langues.includes(l)} onClick={() => basculer("langues", l)} className={FORM.pastille(f.v.langues.includes(l))}>{l}</button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className={AUTH.libelle}>Formats des séances <span aria-hidden="true" className="text-marque">*</span></legend>
+          <div className="flex flex-wrap gap-2">
+            {FORMATS_MENTORAT.map((x) => (
+              <button key={x} type="button" aria-pressed={f.v.formats.includes(x)} onClick={() => basculer("formats", x)} className={FORM.pastille(f.v.formats.includes(x))}>{x}</button>
+            ))}
+          </div>
+          {f.err("formats") && <p className={AUTH.aide(true)}>{f.err("formats")}</p>}
+        </fieldset>
+        {erreur && <p role="alert" className="text-sm text-statut-danger">{erreur}</p>}
+        <div className={FORM.actions}>
+          <App.Bouton variante="neutre" onClick={onFermer} disabled={envoi}>Annuler</App.Bouton>
+          <App.Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer"}</App.Bouton>
+        </div>
+      </form>
+    </App.Carte>
+  );
+}
+
 function MentorProfilScreen({ onNavigate = () => {} }) {
   const MENTOR_CONNECTE = useMentorConnecte();
   const serveur = React.useContext(ServeurContext);
+  const [edition, setEdition] = useState(false);
   const [disponible, setDisponibleLocal] = useStore("mentor-disponible", true);
   const setDisponible = (v) => {
     setDisponibleLocal(v);
@@ -11949,17 +12251,30 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
       <EnTeteFiche
         visuel={<AvatarListe nom={mentor.nom} photo={mentor.photo} taille="lg" />}
         badges={<>
-          <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Mentor vérifié par LIGGEEY</App.Badge>
+          {mentor.reel && !mentor.valide ? (
+            <App.Badge ton="alerte" taille="moyen"><Clock size={13} aria-hidden="true" /> En cours de validation par LIGGEEY</App.Badge>
+          ) : (
+            <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Mentor vérifié par LIGGEEY</App.Badge>
+          )}
           <App.Badge ton={disponible ? "succes" : "neutre"} point taille="moyen">{disponible ? "Accepte de nouveaux mentorés" : "Complet pour le moment"}</App.Badge>
         </>}
         titre={mentor.nom}
         sousTitre={`${mentor.role} · ${mentor.exp} ans d’expérience`}
         meta={<>
-          <MetaOffre icone={MessageCircle}>{m.langues.join(", ")}</MetaOffre>
+          {m.langues.length > 0 && <MetaOffre icone={MessageCircle}>{m.langues.join(", ")}</MetaOffre>}
           <MetaOffre icone={Video}>{m.formats.join(", ")}</MetaOffre>
-          <MetaOffre icone={Star}>{m.stats.note}</MetaOffre>
+          {!mentor.reel && <MetaOffre icone={Star}>{m.stats.note}</MetaOffre>}
         </>}
+        actions={mentor.reel && !edition && (
+          <App.Bouton variante="neutre" onClick={() => setEdition(true)}><Pencil size={15} aria-hidden="true" /> Modifier mon profil</App.Bouton>
+        )}
       />
+      {mentor.reel && !mentor.valide && (
+        <p className="rounded-md border border-base bg-doux px-4 py-3 text-sm text-secondaire">
+          L’équipe LIGGEEY examine votre candidature : elle vous contacte pour un court échange. Complétez votre profil en attendant : il sera proposé aux personnes à accompagner dès votre validation.
+        </p>
+      )}
+      {edition && <FormulaireProfilMentor mentor={mentor} onFermer={() => setEdition(false)} />}
 
       <ChiffresProfil
         items={[
@@ -11973,15 +12288,21 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
       <MiseEnPageFiche
         principal={<>
           <App.Carte titre="À propos">
-            <p className="text-[15px] leading-[1.7] text-secondaire">{m.bio}</p>
+            {mentor.reel && !mentor.bio ? (
+              <p className="text-sm text-secondaire">Présentez-vous en quelques phrases : c’est la première chose que liront les personnes à accompagner.</p>
+            ) : (
+              <p className="text-[15px] leading-[1.7] text-secondaire">{m.bio}</p>
+            )}
           </App.Carte>
-          <App.Carte titre="Parcours professionnel">
-            <FriseParcours etapes={m.parcours} />
-          </App.Carte>
+          {m.parcours.length > 0 && (
+            <App.Carte titre="Parcours professionnel">
+              <FriseParcours etapes={m.parcours} />
+            </App.Carte>
+          )}
           <App.Carte titre="Domaines d’accompagnement">
-            <Etiquettes items={mentor.competences || m.themes} />
+            {(mentor.competences || m.themes).length ? <Etiquettes items={mentor.competences || m.themes} /> : <p className="text-sm text-secondaire">Indiquez les sujets sur lesquels vous pouvez aider : CV, entretiens, votre métier…</p>}
           </App.Carte>
-          <App.Carte titre="Charte du mentor" actions={<StatusBadge status="Signée" />}>
+          <App.Carte titre="Charte du mentor" actions={!mentor.reel && <StatusBadge status="Signée" />}>
             <ListeCoches items={CHARTE_MENTOR} />
           </App.Carte>
         </>}
@@ -11999,11 +12320,11 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
             items={[
               { icone: Briefcase, libelle: "Métier", valeur: mentor.role },
               { icone: TrendingUp, libelle: "Expérience", valeur: `${mentor.exp} ans` },
-              { icone: MessageCircle, libelle: "Langues", valeur: m.langues.join(", ") },
+              { icone: MessageCircle, libelle: "Langues", valeur: m.langues.join(", ") || "—" },
               { icone: Video, libelle: "Formats des séances", valeur: m.formats.join(", ") },
               { icone: CalendarCheck, libelle: "Mentor sur LIGGEEY depuis", valeur: m.stats.anciennete },
               { icone: UsersRound, libelle: "Mentorés accompagnés au total", valeur: m.stats.mentores },
-              { icone: Star, libelle: "Note des mentorés", valeur: m.stats.note },
+              ...(mentor.reel ? [] : [{ icone: Star, libelle: "Note des mentorés", valeur: m.stats.note }]),
             ]}
           />
         </>}
@@ -12016,6 +12337,7 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
 
 function CapMetierAdminDetail({ jeune, onBack, maj }) {
   const MENTORS = useMentors();
+  const demo = useDemo();
   const [mentorId, setMentorId] = useState(jeune.mentorId || "");
   const age = ageAu(jeune.naissance);
   const mineur = age < AGE_MAJORITE;
@@ -12026,7 +12348,7 @@ function CapMetierAdminDetail({ jeune, onBack, maj }) {
     const m = MENTORS.find((x) => x.id === mentorId);
     if (!m || accordManquant) return;
     maj({ mentorId: m.id });
-    notify(`${m.nom} est maintenant le mentor de ${jeune.nom}.${mineur ? " Le parent ou tuteur est prévenu par SMS." : ""}`);
+    notify(`${m.nom} est maintenant le mentor de ${jeune.nom}.${mineur ? (demo ? " Le parent ou tuteur est prévenu par SMS." : " Pensez à prévenir le parent ou tuteur.") : ""}`);
   }
 
   return (
@@ -12056,7 +12378,11 @@ function CapMetierAdminDetail({ jeune, onBack, maj }) {
               <App.LigneInfo icone={Phone} libelle="Téléphone">{jeune.parent.telephone}</App.LigneInfo>
               {accordManquant && (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <App.Bouton petit variante="doux" onClick={() => notify(`SMS de relance envoyé à ${jeune.parent.nom}.`)}>Relancer par SMS</App.Bouton>
+                  {demo ? (
+                    <App.Bouton petit variante="doux" onClick={() => notify(`SMS de relance envoyé à ${jeune.parent.nom}.`)}>Relancer par SMS</App.Bouton>
+                  ) : (
+                    <a href={`tel:${String(jeune.parent.telephone || "").replace(/\s/g, "")}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded bg-marque-doux px-4 text-sm font-semibold text-marque-fort hover:brightness-95"><Phone size={15} aria-hidden="true" /> Appeler le parent</a>
+                  )}
                   <App.Bouton petit variante="neutre" onClick={() => { maj({ parent: { ...jeune.parent, accord: "Confirmé" } }); notify("Accord parental enregistré."); }}>Enregistrer l’accord reçu</App.Bouton>
                 </div>
               )}
@@ -12398,6 +12724,8 @@ function ecranDeDepart({ ecranInitial, espaceInitial, profilInitial, cheminIniti
 export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = null, profilInitial = null, cheminInitial = null, profilAdresse = null, synchroniserAdresse = false, compte = undefined, onPret = null } = {}) {
   const modeServeur = compte !== undefined;
   const [compteCourant, setCompteCourant] = useState(compte ?? null);
+  // Vraie date pour les vrais comptes (et la connexion, l’inscription) ; date de démo pour les personnages et Storybook.
+  horlogeReelle(modeServeur && !(compteCourant && estPersonnage(compteCourant.email)));
   const compteRef = useRef(compteCourant);
   compteRef.current = compteCourant;
   const [saved] = useState(loadSnapshot);
@@ -12676,10 +13004,17 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   useEffect(() => {
     if (!compteCoachings) return undefined;
     let actif = true;
-    apiCoachings().then((r) => {
+    // Vrai compte : les mentors validés par l’admin ; personnage de test : les mentors de démonstration.
+    const personnage = estPersonnage(compteCoachings.email);
+    Promise.all([apiCoachings(), personnage ? Promise.resolve(null) : apiMentors()]).then(([r, rm]) => {
       if (!actif) return;
       const prestataire = compteCoachings.profil === "prestataire";
-      setStoreData((d) => ({ ...d, [prestataire ? "coachings-p" : "coachings-c"]: coachingsDepuisServeur(prestataire ? MENTORS_PRESTATAIRE : MENTORS, r.coachings || {}) }));
+      const mentors = personnage ? (prestataire ? MENTORS_PRESTATAIRE : MENTORS) : rm?.mentors || [];
+      setStoreData((d) => ({
+        ...d,
+        [prestataire ? "coachings-p" : "coachings-c"]: coachingsDepuisServeur(mentors, r.coachings || {}),
+        ...(personnage ? {} : { "cap-mentors": mentors }),
+      }));
       setCoachingsCharges(compteCoachings.id);
     });
     return () => { actif = false; };
@@ -12821,7 +13156,10 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   const regulAutres = readStore(storeData, "regul-autres", REGUL_DEMANDES_AUTRES);
   const embaucheChercheur = modeServeur ? readStore(storeData, "embauche-chercheur", null) : EMBAUCHE_CHERCHEUR;
   const pointsSuivi = embaucheChercheur ? JALONS.filter((j) => jalonStatut(embaucheChercheur.dateIso, j, suiviChercheur.reponses[j.id], refSuivi(embaucheChercheur)) === "À compléter") : [];
-  const prochainCoaching = (coachingsChercheur[MENTORS[0].id] || defaultCoachings(MENTORS[0])).upcoming[0];
+  const demoRacine = !modeServeur || estCompteDemo;
+  const coachingReel = demoRacine ? null : prochainCoachingReel(readStore(storeData, "cap-mentors", []), coachingsChercheur);
+  const mentorCoaching = demoRacine ? MENTORS[0] : coachingReel?.mentor;
+  const prochainCoaching = demoRacine ? (coachingsChercheur[MENTORS[0].id] || defaultCoachings(MENTORS[0])).upcoming[0] : coachingReel?.coaching;
   const regulChoix = readStore(storeData, "regul-choix", null);
   const regulActif = regulEngage(regulSteps, regulChoix);
   const regulRefusees = regulActif ? regulSteps.filter((st) => st.statut === "Refusé") : [];
@@ -12861,7 +13199,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     chercheur: [
       tacheMessages,
       ...pointsSuivi.map((j) => ({ label: `Répondre au point de suivi « ${j.label} »`, to: "suivi", icon: HeartHandshake })),
-      prochainCoaching && { label: `Coaching avec ${MENTORS[0].nom} : ${prochainCoaching.date}`, to: "mentors", data: { mentorId: MENTORS[0].id }, icon: Calendar },
+      prochainCoaching && { label: `Coaching avec ${mentorCoaching.nom} : ${prochainCoaching.date}`, to: "mentors", data: { mentorId: mentorCoaching.id }, icon: Calendar },
     ],
     prestataire: [
       tacheMessages,
