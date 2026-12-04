@@ -93,7 +93,9 @@ Les formules Essentiel, Premium et Entreprise se paient par Wave ou Orange Money
 
 ## 6. Créer votre compte admin
 
-Les admins ne passent pas par l'inscription. Sur votre ordinateur :
+Les admins ne passent pas par l'inscription. Le **premier** compte admin se crée sur votre ordinateur (ci-dessous). Les suivants s'ajoutent depuis la plateforme : Paramètres › Administrateurs › **Ajouter un admin**.
+
+Premier compte, sur votre ordinateur :
 
 1. Dans Vercel, Storage › votre base Neon, copiez l'adresse **directe** (`DATABASE_URL_UNPOOLED`, sans « pooler »).
 2. Dans le terminal de VS Code, dans le dossier `site-liggeey`, tapez `npm run db:admin`, puis Entrée.

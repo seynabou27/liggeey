@@ -39,6 +39,14 @@ export const apiSupprimerAdmin = ({ ressource }, id) => appeler(element(ressourc
 /** Décision de l’admin sur une offre à vérifier : statut « Active » ou « Refusée » (avec motif). → { ok, offre } */
 export const apiDeciderOffre = (id, statut, motif) => appeler(element('offres', id), { method: 'PATCH', corps: { modif: { statut, motif } } });
 
+/* ---------- Équipe LIGGEEY (Paramètres de l’admin) ---------- */
+
+/** → { ok, admins } */
+export const apiAdmins = () => appeler('/api/admin/admins');
+
+/** { nom, email, telephone, motDePasse } → { ok, admin } ou { ok: false, erreur, erreurs: { champ: message } } */
+export const apiCreerAdmin = (admin) => appeler('/api/admin/admins', { method: 'POST', corps: admin });
+
 /* ---------- Espaces ---------- */
 
 /** Offres et candidatures de l’espace connecté (chercheur, entreprise, admin). */
