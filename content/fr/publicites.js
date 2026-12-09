@@ -35,7 +35,20 @@
  */
 export const publicites = {
   mention: 'Publicité',
-  campagnes: [],
+  campagnes: [
+    // Promotion de LIGGEEY elle-même (aucune marque tierce) : la bannière animée de la campagne d’exemple,
+    // sur le vrai site. Pas de mention « Publicité ». Jamais pour les comptes de test (captures inchangées).
+    {
+      id: 'liggeey-promotion',
+      annonceur: 'LIGGEEY',
+      lien: '/a-propos',
+      alt: 'LIGGEEY : rendons l’insertion plus facile et plus juste. Découvrir LIGGEEY.',
+      animation: 'liggeey',
+      emplacements: ['accueil', 'ressources', 'tableau-de-bord'],
+      debut: '2026-12-09',
+      fin: '2027-12-31',
+    },
+  ],
   exemple: {
     id: 'exemple-liggeey',
     annonceur: 'LIGGEEY',
