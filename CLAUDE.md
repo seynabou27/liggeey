@@ -179,7 +179,17 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
 - **Données** :
   - les comptes sont réels (base PostgreSQL, API `app/api/auth/`). Le nom, le rôle et les initiales affichés dans la coquille viennent du compte connecté ;
   - offres, candidatures (étape 2), messagerie (étape 3), profils et documents (étape 4), services, missions, avis et régularisation des prestataires (étape 5), Cap Métier et mentorat (étape 6), abonnements, paiements, suivi post-embauche et coachings (étape 7) sont dans la base. Avec le serveur, ces données ne sont jamais gardées dans le navigateur (`CLES_SERVEUR`, et l’état du composant racine pour les formules, paiements et suivi) ;
-  - le reste est encore de démonstration, gardé dans le navigateur (localStorage) : formations, planning, archives et statistiques de l’admin (graphiques, « 87 % », « 6,8 % »)…
+  - **vrais comptes et personnages (audit UX du 4 décembre 2026)** : `estDemo(serveur)` / `useDemo()` vaut vrai seulement dans Storybook et pour les personnages (`estPersonnage`). Un vrai compte ne voit jamais de donnée inventée : ses vraies données ou un état vide honnête. Les personnages gardent l’affichage des captures. L’horloge suit la même règle (`horlogeReelle`, `demoNow()` : date du jour pour un vrai compte, `DEMO_TODAY` sinon). Ce qui a changé pour les vrais comptes :
+    - tableau de bord de l’admin : `/api/admin/statistiques` (`lib/serveur/statistiques.mjs` : inscriptions, offres, candidatures, missions, points de vigilance) ; abonnements : revenus des vrais paiements ; suivi, régularisations et communication : chiffres calculés (les « 87 % », « 6,8 % », « 38 % », « 41 h », « 1 247 » et les archives restent pour les personnages) ;
+    - formations et ateliers : catalogue géré par l’admin (voir « Catalogue » ci-dessous) ;
+    - mentors : seuls les mentors validés par l’admin (« Valider le mentor » dans l’annuaire) sont proposés (`/api/mentors`) ; le mentor complète son profil (bio, compétences, langues, formats) ;
+    - mot de passe : changement dans les paramètres (`/api/compte/mot-de-passe`), réinitialisation par l’admin depuis l’annuaire (mot de passe provisoire affiché une fois, sessions fermées) ; « Mot de passe oublié » renvoie vers WhatsApp et le bureau ;
+    - fiches de l’annuaire : vraies candidatures, sessions, missions, avis, offres et recrutements (`activitesReelles`, comptes hors `@test.liggeey.sn`) ;
+    - « Contacter » un prestataire et « Signaler » (mentor) : message à l’équipe LIGGEEY, qui met en relation ;
+    - reçu de paiement imprimable ; numéro du compte prérempli au paiement ; Essentiel affichée « offerte » sans abonnement payé ;
+    - sauvegarde du navigateur séparée par compte (`cleSauvegarde`) ;
+  - le reste est encore de démonstration, gardé dans le navigateur (localStorage), pour les personnages et Storybook seulement : ancien catalogue de formations avec progression et certificat, planning de démonstration, archives de la communication.
+  - **Catalogue des formations et ateliers** (décision du 4 décembre 2026) : tables `formations` et `formation_inscriptions` (migration 0008), règles dans `lib/serveur/formations.mjs`. L’admin crée une session (formation pour chercheurs ou prestataires, atelier pour Cap Métier), en brouillon ou publiée, la modifie, l’annule (inscrits prévenus par la messagerie) ou la supprime sans inscrit, et exporte les inscrits (`CatalogueAdminScreen`, `FormulaireSession`). Le planning de l’admin montre les sessions. Chercheur, prestataire et jeune voient les sessions publiées à venir et s’inscrivent (`CatalogueScreen`) ; « Premium » vérifié par le serveur (`formationsPremium`), gratuit pour Cap Métier. Routes : `/api/formations`, `/api/formations/[id]/inscription`, `/api/admin/formations`, `/api/admin/formations/[id]`. Stories : « Composants / Application / Catalogue ». Pas encore de certificat ni de présence.
 - **Affichage** : plein écran, sans l'en-tête ni le pied de page du site (`components/layout/Cadre.jsx`). La plateforme n'est pas indexée par Google.
 - **Changements faits au fichier d'origine** (à refaire si une nouvelle version du prototype remplace ce fichier) :
   - la directive `'use client'` et les props `ecranInitial`, `espaceInitial` et `profilInitial` du composant racine ;
@@ -226,7 +236,7 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
     - les migrations doivent rester compatibles avec la version précédente du code (ajouts plutôt que suppressions) : elles passent avant la fin du build, et revenir à un ancien déploiement ne les défait pas ;
     - `attachDatabasePool` (`@vercel/functions`) libère les connexions entre deux requêtes ; PGlite est exclu des fonctions mises en ligne (`next.config.mjs`).
 - **Fichiers** :
-  - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions`, `tentatives_connexion`, `offres`, `candidatures`, `conversations`, `messages`, `notifications_admin`, `profils`, `documents`, `services`, `missions`, `avis`, `regularisations`, `cap_jeunes`, `mentorat_seances`, `mentorat_notes`, `parametres` (prix et quotas de l’admin), `abonnements`, `paiements`, `embauches`, `signalements` et `coachings` ;
+  - `lib/serveur/schema.mjs` : les tables `utilisateurs`, `tuteurs` (parent d'un jeune de 15 à 17 ans), `sessions`, `tentatives_connexion`, `offres`, `candidatures`, `conversations`, `messages`, `notifications_admin`, `profils`, `documents`, `services`, `missions`, `avis`, `regularisations`, `cap_jeunes`, `mentorat_seances`, `mentorat_notes`, `parametres` (prix et quotas de l’admin), `abonnements`, `paiements`, `embauches`, `signalements`, `coachings`, `formations` et `formation_inscriptions` ;
   - `lib/serveur/db.mjs` : la connexion ;
   - `lib/serveur/comptes.mjs` : la validation de l'inscription, la création de compte et `comptePublic` (ce que le navigateur voit) ;
   - `lib/serveur/session.js` : `ouvrirSession`, `compteConnecte`, `utilisateurConnecte`, `adminConnecte`, `fermerSession` ;
@@ -254,9 +264,9 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
   - pour un POST, commencer par `refuserSiAutreOrigine(requete)` (ou utiliser `route()` de `lib/serveur/route.js`, qui le fait ; option `{ formulaire: true }` pour un envoi de fichier en multipart, avec en-tête `Origin` obligatoire) ;
   - ne jamais renvoyer `motDePasseHash`.
 - **Pas encore fait** :
-  - mot de passe oublié (l'écran reste simulé) ;
+  - mot de passe oublié en libre-service (aujourd’hui : WhatsApp ou bureau, puis réinitialisation par l’admin) ;
   - SMS au parent ou tuteur, et e-mails ;
-  - validation des mentors par l'admin (statut `a_valider`, accès laissé ouvert pour la démo) ;
+  - certificats et présence aux sessions du catalogue ; « Qui a consulté votre profil » (formule Premium) n’est pas mesuré ;
   - suspension de compte depuis l'admin.
 
 ## Chantiers ouverts (ordre de priorité suggéré)
@@ -275,9 +285,9 @@ Pour le référencement : chaque page a ses métadonnées, avec `app/sitemap.js`
    - ~~messagerie avec l'équipe et notifications de l'admin~~ (fait, étape 3) : écrans identiques aux données de démo ; notifications réelles pour les inscriptions et les offres à vérifier ;
    - ~~profils et documents~~ (fait, étape 4) : profils du chercheur, du prestataire et de l'entreprise, CV, justificatifs vérifiés par l'admin (le compte est prévenu par la messagerie), logo. Les profils Cap Métier et mentor viendront avec l'étape 6 ;
    - ~~services, missions et avis des prestataires~~ (fait, étape 5) : une seule base ; écrans du prestataire et de la recherche identiques aux données de démo ; l'admin voit tout (17 services, 16 missions). La régularisation aussi (choix, envoi des étapes, décision de l'admin). Restent : laisser un avis après une mission, « Contacter » un prestataire (pas de messagerie entre utilisateurs) ;
-   - ~~Cap Métier (accord parental, attribution des mentors)~~ (fait, étape 6) : parcours, ateliers, séances et comptes rendus, mentors réels (inscrits et actifs) proposés à l'admin en plus de ceux de démo. Restent : SMS au parent ou tuteur, validation des mentors par l'admin depuis l'annuaire (statut `a_valider`) ;
+   - ~~Cap Métier (accord parental, attribution des mentors)~~ (fait, étape 6) : parcours, ateliers, séances et comptes rendus, mentors réels (inscrits et actifs) proposés à l'admin en plus de ceux de démo. Validation des mentors par l’admin depuis l’annuaire : faite (4 décembre 2026). Reste : SMS au parent ou tuteur ;
    - ~~abonnements, paiements Wave et Orange Money, suivi post-embauche, coachings~~ (fait, étape 7) : PayTech (décision du 30 novembre 2026), simulation sans clés hors production. Écrans identiques aux données de démo. Restent : ouvrir le compte marchand PayTech, paiement anticipé du mois suivant (aujourd’hui : à l’échéance), lien entre remboursement et durée de la formule, reçus en PDF (« Télécharger » reste simulé), référente nommée par l’admin pour une vraie embauche ;
-   - données de démo encore visibles pour les vrais comptes (mentor attitré et historique de coachings, formations, statistiques de l’admin) ;
+   - ~~données de démo encore visibles pour les vrais comptes~~ (fait, audit UX du 4 décembre 2026 : `docs/audit-ux-2026-12.md`) ;
    - écrans de l'admin.
 
 ## Valeurs provisoires

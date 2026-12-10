@@ -99,7 +99,6 @@ import {
   Crown,
   CreditCard,
   Smartphone,
-  Sparkles,
   Receipt,
   Loader2,
   HeartHandshake,
@@ -133,7 +132,8 @@ import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, ap
   apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
   apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor,
   apiAbonnement, apiResilier, apiPayer, apiPaiement, apiAbonnementsAdmin, apiModifierAbonne, apiModifierTransaction, apiEnregistrerFormules,
-  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin } from "./apiAdmin";
+  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin, apiStatistiques, apiChangerMotDePasse, apiReinitialiserMotDePasse, apiMentors, apiProfilMentor,
+  apiFormations, apiInscriptionFormation, apiFormationsAdmin, apiFormationAdmin, apiCreerFormation, apiModifierFormation, apiSupprimerFormation } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
   PROFIL_CHERCHEUR_INITIAL, CV_CHERCHEUR_INITIAL, COMPETENCES_CHERCHEUR, LANGUES_CHERCHEUR, PHOTO_CHERCHEUR,
@@ -208,8 +208,14 @@ function dateFr(d) {
   const j = d.getDate();
   return `${j === 1 ? "1er" : j} ${MOIS_LONGS[d.getMonth()]} ${d.getFullYear()}`;
 }
+/* Horloge : la date de démo pour Storybook et les personnages de test, la vraie date pour les vrais comptes
+   (et pour la connexion et l’inscription avec le serveur). Réglée par le composant racine (horlogeReelle). */
+let HORLOGE_REELLE = false;
+function horlogeReelle(oui) {
+  HORLOGE_REELLE = !!oui;
+}
 function demoNow() {
-  return new Date(DEMO_TODAY.getTime());
+  return HORLOGE_REELLE ? new Date() : new Date(DEMO_TODAY.getTime());
 }
 
 const StoreContext = React.createContext(null);
@@ -218,6 +224,16 @@ const StoreContext = React.createContext(null);
    null dans Storybook : la connexion et l’inscription restent simulées, comme dans le prototype d’origine.
    { compte, onConnecte(compte), onDeconnexion() } */
 const ServeurContext = React.createContext(null);
+
+/* Données de démonstration (mentor attitré, formations commencées, statistiques…) : seulement dans Storybook
+   et pour les personnages de test, dont l’affichage reste celui des captures. Un vrai compte voit ses vraies
+   données, ou un état vide. */
+function estDemo(serveur) {
+  return !serveur?.compte || estPersonnage(serveur.compte.email);
+}
+function useDemo() {
+  return estDemo(React.useContext(ServeurContext));
+}
 
 function useStore(key, initial) {
   const store = React.useContext(StoreContext);
@@ -257,7 +273,7 @@ function Logo({ color = COLORS.brandPale, iconColor, height = 24, iconOnly = fal
 }
 
 /* ---------- Coquille des écrans de connexion et d’inscription ----------
-   Écran partagé : panneau de marque à gauche (dégradé bleu ardoise, accents orange),
+   Écran partagé : panneau de marque à gauche (ardoise unie, accents orange),
    formulaire à droite. Le panneau change de message selon le mode : connexion ou inscription.
    Sur mobile, le panneau est remplacé par un bandeau ardoise compact au-dessus du formulaire. */
 
@@ -359,13 +375,9 @@ function AuthPanneau({ mode, profil }) {
   const t = AUTH_PANNEAU[mode] || AUTH_PANNEAU.connexion;
   return (
     <aside
-      className="relative hidden md:flex h-full flex-col overflow-hidden text-sur-sombre px-10 py-10 lg:px-14 lg:py-12 [@media(max-height:900px)]:py-8 [@media(max-height:820px)]:!py-6"
-      style={{
-        background: "linear-gradient(155deg, rgb(var(--neutre-750)) 0%, rgb(var(--neutre-800)) 45%, rgb(var(--neutre-900)) 100%)",
-      }}
+      className="relative hidden md:flex h-full flex-col overflow-hidden bg-sombre text-sur-sombre px-10 py-10 lg:px-14 lg:py-12 [@media(max-height:900px)]:py-8 [@media(max-height:820px)]:!py-6"
     >
-      {/* Décor : reflet orange discret en haut, grand monogramme en filigrane en bas */}
-      <div className="pointer-events-none absolute -left-40 -top-40 h-[28rem] w-[28rem] rounded-full blur-3xl" style={{ background: "rgb(var(--primaire-500) / 0.11)" }} aria-hidden="true" />
+      {/* Décor : grand monogramme en filigrane en bas (fond uni, sans dégradé ni halo) */}
       <div className="pointer-events-none absolute -right-28 -bottom-24 opacity-[0.035]" aria-hidden="true">
         <Logo iconOnly height={560} color="rgb(var(--neutre-50))" />
       </div>
@@ -425,8 +437,7 @@ function AuthShell({ children, mode = "connexion", etape }) {
           <App.BoutonTheme />
         </div>
         {/* Mobile : bandeau ardoise avec le message du panneau, le formulaire remonte dessus en feuille arrondie */}
-        <div className="md:hidden relative overflow-hidden px-5 pt-2 pb-10 text-sur-sombre" style={{ background: "linear-gradient(155deg, rgb(var(--neutre-750)) 0%, rgb(var(--neutre-800)) 45%, rgb(var(--neutre-900)) 100%)" }}>
-          <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full blur-3xl" style={{ background: "rgb(var(--primaire-500) / 0.14)" }} aria-hidden="true" />
+        <div className="md:hidden relative overflow-hidden bg-sombre px-5 pt-2 pb-10 text-sur-sombre">
           <div className="relative flex items-center justify-between gap-2">
             <a href={SITE_URL} aria-label="LIGGEEY, retour au site" className="inline-flex min-h-[44px] items-center">
               <Logo color="rgb(var(--texte-sur-sombre))" iconColor={COLORS.orange} height={22} />
@@ -754,7 +765,7 @@ function ConnexionScreen({ onNavigate }) {
      Sans serveur (Storybook) : simulation, avec le choix de l’espace à ouvrir. */
   const serveur = React.useContext(ServeurContext);
   const avecDemo = !serveur;
-  const [mode, setMode] = useState("login"); // login | forgot | sent
+  const [mode, setMode] = useState("login"); // login | forgot
   const [email, setEmail] = useState(serveur ? "" : "demo@liggeey.sn");
   const [password, setPassword] = useState(serveur ? "" : "demo1234");
   const [espace, setEspace] = useState("chercheur");
@@ -764,12 +775,9 @@ function ConnexionScreen({ onNavigate }) {
   const [status, setStatus] = useState(null);
   const [erreurServeur, setErreurServeur] = useState("");
   const [envoi, setEnvoi] = useState(false);
-  const [resetEmail, setResetEmail] = useState("");
-  const [resetTouched, setResetTouched] = useState(false);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || (!!serveur && !!normaliserTelephone(email));
   const passwordValid = password.length >= 8;
-  const resetEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail);
 
   function choisirEspace(id) {
     setEspace(id);
@@ -795,50 +803,33 @@ function ConnexionScreen({ onNavigate }) {
     else setErreurServeur(r.erreur || "Connexion impossible pour le moment.");
   }
 
-  function handleResetSubmit(e) {
-    if (e && e.preventDefault) e.preventDefault();
-    setResetTouched(true);
-    if (resetEmailValid) setMode("sent");
-  }
-
-  if (mode === "forgot" || mode === "sent") {
-    const erreur = resetTouched && !resetEmailValid;
+  /* Mot de passe oublié : pas encore d’envoi par SMS ni par e-mail. L’équipe vérifie l’identité sur WhatsApp
+     ou au bureau, puis l’admin crée un mot de passe provisoire depuis l’annuaire. */
+  if (mode === "forgot") {
     return (
-      <form onSubmit={handleResetSubmit} noValidate>
+      <div>
         <button type="button" onClick={() => setMode("login")} className={`inline-flex min-h-[44px] items-center gap-1.5 text-sm mb-3 ${AUTH.lien}`}>
           <ArrowLeft size={15} aria-hidden="true" /> Retour à la connexion
         </button>
         <h2 className={AUTH.titre}>Mot de passe oublié</h2>
         <p className={`${AUTH.intro} mb-6`}>
-          Saisissez votre adresse e-mail, nous vous enverrons un lien pour réinitialiser votre mot de passe.
+          Écrivez-nous sur WhatsApp depuis le numéro de votre compte, ou passez au bureau. Après une courte vérification, nous vous donnons un mot de passe provisoire, à changer ensuite dans votre espace.
         </p>
-
-        {mode === "sent" ? (
-          <div role="status" className="flex items-start gap-3 rounded-md bg-statut-succes-doux px-4 py-3 text-sm text-statut-succes mb-2">
-            <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>Un lien de réinitialisation a été envoyé à <strong>{resetEmail}</strong>. Vérifiez votre boîte de réception.</span>
-          </div>
-        ) : (
-          <>
-            <label htmlFor="reset-email" className={AUTH.libelle}>Adresse e-mail</label>
-            <input
-              id="reset-email"
-              type="email"
-              autoComplete="email"
-              value={resetEmail}
-              onChange={(e) => setResetEmail(e.target.value)}
-              placeholder="exemple@liggeey.sn"
-              aria-invalid={erreur || undefined}
-              aria-describedby="reset-email-aide"
-              className={AUTH.champ(erreur)}
-            />
-            <p id="reset-email-aide" className={`${AUTH.aide(erreur)} mb-6`}>
-              {erreur ? "Veuillez saisir une adresse e-mail valide." : "Utilisez l’adresse associée à votre compte LIGGEEY"}
-            </p>
-            <button type="submit" className={AUTH.principal}>Envoyer le lien</button>
-          </>
-        )}
-      </form>
+        <a
+          href={lienWhatsApp("Bonjour LIGGEEY, j’ai oublié le mot de passe de mon compte. Mon nom : ")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${AUTH.principal} gap-2`}
+        >
+          <MessageCircle size={18} aria-hidden="true" /> Écrire sur WhatsApp
+        </a>
+        <div className="mt-6 rounded-md border border-base bg-doux px-4 py-3 text-sm text-secondaire">
+          <p className="font-semibold text-principal">{site.bureau.nom}</p>
+          <p>{site.bureau.adresse}, {site.bureau.ville}</p>
+          <p>{site.bureau.horairesCourts}</p>
+        </div>
+        <p className="mt-4 text-xs text-discret">L’équipe LIGGEEY ne vous demandera jamais votre ancien mot de passe ni un code Wave ou Orange Money.</p>
+      </div>
     );
   }
 
@@ -1238,7 +1229,7 @@ function SignupInfoScreen({ profile, onNavigate }) {
         <fieldset className="mb-4 rounded-lg border border-base bg-doux p-4">
           <legend className="px-1 text-sm font-semibold text-principal">Votre parent ou tuteur</legend>
           <p className="mb-4 text-sm text-secondaire">
-            Vous avez {age} ans. Avant 18 ans, la loi demande l’accord d’un parent ou d’un tuteur. Il recevra un SMS pour confirmer, et il sera prévenu de vos séances.
+            Vous avez {age} ans. Avant 18 ans, la loi demande l’accord d’un parent ou d’un tuteur. {serveur ? "L’équipe LIGGEEY l’appellera pour le confirmer, et il sera prévenu de vos séances." : "Il recevra un SMS pour confirmer, et il sera prévenu de vos séances."}
           </p>
           {[
             { name: "parentNom", label: "Nom du parent ou tuteur", placeholder: "Ex. : Ndèye Sarr" },
@@ -1463,7 +1454,7 @@ const USER_BY_ESPACE = {
   entreprise: { name: "Awa Diallo", role: "Senegal Construction SARL", initials: "AD" },
   jeune: { name: "Mame Diarra Sène", role: "Cap Métier · 16 ans", initials: "MS" },
   mentor: { name: "Cheikh Fall", role: "Mentor · Responsable RH", initials: "CF" },
-  admin: { name: "Admin LIGGEEY", role: "Super admin", initials: "AL" },
+  admin: { name: "Admin LIGGEEY", role: "Administrateur", initials: "AL" },
 };
 
 /* La coquille vient de la bibliothèque de l’application (components/app/Coquille.jsx) :
@@ -1655,7 +1646,7 @@ function AppShell({ espace, navItems, active, onNavigate, user, breadcrumb, badg
       logo={<LogoMenu />}
       logoReduit={<LogoMenuReduit />}
       encart={<EncartFormule onNavigate={onNavigate} />}
-      salutation={estAdmin ? "Bonjour !" : `Bonjour, ${prenom} !`}
+      salutation={estAdmin && user.name === USER_BY_ESPACE.admin.name ? "Bonjour !" : `Bonjour, ${prenom} !`}
       notifications={notifications}
       utilisateur={{ nom: user.name, role: user.role }}
       menuUtilisateur={menuCompte}
@@ -1736,6 +1727,8 @@ const STATUT_TONS = {
   "En pause": "alerte",
   "Complète": "neutre",
   "Brouillon": "neutre",
+  "Publiée": "succes",
+  "Passée": "neutre",
   "Expirée": "neutre",
   "Inactif": "neutre",
   "Annulée": "danger",
@@ -1772,11 +1765,24 @@ function StatusBadge({ status }) {
 }
 
 
+/* Prochain coaching d’un vrai compte avec un vrai mentor (le premier mentor qui a une séance à venir). */
+function prochainCoachingReel(mentors, coachings) {
+  for (const m of mentors) {
+    const u = coachings[m.id]?.upcoming?.[0];
+    if (u) return { mentor: m, coaching: u };
+  }
+  return null;
+}
+
 function DashboardScreen({ user, onNavigate, todos }) {
+  const demo = useDemo();
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const [coachings] = useStore("coachings-c", {});
-  const mentor = MENTORS[0];
-  const prochainCoaching = (coachings[mentor.id] || defaultCoachings(mentor)).upcoming[0];
+  const [mentorsReels] = useStore("cap-mentors", []);
+  const [embauche] = useStore("embauche-chercheur", null);
+  const reel = demo ? null : prochainCoachingReel(mentorsReels, coachings);
+  const mentor = demo ? MENTORS[0] : reel?.mentor;
+  const prochainCoaching = demo ? (coachings[mentor.id] || defaultCoachings(mentor)).upcoming[0] : reel?.coaching;
   const enAttente = candidatures.filter((c) => c.statut === "Candidature reçue" || c.statut === "Vue par le recruteur").length;
   const entretiens = candidatures.filter((c) => c.statut === "Entretien programmé").length;
   const COMPLETION = useCompletionChercheur().valeur;
@@ -1794,12 +1800,12 @@ function DashboardScreen({ user, onNavigate, todos }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Voici un aperçu de votre recherche d’emploi et de votre nouveau poste.</p>
+      <p className="text-sm text-secondaire">{demo || embauche ? "Voici un aperçu de votre recherche d’emploi et de votre nouveau poste." : "Voici un aperçu de votre recherche d’emploi."}</p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={FileText} value={candidatures.length} label="Candidatures envoyées" detail="Depuis votre inscription" onClick={() => onNavigate("candidatures")} />
         <StatCard icon={CalendarCheck} value={entretiens} label="Entretiens programmés" detail={entretiens ? "Préparez-vous avec votre mentor" : "Aucun pour le moment"} tone="info" />
-        <StatCard icon={Clock} value={enAttente} label="En attente de retour" detail="Les recruteurs répondent sous 15 jours" tone="alerte" />
+        <StatCard icon={Clock} value={enAttente} label="En attente de retour" detail={demo ? "Les recruteurs répondent sous 15 jours" : "Candidatures sans réponse pour l’instant"} tone="alerte" />
         <App.CarteStat
           icone={UserCircle2}
           ton="succes"
@@ -1831,9 +1837,19 @@ function DashboardScreen({ user, onNavigate, todos }) {
           />
         </App.Carte>
 
-        <App.Carte titre="Mon mentor">
+        {!mentor ? (
+          <App.Carte titre="Être accompagné">
+            <App.EtatVide
+              icone={UsersRound}
+              titre="Un mentor pour vous préparer"
+              texte="Des professionnels validés par LIGGEEY vous aident pour votre CV, vos entretiens et votre orientation."
+              action={<App.Bouton petit variante="neutre" onClick={() => onNavigate("mentors")}>Découvrir les mentors</App.Bouton>}
+            />
+          </App.Carte>
+        ) : (
+        <App.Carte titre={demo ? "Mon mentor" : "Mon prochain coaching"}>
           <div className="flex flex-col items-center text-center">
-            <SafeImg src={mentor.photo} alt={mentor.nom} className="mb-3 h-20 w-20 rounded-full object-cover" />
+            {mentor.photo ? <SafeImg src={mentor.photo} alt={mentor.nom} className="mb-3 h-20 w-20 rounded-full object-cover" /> : <div className="mb-3"><App.Avatar nom={mentor.nom} taille="lg" /></div>}
             <p className="font-semibold text-principal">{mentor.nom}</p>
             <p className="text-sm text-discret">{mentor.role}</p>
           </div>
@@ -1845,14 +1861,24 @@ function DashboardScreen({ user, onNavigate, todos }) {
             </span>
           </div>
           <App.Bouton pleineLargeur variante="neutre" onClick={() => onNavigate("mentors", { mentorId: mentor.id })}>
-            Voir mon mentor
+            {demo ? "Voir mon mentor" : "Voir le mentor"}
           </App.Bouton>
         </App.Carte>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <App.Carte titre="Où en sont mes candidatures" sousTitre="Répartition par statut" className="xl:col-span-2">
-          <App.ListeClassee elements={parStatut} />
+          {parStatut.length ? (
+            <App.ListeClassee elements={parStatut} />
+          ) : (
+            <App.EtatVide
+              icone={ClipboardList}
+              titre="Pas encore de candidature"
+              texte="Dès votre première candidature, vous verrez ici où en est chacune."
+              action={<App.Bouton petit onClick={() => onNavigate("offres")}>Voir les offres</App.Bouton>}
+            />
+          )}
         </App.Carte>
         <TodoPanel items={todos} onNavigate={onNavigate} />
       </div>
@@ -2576,7 +2602,7 @@ function CandidaturesScreen({ onNavigate }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-secondaire">
-        Suivez en temps réel l’avancement de vos candidatures. Chaque étape est mise à jour : jamais de silence indéfini.
+        Suivez l’avancement de vos candidatures : chaque réponse de l’entreprise apparaît ici.
       </p>
 
       <BarreFiltres label="Rechercher dans mes candidatures">
@@ -2886,24 +2912,24 @@ function CertificateScreen({ formation, userName, onBack, dataset }) {
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: COLORS.orangeSoft }}>
           <ShieldCheck size={28} color={COLORS.orange} />
         </div>
-        <h2 className="text-2xl font-semibold mb-1" style={{ color: COLORS.slate }}>CERTIFICAT DE RÉUSSITE</h2>
-        <p className="text-xs mb-5" style={{ color: COLORS.slateLight }}>Délivré par la plateforme nationale LIGGEEY pour l’insertion des professionnels</p>
+        <h2 className="text-2xl font-semibold mb-1" style={{ color: COLORS.slate }}>Certificat de réussite</h2>
+        <p className="text-xs mb-5" style={{ color: COLORS.slateLight }}>Délivré par LIGGEEY</p>
         <p className="text-sm" style={{ color: COLORS.slateLight }}>Ce document atteste que</p>
         <p className="text-xl font-semibold mb-3" style={{ color: COLORS.slate }}>{userName}</p>
         <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>a suivi et validé avec succès l’ensemble des modules obligatoires requis pour la formation :</p>
         <p className="text-lg font-semibold mb-6" style={{ color: COLORS.orangeText }}>{formation.nom}</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4" style={{ borderTop: `1px solid ${COLORS.border}` }}>
-          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>DATE D’OBTENTION</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>30 octobre 2026</p></div>
-          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>VOLUME HORAIRE</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{formation.modules} modules · {formation.heures}h</p></div>
-          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>MENTION</p><p className="text-sm font-semibold" style={{ color: COLORS.success }}>Très bien (87/100)</p></div>
-          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>ID UNIQUE</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>CERT-{formation.id.slice(0, 2).toUpperCase()}-2026-0042</p></div>
+          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>Date d’obtention</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>30 octobre 2026</p></div>
+          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>Volume horaire</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{formation.modules} modules · {formation.heures} h</p></div>
+          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>Mention</p><p className="text-sm font-semibold" style={{ color: COLORS.success }}>Très bien (87/100)</p></div>
+          <div><p className="text-xs" style={{ color: COLORS.slateLight }}>Numéro</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>CERT-{formation.id.slice(0, 2).toUpperCase()}-2026-0042</p></div>
         </div>
       </div>
 
       <div className="flex gap-3 mb-8">
         <button type="button" onClick={() => setFeedback("téléchargé")} className="rounded px-5 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange }}>Télécharger (PDF)</button>
         <button type="button" onClick={() => setFeedback("partagé")} className="rounded px-5 py-2.5 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Partager</button>
-        {feedback && <span className="self-center text-sm" style={{ color: COLORS.success }}>Certificat {feedback} (démo).</span>}
+        {feedback && <span className="self-center text-sm" style={{ color: COLORS.success }}>Certificat {feedback}.</span>}
       </div>
 
       <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>Formations recommandées pour vous</h3>
@@ -3110,13 +3136,16 @@ function MentorCard({ m, onOpen }) {
           </div>
           <p className="mt-0.5 text-sm text-secondaire">{m.role} · {m.exp} ans d’expérience</p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>
-            <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>
-            <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>
+            {!m.reel && <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>}
+            {(!m.reel || profil.stats.mentores > 0) && <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>}
+            {profil.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>}
+            {m.reel && <MetaOffre icone={Video}>{profil.formats.join(", ")}</MetaOffre>}
           </div>
-          <div className="mt-3">
-            <Etiquettes items={themes} max={3} />
-          </div>
+          {themes.length > 0 && (
+            <div className="mt-3">
+              <Etiquettes items={themes} max={3} />
+            </div>
+          )}
         </div>
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0">
@@ -3143,7 +3172,7 @@ function StatMini({ value, label }) {
 }
 
 const MENTORS_PRESTATAIRE = [
-  { id: "cheikh-fall-artisan", domaines: ["electricite"], nom: "Cheikh Fall", role: "Maître électricien", exp: 12, photo: "/images/plateforme/portraits/cheikh-fall.jpg", tagline: "Accompagne les électriciens et techniciens depuis 8 ans sur les normes de sécurité, la gestion de chantier et le développement de leur activité.", competences: ["Normes électriques", "Devis & Facturation", "Relation client", "Installation solaire", "Gestion de chantier", "Domotique"], stats: { mentores: 24, note: "4,8/5", anciennete: "3 ans", heures: 156 }, historique: [
+  { id: "cheikh-fall-artisan", domaines: ["electricite"], nom: "Cheikh Fall", role: "Maître électricien", exp: 12, photo: "/images/plateforme/portraits/cheikh-fall.jpg", tagline: "Accompagne les électriciens et techniciens depuis 8 ans sur les normes de sécurité, la gestion de chantier et le développement de leur activité.", competences: ["Normes électriques", "Devis et facturation", "Relation client", "Installation solaire", "Gestion de chantier", "Domotique"], stats: { mentores: 24, note: "4,8/5", anciennete: "3 ans", heures: 156 }, historique: [
       { date: "30 juillet 2026", note: "Revue des procédures de sécurité électrique : mise en conformité NF C 15-100, check-list d’intervention et documentation des travaux. Point à travailler : devis détaillés avec schémas." },
       { date: "18 juillet 2026", note: "Stratégie de spécialisation : positionnement sur l’installation de panneaux solaires et la domotique, deux marchés en forte croissance au Sénégal." },
       { date: "2 juillet 2026", note: "Premier échange : évaluation des compétences techniques, identification des certifications à obtenir et plan de développement." },
@@ -3154,7 +3183,7 @@ const MENTORS_PRESTATAIRE = [
     ], prochainRdv: "Jeudi 11 août 2026 · 15 h – 16 h" },
   { id: "aminata-ndiaye-couture", domaines: ["couture"], competences: ["Couture sur mesure", "Patronage", "Gestion d’atelier", "Tarifs et devis"], nom: "Aminata Ndiaye", role: "Couturière et styliste", exp: 15, photo: "/images/plateforme/portraits/aminata-ndiaye.jpg" },
   { id: "moussa-diop-menuisier", domaines: ["menuiserie"], competences: ["Mobilier sur mesure", "Lecture de plans", "Devis", "Sécurité en atelier"], nom: "Moussa Diop", role: "Maître menuisier", exp: 10, photo: "/images/plateforme/portraits/moussa-diop.jpg" },
-  { id: "fatou-sarr-elec", domaines: ["electricite"], competences: ["Normes NF C 15-100", "Installation résidentielle", "Sécurité sur chantier", "Devis & Facturation"], nom: "Fatou Sarr", role: "Électricienne bâtiment", exp: 18, photo: "/images/plateforme/portraits/fatou-sarr.jpg" },
+  { id: "fatou-sarr-elec", domaines: ["electricite"], competences: ["Normes NF C 15-100", "Installation résidentielle", "Sécurité sur chantier", "Devis et facturation"], nom: "Fatou Sarr", role: "Électricienne bâtiment", exp: 18, photo: "/images/plateforme/portraits/fatou-sarr.jpg" },
   { id: "ousmane-ba-macon", domaines: ["btp"], competences: ["Maçonnerie", "Lecture de plans", "Gestion de chantier", "Devis"], nom: "Ousmane Ba", role: "Chef maçon BTP", exp: 8, photo: "/images/plateforme/portraits/ousmane-ba.jpg" },
   { id: "mariama-sow-plomberie", domaines: ["plomberie"], competences: ["Installation sanitaire", "Recherche de fuite", "Relation client", "Devis"], nom: "Mariama Sow", role: "Plombière sanitaire", exp: 14, photo: "/images/plateforme/portraits/mariama-sow.jpg" },
   { id: "ibrahima-diallo-soudeur", domaines: ["metallerie"], competences: ["Soudure TIG/MIG", "Portails et grilles", "Sécurité", "Devis"], nom: "Ibrahima Diallo", role: "Soudeur industriel", exp: 20, photo: "/images/plateforme/portraits/ibrahima-diallo.jpg" },
@@ -3208,10 +3237,13 @@ function MentorAttitreCard({ m, coachings, onOpen }) {
 const FORMATS_MENTORAT = ["Visio", "Téléphone", "Au bureau de Dakar"];
 
 function MentorsScreen({ initialMentorId, dataset }) {
-  const BASE = dataset || MENTORS;
-  const estPrestataire = BASE === MENTORS_PRESTATAIRE;
+  const demo = useDemo();
+  const [mentorsReels] = useStore("cap-mentors", []);
+  // Vrai compte : seulement les mentors validés par l’admin ; personnages et Storybook : mentors de démonstration.
+  const BASE = demo ? dataset || MENTORS : mentorsReels;
+  const estPrestataire = dataset === MENTORS_PRESTATAIRE;
   const { metier, domaine } = useDomainePrestataire();
-  const ALL = estPrestataire ? BASE.filter((m) => dansDomaine(m, domaine)) : BASE;
+  const ALL = demo && estPrestataire ? BASE.filter((m) => dansDomaine(m, domaine)) : BASE;
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState("tous");
   const [selected, setSelected] = useState(() => ALL.find((m) => m.id === initialMentorId) || null);
@@ -3250,6 +3282,25 @@ function MentorsScreen({ initialMentorId, dataset }) {
     );
   }
 
+  const intro = estPrestataire
+    ? "Des professionnels de votre métier, vérifiés par LIGGEEY, vous aident à développer votre activité : devis, normes, clientèle."
+    : "Des professionnels vérifiés par LIGGEEY vous accompagnent pour préparer votre insertion : CV, entretiens, orientation.";
+  if (!demo && ALL.length === 0) {
+    return (
+      <div className="space-y-6">
+        <p className="text-sm text-secondaire">{intro}</p>
+        <div className="rounded-lg border border-base bg-surface">
+          <App.EtatVide
+            icone={UsersRound}
+            titre="Les premiers mentors arrivent bientôt"
+            texte="L’équipe LIGGEEY sélectionne et vérifie chaque mentor avant de vous le proposer. En attendant, écrivez-nous : nous vous orientons vers la bonne personne."
+            action={<a href={lienWhatsApp("Bonjour LIGGEEY, je cherche un mentor pour m’accompagner.")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded border border-forte px-4 text-sm font-semibold text-principal hover:bg-doux"><MessageCircle size={16} aria-hidden="true" /> Écrire sur WhatsApp</a>}
+          />
+        </div>
+      </div>
+    );
+  }
+
   // Le mentor attitré est mis en avant à part ; la liste montre les autres mentors à découvrir.
   const attitre = ALL.find((m) => m.historique);
   const autres = attitre ? ALL.filter((m) => m.id !== attitre.id) : ALL;
@@ -3266,12 +3317,8 @@ function MentorsScreen({ initialMentorId, dataset }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">
-        {estPrestataire
-          ? "Des professionnels de votre métier, vérifiés par LIGGEEY, vous aident à développer votre activité : devis, normes, clientèle."
-          : "Des professionnels vérifiés par LIGGEEY vous accompagnent pour préparer votre insertion : CV, entretiens, orientation."}
-      </p>
-      {estPrestataire && <NoteDomaine metier={metier} domaine={domaine} texte="Mentors choisis" />}
+      <p className="text-sm text-secondaire">{intro}</p>
+      {demo && estPrestataire && <NoteDomaine metier={metier} domaine={domaine} texte="Mentors choisis" />}
 
       {attitre && <MentorAttitreCard m={attitre} coachings={coachings[attitre.id] || defaultCoachings(attitre)} onOpen={ouvrir} />}
 
@@ -3371,15 +3418,18 @@ const VERIF_CHERCHEUR = {
 };
 
 function useCompletionChercheur() {
+  const demo = useDemo();
   const [info] = useStore("profil-chercheur", PROFIL_CHERCHEUR_INITIAL);
   const [cv] = useStore("cv-chercheur", CV_CHERCHEUR_INITIAL);
   const [verif] = useStore("verif-chercheur", "a-transmettre");
   const items = [
-    { label: "Informations personnelles", fait: ["email", "telephone", "ville", "profession"].every((k) => String(info[k] || "").trim()) },
+    // Personnages : calcul d’origine (captures). Vrais comptes : le métier recherché compte à part.
+    { label: "Informations personnelles", fait: (demo ? ["email", "telephone", "ville", "profession"] : ["email", "telephone", "ville"]).every((k) => String(info[k] || "").trim()) },
+    !demo && { label: "Métier recherché", fait: !!String(info.profession || "").trim() },
     { label: "CV", fait: !!cv },
     { label: "Compétences et langues", fait: (info.competences ?? COMPETENCES_CHERCHEUR).length > 0 && (info.langues ?? LANGUES_CHERCHEUR).length > 0 },
     { label: "Vérification d’identité", fait: verif === "verifie" },
-  ];
+  ].filter(Boolean);
   return { items, valeur: pourcentageFait(items) };
 }
 
@@ -3394,7 +3444,7 @@ function useCompletionPrestataire() {
   const items = [
     { label: "Informations personnelles", fait: ["metier", "email", "telephone", "localisation"].every((k) => String(info[k] || "").trim()) },
     { label: "Au moins un service", fait: services.length > 0 },
-    { label: "Réalisations", fait: (info?.realisations ?? PORTFOLIO_REALISATIONS).length > 0 },
+    { label: "Réalisations", fait: useRealisations().length > 0 },
   ];
   return { items, valeur: pourcentageFait(items), regul };
 }
@@ -3476,14 +3526,16 @@ function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
   }
   const [selecteurJustificatifs, choisirJustificatifs] = useSelecteurFichiers({ accept: ".pdf,image/jpeg,image/png,image/webp", multiple: true, onPick: transmettre });
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
+  const demo = useDemo();
   const [formationsInscrites] = useStore("formations-inscrites-c", () => FORMATIONS_ALL.filter((f) => f.enrolled).map((f) => f.id));
+  const formationsReelles = useInscriptionsCatalogue("formation");
   const [editing, setEditing] = useState(false);
   const [showVerifInfo, setShowVerifInfo] = useState(false);
   const completion = useCompletionChercheur();
 
   const embauche = candidatures.find((c) => c.embauche);
   const enCours = candidatures.filter(GROUPES_CANDIDATURE.find((g) => g.id === "cours").test).length;
-  const mentor = MENTORS.find((m) => m.historique);
+  const mentor = demo ? MENTORS.find((m) => m.historique) : null;
   const etatVerif = VERIF_CHERCHEUR[verif] || VERIF_CHERCHEUR["a-transmettre"];
 
   return (
@@ -3508,10 +3560,10 @@ function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
             : <App.Badge ton="succes" point taille="moyen">Disponible immédiatement</App.Badge>}
         </>}
         titre={user.name}
-        sousTitre={embauche ? `${embauche.poste} · ${embauche.entreprise}` : info.profession}
+        sousTitre={embauche ? `${embauche.poste} · ${embauche.entreprise}` : info.profession || "Métier recherché à préciser"}
         meta={<>
-          <MetaOffre icone={MapPin}>{info.ville}</MetaOffre>
-          {!embauche && <MetaOffre icone={Briefcase}>Métier recherché : {info.profession}</MetaOffre>}
+          {info.ville && <MetaOffre icone={MapPin}>{info.ville}</MetaOffre>}
+          {!embauche && info.profession && <MetaOffre icone={Briefcase}>Métier recherché : {info.profession}</MetaOffre>}
           {embauche && <MetaOffre icone={HeartHandshake}>Suivi post-embauche en cours</MetaOffre>}
         </>}
         actions={<>
@@ -3523,7 +3575,7 @@ function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
         items={[
           { icone: FileText, valeur: candidatures.length, label: "Candidatures envoyées", detail: "Voir mes candidatures", onClick: () => onNavigate("candidatures") },
           { icone: ClipboardList, valeur: enCours, label: "Candidatures en cours", detail: "En attente de réponse", ton: "alerte", onClick: () => onNavigate("candidatures") },
-          { icone: GraduationCap, valeur: formationsInscrites.length, label: "Formations suivies", detail: "Voir mes formations", ton: "info", onClick: () => onNavigate("formations", { tab: "mes" }) },
+          { icone: GraduationCap, valeur: demo ? formationsInscrites.length : formationsReelles ?? "…", label: demo ? "Formations suivies" : "Formations à venir", detail: "Voir mes formations", ton: "info", onClick: () => onNavigate("formations", { tab: "mes" }) },
           { icone: UserCircle2, valeur: `${completion.valeur} %`, label: "Profil complété", detail: completion.valeur < 100 ? "Encore quelques étapes" : "Profil complet", ton: "succes" },
         ]}
       />
@@ -3673,6 +3725,7 @@ function DemandeCard({ d }) {
 }
 
 function PrestataireDashboardScreen({ user, onNavigate, todos }) {
+  const demo = useDemo();
   const COMPLETION = useCompletionPrestataire().valeur;
   const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
   const [tousServices] = useStore("services", SERVICES_INITIAL);
@@ -3681,6 +3734,10 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
   const missionsEnCours = missions.filter((m) => m.statut === "En cours" || m.statut === "Acceptée").length;
   const missionsTerminees = missions.filter((m) => m.statut === "Terminée").length;
   const maxMissions = Math.max(...services.map((sv) => sv.missions), 1);
+  // Vrais comptes : les propositions de mission en attente de réponse (les personnages gardent les demandes de démonstration).
+  const demandes = demo
+    ? DEMANDES_RECENTES
+    : missions.filter((m) => m.statut === "En attente").slice(0, 5).map((m) => ({ id: m.id, titre: m.titre, client: m.client, ville: m.ville, prix: m.budget || "À définir", date: m.dateDemande, priorite: "En attente" }));
   return (
     <div className="space-y-6">
       <p className="text-sm text-secondaire">Voici un aperçu de votre activité de prestataire.</p>
@@ -3688,7 +3745,7 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={ClipboardList} value={missionsEnCours} label="Missions en cours" detail="Acceptées ou en cours" onClick={() => onNavigate("missions")} />
         <StatCard icon={ClipboardCheck} value={missionsTerminees} label="Missions terminées" detail="Voir mes missions" tone="succes" onClick={() => onNavigate("missions")} />
-        <StatCard icon={Star} value={`${noteFr(AVG_NOTE)}/5`} label="Note moyenne" detail={`${REVIEWS_DATA.length} avis de vos clients`} tone="alerte" onClick={() => onNavigate("evaluations")} />
+        <StatCard icon={Star} value={REVIEWS_DATA.length ? `${noteFr(AVG_NOTE)}/5` : "—"} label="Note moyenne" detail={REVIEWS_DATA.length ? `${REVIEWS_DATA.length} avis de vos clients` : "Pas encore d’avis"} tone="alerte" onClick={() => onNavigate("evaluations")} />
         <App.CarteStat
           icone={UserCircle2}
           ton="info"
@@ -3708,14 +3765,15 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
         >
           <App.Tableau
             legende="Dernières demandes de mission"
-            cleLigne="titre"
-            lignes={DEMANDES_RECENTES}
+            cleLigne={demo ? "titre" : "id"}
+            lignes={demandes}
+            vide="Aucune demande pour l’instant. Les entreprises vous proposent des missions à partir de vos services publiés."
             onLigne={() => onNavigate("missions")}
             colonnes={[
               { cle: "titre", titre: "Demande", rendu: (d) => <App.CelluleIdentite visuel={<App.Avatar nom={d.client} taille="sm" />} titre={d.titre} sousTitre={`${d.client} · ${d.ville}`} /> },
               { cle: "prix", titre: "Budget", rendu: (d) => <span className="font-medium text-principal">{d.prix}</span> },
               { cle: "date", titre: "Reçue", masqueMobile: true },
-              { cle: "priorite", titre: "Priorité", rendu: (d) => <App.Badge ton={d.priorite === "Urgent" ? "danger" : "neutre"} taille="moyen">{d.priorite}</App.Badge> },
+              { cle: "priorite", titre: demo ? "Priorité" : "Statut", rendu: (d) => <App.Badge ton={d.priorite === "Urgent" ? "danger" : d.priorite === "En attente" ? "alerte" : "neutre"} taille="moyen">{d.priorite}</App.Badge> },
             ]}
           />
         </App.Carte>
@@ -3733,6 +3791,7 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
               valeur: `${sv.missions} missions`,
               visuel: <App.PastilleIcone icone={Wrench} taille="sm" />,
             }))}
+            vide="Aucun service publié. Ajoutez un service pour que les entreprises vous trouvent."
           />
         </App.Carte>
       </div>
@@ -4516,8 +4575,9 @@ function useAvisPrestataire() {
 
 /* Réalisations du prestataire connecté : dans son profil avec le serveur, sinon celles de démo. */
 function useRealisations() {
+  const demo = useDemo();
   const [info] = useStore("profil-prestataire", PROFIL_PRESTATAIRE_INITIAL);
-  return info?.realisations ?? PORTFOLIO_REALISATIONS;
+  return info?.realisations ?? (demo ? PORTFOLIO_REALISATIONS : []);
 }
 
 /** Moment d’une demande de mission : texte fixe (démo) ou calculé (« Aujourd’hui, 10 h 30 », « Hier, 9 h 10 », « 3 novembre »). */
@@ -4721,6 +4781,7 @@ function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire
 }
 
 function EvaluationsScreen({ onNavigate }) {
+  const demo = useDemo();
   const { avis: REVIEWS_DATA, note: AVG_NOTE } = useAvisPrestataire();
   const [filter, setFilter] = useState("tous");
   const [query, setQuery] = useState("");
@@ -4735,6 +4796,17 @@ function EvaluationsScreen({ onNavigate }) {
     return matchesQuery && matchesFilter;
   });
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  if (!REVIEWS_DATA.length) {
+    return (
+      <div className="space-y-6">
+        <BoutonRetour onClick={() => onNavigate("profil")}>Retour au profil</BoutonRetour>
+        <div className="rounded-lg border border-base bg-surface">
+          <App.EtatVide icone={Star} titre="Pas encore d’avis" texte="Après chaque mission terminée, votre client peut laisser un avis. Il apparaîtra ici et sur votre profil." />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -4763,11 +4835,13 @@ function EvaluationsScreen({ onNavigate }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-        {SOUS_SCORES.map((s) => (
-          <StatMini key={s.label} value={s.value} label={s.label} />
-        ))}
-      </div>
+      {demo && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+          {SOUS_SCORES.map((s) => (
+            <StatMini key={s.label} value={s.value} label={s.label} />
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <App.ChampRecherche
@@ -4803,7 +4877,7 @@ function EvaluationsScreen({ onNavigate }) {
               <p className="text-xs mt-1" style={{ color: COLORS.slateLight }}>{r.date}</p>
             </div>
           </div>
-          <p className="text-sm mt-2" style={{ color: COLORS.slateLight }}>"{r.commentaire}"</p>
+          <p className="text-sm mt-2" style={{ color: COLORS.slateLight }}>« {r.commentaire} »</p>
         </div>
       ))}
       {paged.length === 0 && <p className="text-sm" style={{ color: COLORS.slateLight }}>Aucun avis ne correspond à ce filtre.</p>}
@@ -4819,18 +4893,24 @@ function EvaluationsScreen({ onNavigate }) {
 const ENTREPRISE_DEMO_NOM = "Senegal Construction SARL";
 
 function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
+  const demo = useDemo();
+  const [profilEntreprise] = useStore("profil-entreprise", PROFIL_ENTREPRISE_INITIAL);
+  const nomEntreprise = demo ? ENTREPRISE_DEMO_NOM : profilEntreprise.nom || user?.name;
+  const enVerification = offres.filter((o) => o.statut === "En vérification").length;
   const [candidaturesRecues] = useStore("candidatures-entreprise", CANDIDATURES_ENTREPRISE_INITIAL);
   const actives = offres.filter((o) => o.statut === "Active");
   const COMPLETION = useCompletionEntreprise().valeur;
   const maxCand = Math.max(...actives.map((o) => o.nbCandidatures || 0), 1);
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Voici un aperçu de vos recrutements chez Senegal Construction SARL.</p>
+      <p className="text-sm text-secondaire">{nomEntreprise ? `Voici un aperçu de vos recrutements chez ${nomEntreprise}.` : "Voici un aperçu de vos recrutements."}</p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Briefcase} value={actives.length} label="Offres actives" detail="Visibles par les talents" onClick={() => onNavigate("offres")} />
         <StatCard icon={FileText} value={offres.reduce((t, o) => t + (o.nbCandidatures || 0), 0)} label="Candidatures reçues" detail="Toutes offres confondues" tone="info" onClick={() => onNavigate("candidatures")} />
-        <StatCard icon={Users2} value={8} label="Prestataires engagés" detail="Missions confiées" tone="succes" />
+        {demo
+          ? <StatCard icon={Users2} value={8} label="Prestataires engagés" detail="Missions confiées" tone="succes" />
+          : <StatCard icon={ShieldCheck} value={enVerification} label="Offres en vérification" detail="Publiées après la validation de LIGGEEY" tone="succes" onClick={() => onNavigate("offres")} />}
         <App.CarteStat
           icone={Building2}
           ton="alerte"
@@ -4851,6 +4931,7 @@ function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
           <App.Tableau
             legende="Dernières candidatures reçues"
             lignes={candidaturesRecues.slice(0, 5)}
+            vide="Aucune candidature pour l’instant. Elles arrivent ici dès qu’une offre est publiée."
             onLigne={() => onNavigate("candidatures")}
             colonnes={[
               { cle: "nom", titre: "Candidat", rendu: (c) => <IdentityCell nom={c.nom} sub={c.metier} photo={c.photo} /> },
@@ -4874,6 +4955,7 @@ function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
               valeur: `${o.nbCandidatures || 0}`,
               visuel: <App.PastilleIcone icone={Briefcase} taille="sm" />,
             }))}
+            vide="Aucune offre active. Publiez votre première offre : LIGGEEY la vérifie avant sa mise en ligne."
           />
         </App.Carte>
       </div>
@@ -5059,7 +5141,7 @@ function OffreEntrepriseDetail({ offre, onEdit, onToggleStatut, onSponsor, onBac
               </span>
             ) : (
               <App.Bouton variante="doux" onClick={() => planApi.gate("sponsoring", onSponsor)}>
-                {planApi.can("sponsoring") ? <Sparkles size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />} Sponsoriser
+                {planApi.can("sponsoring") ? <TrendingUp size={16} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />} Sponsoriser
               </App.Bouton>
             )
           )}
@@ -5230,7 +5312,7 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
     <div className="space-y-6">
       <p className="text-sm text-secondaire">
         Gérez vos offres d’emploi et suivez les candidatures reçues.
-        {offresRestantes !== UNLIMITED && <span> {Math.max(0, offresRestantes)} nouvelle{offresRestantes > 1 ? "s" : ""} offre{offresRestantes > 1 ? "s" : ""} disponible{offresRestantes > 1 ? "s" : ""} ce mois-ci avec le profil {planApi.plan.nom}.</span>}
+        {offresRestantes !== UNLIMITED && <span> {Math.max(0, offresRestantes)} nouvelle{offresRestantes > 1 ? "s" : ""} offre{offresRestantes > 1 ? "s" : ""} disponible{offresRestantes > 1 ? "s" : ""} ce mois-ci avec {planApi.plan.id === "sans" ? "votre compte sans formule" : `la formule ${planApi.plan.nom}`}.</span>}
       </p>
 
       <BarreFiltres label="Rechercher dans mes offres">
@@ -5469,6 +5551,12 @@ function CandidaturesEntrepriseScreen() {
         <div className="space-y-4">
           {pagination.paged.map((c) => <CandidatureEntrepriseRow key={c.id} c={c} onOpen={(cc) => { setSelectedId(cc.id); window.scrollTo(0, 0); }} />)}
         </div>
+      ) : candidats.length === 0 ? (
+        <ListeVide
+          icone={ClipboardList}
+          titre="Aucune candidature reçue pour l’instant"
+          texte="Les candidatures arrivent ici dès qu’une de vos offres est validée par LIGGEEY et publiée."
+        />
       ) : (
         <ListeVide
           icone={ClipboardList}
@@ -5589,6 +5677,17 @@ function PrestataireProfilDetail({ p, onBack, onPropose }) {
   }
   const [contactOpen, setContactOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const demo = estDemo(serveur);
+  // Pas de messagerie entre utilisateurs : pour un vrai compte, le message part à l’équipe LIGGEEY, qui met en relation.
+  async function contacter() {
+    if (!demo) {
+      const r = await apiEnvoyerMessage(`Demande de contact avec le prestataire ${p.nom} :\n${message.trim()}`);
+      if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+      notify(`Message transmis à l’équipe LIGGEEY : elle vous met en relation avec ${p.nom}.`);
+    } else notify(`Message envoyé à ${p.nom}.`);
+    setMessage("");
+    setContactOpen(false);
+  }
   return (
     <div className="space-y-6">
       <BoutonRetour onClick={onBack}>Retour à la recherche</BoutonRetour>
@@ -5624,9 +5723,10 @@ function PrestataireProfilDetail({ p, onBack, onPropose }) {
       {contactOpen && (
         <App.Carte titre={`Message à ${p.nom}`}>
           <label htmlFor="contact-msg" className="sr-only">Message à {p.nom}</label>
+          {!demo && <p className="mb-3 text-sm text-secondaire">L’équipe LIGGEEY transmet votre message et vous met en relation.</p>}
           <textarea id="contact-msg" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Bonjour, je souhaiterais échanger sur un besoin…" className={FORM.zone()} />
           <div className="mt-3 flex flex-wrap gap-2">
-            <App.Bouton petit disabled={!message.trim()} onClick={() => { notify(`Message envoyé à ${p.nom}.`); setMessage(""); setContactOpen(false); }}>
+            <App.Bouton petit disabled={!message.trim()} onClick={contacter}>
               <Send size={15} aria-hidden="true" /> Envoyer
             </App.Bouton>
             <App.Bouton petit variante="neutre" onClick={() => setContactOpen(false)}>Annuler</App.Bouton>
@@ -6049,6 +6149,46 @@ function ActionButton({ label, variant = "primary", onClick, icon: Icon }) {
   );
 }
 
+/* Mot de passe oublié : l’admin crée un mot de passe provisoire (vrais comptes seulement), après avoir vérifié
+   l’identité de la personne sur WhatsApp ou au bureau. Le mot de passe n’est affiché qu’une fois. */
+const ID_COMPTE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function ReinitialiserMotDePasse({ row }) {
+  const serveur = React.useContext(ServeurContext);
+  const [etape, setEtape] = useState("repos"); // repos | confirmer | envoi | fait
+  const [provisoire, setProvisoire] = useState("");
+  if (!serveur || !ID_COMPTE.test(String(row.id))) return null;
+
+  async function confirmer() {
+    setEtape("envoi");
+    const r = await apiReinitialiserMotDePasse(row.id);
+    if (!r.ok) { setEtape("repos"); notify(r.erreur || "Réinitialisation impossible pour le moment.", "info"); return; }
+    setProvisoire(r.motDePasse);
+    setEtape("fait");
+  }
+
+  if (etape === "fait") {
+    return (
+      <div role="status" className="w-full rounded-lg border border-base bg-doux p-4 text-sm">
+        <p className="font-semibold text-principal">Mot de passe provisoire de {row.nom}</p>
+        <p className="mt-2 font-mono text-lg tracking-wider text-principal">{provisoire}</p>
+        <p className="mt-2 text-secondaire">Transmettez-le de vive voix ou sur WhatsApp. Il ne sera plus affiché. La personne a été déconnectée et pourra le changer dans son espace.</p>
+      </div>
+    );
+  }
+  if (etape === "confirmer" || etape === "envoi") {
+    return (
+      <div className="w-full rounded-lg border border-base p-4 text-sm">
+        <p className="text-principal">Avez-vous vérifié l’identité de {row.nom} (numéro du compte ou pièce d’identité) ? Son mot de passe actuel ne fonctionnera plus.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <App.Bouton petit variante="neutre" onClick={() => setEtape("repos")} disabled={etape === "envoi"}>Annuler</App.Bouton>
+          <App.Bouton petit onClick={confirmer} disabled={etape === "envoi"}>{etape === "envoi" ? "Création…" : "Créer un mot de passe provisoire"}</App.Bouton>
+        </div>
+      </div>
+    );
+  }
+  return <ActionButton label="Réinitialiser le mot de passe" variant="neutral" icon={Lock} onClick={() => setEtape("confirmer")} />;
+}
+
 function AdminSubListCard({ title, items }) {
   return (
     <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
@@ -6237,22 +6377,59 @@ function IdentityCell({ nom, sub, photo }) {
 /* ---------- Admin Dashboard ---------- */
 
 const INSCRIPTIONS_MENSUELLES = [
-  { mois: "Jan", valeur: 320 }, { mois: "Fév", valeur: 360 }, { mois: "Mar", valeur: 430 },
-  { mois: "Avr", valeur: 390 }, { mois: "Mai", valeur: 460 }, { mois: "Jun", valeur: 520 },
-  { mois: "Jul", valeur: 560 }, { mois: "Aoû", valeur: 610 },
+  { mois: "janvier", valeur: 320 }, { mois: "février", valeur: 360 }, { mois: "mars", valeur: 430 },
+  { mois: "avril", valeur: 390 }, { mois: "mai", valeur: 460 }, { mois: "juin", valeur: 520 },
+  { mois: "juillet", valeur: 560 }, { mois: "août", valeur: 610 },
 ];
+const COULEURS_PROFILS = ["rgb(var(--primaire-500))", "rgb(var(--texte-secondaire))", "rgb(var(--primaire-250))", "rgb(var(--statut-info))", "rgb(var(--neutre-400))"];
 const REPARTITION_PROFILS = [
-  { name: "Chercheurs", value: 58, color: "rgb(var(--primaire-500))" },
-  { name: "Prestataires", value: 27, color: "rgb(var(--texte-secondaire))" },
-  { name: "Entreprises", value: 15, color: "rgb(var(--primaire-250))" },
+  { name: "Chercheurs", value: 58, color: COULEURS_PROFILS[0] },
+  { name: "Prestataires", value: 27, color: COULEURS_PROFILS[1] },
+  { name: "Entreprises", value: 15, color: COULEURS_PROFILS[2] },
 ];
 const DERNIERES_INSCRIPTIONS = [
   { nom: "Amadou Diallo", type: "Chercheur d’emploi", ville: "Dakar", date: "12 juillet 2026", statut: "Nouveau" },
   { nom: "Sokhna Fall", type: "Prestataire", ville: "Thiès", date: "11 juillet 2026", statut: "Vérifié" },
-  { nom: "Senegal Construction", type: "Entreprise", ville: "Dakar", date: "10 juillet 2026", statut: "Nouveau" },
+  { nom: "Senegal Construction SARL", type: "Entreprise", ville: "Dakar", date: "10 juillet 2026", statut: "Nouveau" },
   { nom: "Marième Diop", type: "Chercheur d’emploi", ville: "Dakar", date: "9 juillet 2026", statut: "Vérifié" },
   { nom: "Amadou Sow", type: "Prestataire", ville: "Thiès", date: "8 juillet 2026", statut: "Nouveau" },
 ];
+/* Tableau de bord des personnages de test et de Storybook (captures) */
+const TABLEAU_ADMIN_DEMO = {
+  kpis: [
+    { label: "Utilisateurs", value: "25 694", delta: "+12 % sur le mois", tendance: "hausse" },
+    { label: "Offres actives", value: "847", delta: "+8 % sur le mois", tendance: "hausse" },
+    { label: "Candidatures", value: "3 421", delta: "+15 % sur le mois", tendance: "hausse" },
+    { label: "Missions en cours", value: "156", delta: "+5 % sur le mois", tendance: "hausse" },
+  ],
+  inscriptions: INSCRIPTIONS_MENSUELLES,
+  repartition: REPARTITION_PROFILS,
+  dernieres: DERNIERES_INSCRIPTIONS,
+  vigilance: [23, 7, 4, null],
+};
+
+/* Tableau de bord d’un vrai compte admin : chiffres comptés dans la base (/api/admin/statistiques). */
+function tableauAdminReel(st) {
+  const n = (x) => x.toLocaleString("fr-FR");
+  const pl = (x, un, plusieurs) => `${n(x)} ${x > 1 ? plusieurs : un}`;
+  const libelles = { chercheur: "Chercheurs", prestataire: "Prestataires", entreprise: "Entreprises", jeune: "Cap Métier", mentor: "Mentors" };
+  const total = st.utilisateurs.total;
+  const repartition = Object.entries(st.utilisateurs.parProfil)
+    .filter(([, v]) => v > 0)
+    .map(([p, v], i) => ({ name: libelles[p], value: Math.round((v * 1000) / total) / 10, nombre: v, color: COULEURS_PROFILS[i % COULEURS_PROFILS.length] }));
+  return {
+    kpis: [
+      { label: "Utilisateurs", value: n(total), delta: st.utilisateurs.ceMois ? `${pl(st.utilisateurs.ceMois, "inscrit", "inscrits")} ce mois-ci` : "Aucune inscription ce mois-ci" },
+      { label: "Offres actives", value: n(st.offresActives), delta: "Visibles par les talents" },
+      { label: "Candidatures", value: n(st.candidatures.total), delta: st.candidatures.ceMois ? `${pl(st.candidatures.ceMois, "envoyée", "envoyées")} ce mois-ci` : "Aucune ce mois-ci" },
+      { label: "Missions en cours", value: n(st.missionsEnCours), delta: "Acceptées ou commencées" },
+    ],
+    inscriptions: st.inscriptions,
+    repartition,
+    dernieres: st.dernieresInscriptions,
+    vigilance: [st.vigilance.documentsAVerifier, st.vigilance.signalementsOuverts, st.vigilance.suspendus, st.vigilance.mentorsAValider],
+  };
+}
 
 /* Infobulle des graphiques, aux couleurs de la bibliothèque */
 function InfoBulleGraphique({ active, payload, label, unite = "" }) {
@@ -6268,67 +6445,99 @@ function InfoBulleGraphique({ active, payload, label, unite = "" }) {
 const AXE = { fontSize: 12, fill: COLORS.slateLight };
 
 function AdminDashboardScreen({ onNavigate, todos }) {
-  const kpis = [
-    { label: "Utilisateurs", value: "25 694", delta: "+12 % sur le mois", icon: Users2, to: "chercheurs" },
-    { label: "Offres actives", value: "847", delta: "+8 % sur le mois", icon: Briefcase, to: "offres" },
-    { label: "Candidatures", value: "3 421", delta: "+15 % sur le mois", icon: ClipboardList, to: "candidatures" },
-    { label: "Missions en cours", value: "156", delta: "+5 % sur le mois", icon: ClipboardCheck, to: "missions" },
-  ];
+  const demo = useDemo();
+  const [stats, setStats] = useState(null);
+  const [erreur, setErreur] = useState(null);
+  useEffect(() => {
+    if (demo) return undefined;
+    let actif = true;
+    apiStatistiques().then((r) => {
+      if (!actif) return;
+      if (r.ok) setStats(r.statistiques);
+      else setErreur(r.erreur || "Les statistiques sont indisponibles pour le moment.");
+    });
+    return () => { actif = false; };
+  }, [demo]);
+
+  if (!demo && !stats) {
+    return (
+      <div className="space-y-6">
+        <p className="text-sm text-secondaire">Vue d’ensemble de la plateforme LIGGEEY et de ses utilisateurs.</p>
+        <App.Carte>
+          <p className="py-8 text-center text-sm text-secondaire" role="status">{erreur || "Chargement des statistiques…"}</p>
+        </App.Carte>
+      </div>
+    );
+  }
+
+  const t = demo ? TABLEAU_ADMIN_DEMO : tableauAdminReel(stats);
+  const ICONES_KPI = [Users2, Briefcase, ClipboardList, ClipboardCheck];
+  const CIBLES_KPI = ["chercheurs", "offres", "candidatures", "missions"];
   const alertes = [
-    { label: "Profils en attente de vérification", value: 23, target: "verifications", icon: ShieldCheck, ton: "alerte" },
-    { label: "Signalements en cours", value: 7, target: "candidatures", icon: Flag, ton: "danger" },
-    { label: "Utilisateurs suspendus", value: 4, target: "chercheurs", icon: Users2, ton: "neutre" },
-  ];
+    { label: "Documents à vérifier", value: t.vigilance[0], target: "verifications", icon: ShieldCheck, ton: "alerte" },
+    { label: "Signalements post-embauche ouverts", value: t.vigilance[1], target: "suivi", icon: Flag, ton: "danger" },
+    { label: "Utilisateurs suspendus", value: t.vigilance[2], target: "chercheurs", icon: Users2, ton: "neutre" },
+    { label: "Mentors à valider", value: t.vigilance[3], target: "mentorat", icon: UserCheck, ton: "info" },
+  ].filter((a) => a.value !== null);
+  if (demo) {
+    alertes[0].label = "Profils en attente de vérification";
+    alertes[1].label = "Signalements en cours";
+  }
+  const aucuneInscription = t.inscriptions.every((m) => m.valeur === 0);
   return (
     <div className="space-y-6">
       <p className="text-sm text-secondaire">Vue d’ensemble de la plateforme LIGGEEY et de ses utilisateurs.</p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((k) => (
-          <App.CarteStat key={k.label} icone={k.icon} titre={k.label} detail={k.delta} tendance="hausse" valeur={k.value} onClick={() => onNavigate(k.to)} />
+        {t.kpis.map((k, i) => (
+          <App.CarteStat key={k.label} icone={ICONES_KPI[i]} titre={k.label} detail={k.delta} tendance={k.tendance || "aucune"} valeur={k.value} onClick={() => onNavigate(CIBLES_KPI[i])} />
         ))}
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte titre="Inscriptions mensuelles" sousTitre="Nouveaux comptes créés, tous profils" className="xl:col-span-2">
-          <div style={{ width: "100%", height: 280 }}>
-            <ResponsiveContainer>
-              <AreaChart data={INSCRIPTIONS_MENSUELLES} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="degradeInscriptions" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="rgb(var(--primaire-500))" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="rgb(var(--primaire-500))" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
-                <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} />
-                <YAxis tick={AXE} axisLine={false} tickLine={false} />
-                <Tooltip content={<InfoBulleGraphique unite=" inscriptions" />} cursor={{ stroke: "rgb(var(--bordure-forte))" }} />
-                <Area type="monotone" dataKey="valeur" stroke="rgb(var(--primaire-500))" strokeWidth={2.5} fill="url(#degradeInscriptions)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+        <App.Carte titre="Inscriptions mensuelles" sousTitre={demo ? "Nouveaux comptes créés, tous profils" : "Nouveaux comptes créés ces 6 derniers mois, tous profils"} className="xl:col-span-2">
+          {aucuneInscription ? (
+            <App.EtatVide icone={UserPlus} titre="Aucune inscription sur la période" texte="Les nouveaux comptes apparaîtront ici, mois par mois." />
+          ) : (
+            <div style={{ width: "100%", height: 280 }}>
+              <ResponsiveContainer>
+                <BarChart data={t.inscriptions} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
+                  <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
+                  <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} />
+                  <YAxis tick={AXE} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip content={<InfoBulleGraphique unite=" inscriptions" />} cursor={{ fill: "rgb(var(--fond-doux))" }} />
+                  <Bar dataKey="valeur" fill="rgb(var(--primaire-500))" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </App.Carte>
 
         <App.Carte titre="Répartition des profils" sousTitre="Part de chaque type de compte">
-          <div className="mx-auto" style={{ width: 200, height: 200 }}>
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={REPARTITION_PROFILS} dataKey="value" innerRadius={68} outerRadius={92} paddingAngle={3} stroke="none">
-                  {REPARTITION_PROFILS.map((p) => <Cell key={p.name} fill={p.color} />)}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm">
-            {REPARTITION_PROFILS.map((p) => (
-              <li key={p.name} className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} aria-hidden="true" />
-                <span className="text-secondaire">{p.name}</span>
-                <span className="font-semibold text-principal">{p.value} %</span>
-              </li>
-            ))}
-          </ul>
+          {t.repartition.length === 0 ? (
+            <App.EtatVide icone={Users2} titre="Aucun compte pour l’instant" />
+          ) : (
+            <>
+              <div className="mx-auto" style={{ width: 200, height: 200 }}>
+                <ResponsiveContainer>
+                  <PieChart>
+                    <Pie data={t.repartition} dataKey="value" innerRadius={68} outerRadius={92} paddingAngle={t.repartition.length > 1 ? 3 : 0} stroke="none">
+                      {t.repartition.map((p) => <Cell key={p.name} fill={p.color} />)}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm">
+                {t.repartition.map((p) => (
+                  <li key={p.name} className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} aria-hidden="true" />
+                    <span className="text-secondaire">{p.name}</span>
+                    <span className="font-semibold text-principal">{p.nombre !== undefined ? p.nombre.toLocaleString("fr-FR") : `${noteFr(p.value)} %`}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </App.Carte>
       </div>
 
@@ -6340,8 +6549,9 @@ function AdminDashboardScreen({ onNavigate, todos }) {
         >
           <App.Tableau
             legende="Dernières inscriptions"
-            cleLigne="nom"
-            lignes={DERNIERES_INSCRIPTIONS}
+            cleLigne={demo ? "nom" : "id"}
+            lignes={t.dernieres}
+            vide="Aucune inscription pour l’instant."
             colonnes={[
               { cle: "nom", titre: "Utilisateur", rendu: (d) => <IdentityCell nom={d.nom} sub={d.type} /> },
               { cle: "ville", titre: "Ville" },
@@ -6405,16 +6615,18 @@ function ChercheursAdminDetail(row, { onBack, update, remove }) {
           <AdminSubListCard title="Formations suivies" items={row.formations} />
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <ActionButton label="Supprimer le compte" variant="danger" onClick={remove} />
         <ActionButton label={row.statut === "Suspendu" ? "Réactiver" : "Suspendre"} variant="warning" onClick={() => update({ statut: row.statut === "Suspendu" ? "Actif" : "Suspendu" })} />
         <ActionButton label="Vérifier le profil" variant="primary" onClick={() => update({ statut: "Vérifié" })} />
+        <ReinitialiserMotDePasse row={row} />
       </div>
     </div>
   );
 }
 
 function ChercheursAdminScreen() {
+  const [abonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   return (
     <AdminEntityModule
       title="Chercheurs d’emploi"
@@ -6424,11 +6636,11 @@ function ChercheursAdminScreen() {
       searchKeys={["nom", "metier", "ville"]}
       filters={[
         { key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v },
-        { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "chercheur") === v },
+        { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "chercheur", abonnes) === v },
       ]}
       columns={[
         { key: "nom", label: "Utilisateur", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={r.metier} photo={r.photo} />, exportSub: { label: "Métier", key: "metier" } },
-        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "chercheur") === "Premium"} size="sm" />, exportValue: (r) => adminTier(r.nom, "chercheur") },
+        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "chercheur", abonnes) === "Premium"} size="sm" />, exportValue: (r) => adminTier(r.nom, "chercheur", abonnes) },
         { key: "ville", label: "Localisation", flex: 1 },
         { key: "date", label: "Date d’inscription", flex: 1 },
         { key: "statut", label: "Statut", flex: 1, render: (r) => <StatusBadge status={r.statut} /> },
@@ -6471,16 +6683,18 @@ function PrestatairesAdminDetail(row, { onBack, update, remove }) {
           <AdminSubListCard title="Avis clients récents" items={row.avis} />
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <ActionButton label="Supprimer" variant="danger" onClick={remove} />
         <ActionButton label={row.statut === "Suspendu" ? "Réactiver" : "Suspendre"} variant="warning" onClick={() => update({ statut: row.statut === "Suspendu" ? "Actif" : "Suspendu" })} />
         <ActionButton label="Vérifier le profil" variant="primary" onClick={() => update({ statut: "Vérifié" })} />
+        <ReinitialiserMotDePasse row={row} />
       </div>
     </div>
   );
 }
 
 function PrestatairesAdminScreen() {
+  const [abonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   return (
     <AdminEntityModule
       title="Prestataires"
@@ -6488,10 +6702,10 @@ function PrestatairesAdminScreen() {
       initialData={PRESTATAIRES_ADMIN_INITIAL}
       source={{ ressource: "utilisateurs", profil: "prestataire" }}
       searchKeys={["nom", "metier", "ville"]}
-      filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "prestataire") === v }]}
+      filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Essentiel", "Premium"], matcher: (r, v) => adminTier(r.nom, "prestataire", abonnes) === v }]}
       columns={[
         { key: "nom", label: "Prestataire", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={r.metier} photo={r.photo} />, exportSub: { label: "Métier", key: "metier" } },
-        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "prestataire") === "Premium"} size="sm" />, exportValue: (r) => adminTier(r.nom, "prestataire") },
+        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "prestataire", abonnes) === "Premium"} size="sm" />, exportValue: (r) => adminTier(r.nom, "prestataire", abonnes) },
         { key: "ville", label: "Localisation", flex: 1 },
         { key: "missions", label: "Missions", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.missions} missions</span> },
         { key: "note", label: "Note", flex: 1, render: (r) => <span className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>★ {noteFr(r.note)}</span> },
@@ -6536,16 +6750,18 @@ function EntreprisesAdminDetail(row, { onBack, update, remove }) {
           <AdminSubListCard title={`Recrutements récents (${row.recrutements.length})`} items={row.recrutements} />
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <ActionButton label="Supprimer" variant="danger" onClick={remove} />
         <ActionButton label={row.statut === "Suspendu" ? "Réactiver" : "Suspendre"} variant="warning" onClick={() => update({ statut: row.statut === "Suspendu" ? "Actif" : "Suspendu" })} />
         <ActionButton label="Vérifier l’entreprise" variant="primary" onClick={() => update({ statut: "Vérifié" })} />
+        <ReinitialiserMotDePasse row={row} />
       </div>
     </div>
   );
 }
 
 function EntreprisesAdminScreen() {
+  const [abonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   return (
     <AdminEntityModule
       title="Entreprises"
@@ -6553,10 +6769,10 @@ function EntreprisesAdminScreen() {
       initialData={ENTREPRISES_ADMIN_INITIAL}
       source={{ ressource: "utilisateurs", profil: "entreprise" }}
       searchKeys={["nom", "secteur", "ville"]}
-      filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Sans formule", "Entreprise"], matcher: (r, v) => adminTier(r.nom, "entreprise") === v }]}
+      filters={[{ key: "statut", label: "Tous les statuts", options: ["Actif", "En attente", "Vérifié", "Suspendu", "Nouveau"], matcher: (r, v) => r.statut === v }, { key: "profil", label: "Toutes les formules", options: ["Sans formule", "Entreprise"], matcher: (r, v) => adminTier(r.nom, "entreprise", abonnes) === v }]}
       columns={[
         { key: "nom", label: "Entreprise", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={r.secteur} />, exportSub: { label: "Secteur", key: "secteur" } },
-        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "entreprise") === "Entreprise"} label={adminTier(r.nom, "entreprise")} size="sm" />, exportValue: (r) => adminTier(r.nom, "entreprise") },
+        { key: "profil", label: "Formule", flex: 1, render: (r) => <TierBadge premium={adminTier(r.nom, "entreprise", abonnes) === "Entreprise"} label={adminTier(r.nom, "entreprise", abonnes)} size="sm" />, exportValue: (r) => adminTier(r.nom, "entreprise", abonnes) },
         { key: "ville", label: "Localisation", flex: 1 },
         { key: "offresActives", label: "Offres actives", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.offresActives} offres</span> },
         { key: "employes", label: "Employés", flex: 1 },
@@ -6735,7 +6951,7 @@ function VerificationOffresAdmin({ offres, setOffres, entreprise, onDecision }) 
           lignes={aVerifier}
           colonnes={[
             { titre: "Offre", valeur: (o) => o.titre },
-            { titre: "Entreprise", valeur: () => entreprise },
+            { titre: "Entreprise", valeur: (o) => o.entreprise || entreprise },
             { titre: "Catégorie", valeur: (o) => o.categorie },
             { titre: "Contrat", valeur: (o) => o.contrat },
             { titre: "Lieu", valeur: (o) => o.localisation },
@@ -6916,10 +7132,14 @@ function MentoratAdminDetail(row, { onBack, update, remove }) {
           <AdminSubListCard title={`Membres accompagnés actuellement (${row.membresActuels.length})`} items={row.membresActuels} />
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <ActionButton label="Supprimer" variant="danger" onClick={remove} />
-        <ActionButton label={row.statut === "Inactif" ? "Réactiver" : "Désactiver"} variant="warning" onClick={() => update({ statut: row.statut === "Inactif" ? "Actif" : "Inactif" })} />
-        <ActionButton label="Vérifier le profil" variant="primary" onClick={() => update({ statut: "Actif" })} />
+        {row.statut === "En attente" ? (
+          <ActionButton label="Valider le mentor" variant="primary" icon={UserCheck} onClick={() => update({ statut: "Actif" })} />
+        ) : (
+          <ActionButton label={row.statut === "Inactif" ? "Réactiver" : "Désactiver"} variant="warning" onClick={() => update({ statut: row.statut === "Inactif" ? "Actif" : "Inactif" })} />
+        )}
+        <ReinitialiserMotDePasse row={row} />
       </div>
     </div>
   );
@@ -6938,7 +7158,7 @@ function MentoratAdminScreen() {
         { key: "nom", label: "Mentor", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={r.metier} photo={r.photo} />, exportSub: { label: "Métier", key: "metier" } },
         { key: "mentoresActifs", label: "Mentorés actifs", flex: 1, render: (r) => <span className="text-sm" style={{ color: COLORS.slate }}>{r.mentoresActifs} mentorés</span> },
         { key: "specialite", label: "Spécialité", flex: 1 },
-        { key: "note", label: "Note globale", flex: 1, render: (r) => <span className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>★ {noteFr(r.note)}/5</span> },
+        { key: "note", label: "Note globale", flex: 1, render: (r) => (r.note > 0 ? <span className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>★ {noteFr(r.note)}/5</span> : <span className="text-sm text-discret">Pas encore de note</span>) },
         { key: "statut", label: "Statut", flex: 1, render: (r) => <StatusBadge status={r.statut} /> },
       ]}
       exportExtra={[{ label: "Téléphone", key: "telephone" }, { label: "E-mail", key: "email" }]}
@@ -6976,7 +7196,7 @@ function ServicesAdminDetail(row, { onBack, update }) {
         </div>
         <div className="flex flex-col gap-4">
           <AdminInfoCard title="Statut du service" rows={[{ label: "Statut administratif", value: row.statut, badge: true }]} />
-          <AdminInfoCard title="Performance & Activité" rows={[{ label: "Demandes de devis reçues", value: `${row.devisRecus} demandes` }, { label: "Missions terminées avec succès", value: `${row.missionsTerminees} terminées` }, { label: "Note moyenne globale", value: `${row.note} / 5` }]} />
+          <AdminInfoCard title="Performance et activité" rows={[{ label: "Demandes de devis reçues", value: `${row.devisRecus} demandes` }, { label: "Missions terminées avec succès", value: `${row.missionsTerminees} terminées` }, { label: "Note moyenne globale", value: `${row.note} / 5` }]} />
           <AdminSubListCard title={`Derniers avis clients (${row.avis.length})`} items={row.avis} />
         </div>
       </div>
@@ -7063,7 +7283,6 @@ function CandidaturesAdminDetail(row, { onBack, update, remove }) {
       </div>
       <div className="flex gap-3">
         <ActionButton label="Supprimer" variant="danger" onClick={remove} />
-        <ActionButton label="Signaler" variant="warning" onClick={() => {}} />
         <ActionButton label="Valider" variant="primary" onClick={() => update({ statut: "Retenu" })} />
       </div>
     </div>
@@ -7624,7 +7843,7 @@ const ARCHIVES_INITIAL = [
   { id: "a5", titre: "Attestation formation Électricité Pro (lot de 15)", type: "Document", categorie: "Formations", date: "6 août 2026", taille: "4,8 Mo" },
   { id: "a6", titre: "Pièce d’identité — Ibrahima Faye", type: "Document", categorie: "Vérification", date: "30 juillet 2026", taille: "860 Ko" },
   { id: "a7", titre: "Demande de suppression de compte — Khady Ndour", type: "Discussion", categorie: "Comptes", date: "21 juillet 2026", taille: "6 messages" },
-  { id: "a8", titre: "Kbis / RCCM — Dakar Services SARL", type: "Document", categorie: "Vérification", date: "15 juillet 2026", taille: "1,9 Mo" },
+  { id: "a8", titre: "RCCM — Dakar Services SARL", type: "Document", categorie: "Vérification", date: "15 juillet 2026", taille: "1,9 Mo" },
   { id: "a9", titre: "Retour participants — Atelier couture à Pikine", type: "Discussion", categorie: "Formations", date: "2 juillet 2026", taille: "31 messages" },
 ];
 
@@ -7704,6 +7923,7 @@ function ArchivesTab() {
 
 const EVENT_TYPE_COLORS = {
   Formation: { bg: COLORS.infoSoft, color: COLORS.info },
+  Atelier: { bg: COLORS.orangeSoft, color: COLORS.orangeStrong },
   Mission: { bg: COLORS.orangeSoft, color: COLORS.orangeStrong },
   "Date limite": { bg: COLORS.dangerSoft, color: COLORS.danger },
   Événement: { bg: COLORS.successSoft, color: COLORS.success },
@@ -7806,12 +8026,42 @@ function EventForm({ defaultDate, onSave, onCancel }) {
   );
 }
 
+/** Session du catalogue vue dans le planning (vrais comptes). */
+const evenementSession = (s) => ({
+  id: s.id,
+  titre: s.titre,
+  type: s.type === "atelier" ? "Atelier" : "Formation",
+  debut: s.date,
+  fin: s.date,
+  meta: s.statut === "Brouillon" ? "Brouillon, pas encore publiée" : `${s.inscrits} / ${s.places} inscrits`,
+});
+
 function PlanningScreen() {
+  const demo = useDemo();
   const [view, setView] = useState("Mois");
-  const [cursor, setCursor] = useState(new Date(DEMO_TODAY.getFullYear(), DEMO_TODAY.getMonth(), 1));
+  const [cursor, setCursor] = useState(() => { const d = demoNow(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [selected, setSelected] = useState(demoNow());
-  const [events, setEvents] = useState(PLANNING_EVENTS_INITIAL);
+  const [events, setEvents] = useState(demo ? PLANNING_EVENTS_INITIAL : []);
   const [formOpen, setFormOpen] = useState(false);
+
+  // Vrais comptes : le planning montre les formations et ateliers du catalogue (hors sessions annulées).
+  useEffect(() => {
+    if (demo) return undefined;
+    let actif = true;
+    apiFormationsAdmin().then((r) => {
+      if (!actif) return;
+      if (r.ok) setEvents(r.formations.filter((s) => s.statut !== "Annulée").map(evenementSession));
+      else notify(r.erreur || "Chargement du planning impossible pour le moment.", "info");
+    });
+    return () => { actif = false; };
+  }, [demo]);
+  function ajoute(ev) {
+    setEvents((list) => [...list, ev]);
+    setFormOpen(false);
+    const d = parseIso(ev.debut);
+    setSelected(d);
+    setCursor(new Date(d.getFullYear(), d.getMonth(), 1));
+  }
 
   function move(dir) {
     if (view === "Mois") {
@@ -7854,10 +8104,10 @@ function PlanningScreen() {
     <div>
       <div className="flex items-start justify-between gap-4 mb-1 flex-wrap">
         <div>
-          <p className="text-sm" style={{ color: COLORS.slateLight }}>Gérez le calendrier des formations, événements et activités de la plateforme LIGGEEY.</p>
+          <p className="text-sm" style={{ color: COLORS.slateLight }}>{demo ? "Gérez le calendrier des formations, événements et activités de la plateforme LIGGEEY." : "Les formations et ateliers du catalogue, à leur date. Une nouvelle session s’ajoute au catalogue et au planning."}</p>
         </div>
         <button type="button" onClick={() => setFormOpen(true)} className="flex items-center gap-1.5 rounded px-4 py-2.5 text-sm font-semibold text-sur-marque shrink-0" style={{ background: COLORS.orange }}>
-          <Plus size={15} /> Ajouter un événement
+          <Plus size={15} /> {demo ? "Ajouter un événement" : "Nouvelle session"}
         </button>
       </div>
 
@@ -7903,8 +8153,8 @@ function PlanningScreen() {
             <div className="p-5">
               {dayEvents.length === 0 ? (
                 <div className="text-center py-10">
-                  <p className="text-sm font-semibold" style={{ color: COLORS.slate }}>Aucun événement ce jour-là</p>
-                  <button type="button" onClick={() => setFormOpen(true)} className="mt-3 text-sm font-semibold" style={{ color: COLORS.orangeText }}>Planifier un événement</button>
+                  <p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{demo ? "Aucun événement ce jour-là" : "Aucune session ce jour-là"}</p>
+                  <button type="button" onClick={() => setFormOpen(true)} className="mt-3 text-sm font-semibold" style={{ color: COLORS.orangeText }}>{demo ? "Planifier un événement" : "Créer une session ce jour-là"}</button>
                 </div>
               ) : dayEvents.map((e) => (
                 <div key={e.id} className="rounded p-4 mb-3" style={{ background: EVENT_TYPE_COLORS[e.type].bg }}>
@@ -7935,17 +8185,23 @@ function PlanningScreen() {
         </div>
       </div>
 
-      {formOpen && (
+      {formOpen && demo && (
         <EventForm
           defaultDate={selKey}
           onCancel={() => setFormOpen(false)}
           onSave={(ev) => {
-            setEvents((list) => [...list, ev]);
-            setFormOpen(false);
-            const d = parseIso(ev.debut);
-            setSelected(d);
-            setCursor(new Date(d.getFullYear(), d.getMonth(), 1));
+            ajoute(ev);
             notify(`« ${ev.titre} » ajouté au planning.`);
+          }}
+        />
+      )}
+      {formOpen && !demo && (
+        <FormulaireSession
+          dateParDefaut={selKey >= isoDuJour() ? selKey : ""}
+          onFermer={() => setFormOpen(false)}
+          onEnregistre={(s) => {
+            ajoute(evenementSession(s));
+            notify(s.statut === "Brouillon" ? "Session enregistrée en brouillon." : "Session publiée : elle apparaît dans le catalogue.");
           }}
         />
       )}
@@ -7958,7 +8214,7 @@ function PlanningScreen() {
 /* Notifications de l’admin. Données de démo : NOTIFICATIONS_INITIAL (lib/fixtures/messagerie.mjs).
    Avec le serveur (étape 3), elles sont lues par l’API : données de test, plus les vraies
    (nouvelle inscription, offre à vérifier). « Gérer » et « Tout marquer comme lu » sont enregistrés. */
-const ICONES_NOTIFICATION = { UserPlus, AlertCircle, CheckCircle2, Briefcase, Building2, Compass, Heart, FileText };
+const ICONES_NOTIFICATION = { UserPlus, AlertCircle, CheckCircle2, Briefcase, Building2, Compass, Heart, FileText, GraduationCap };
 
 /** Moment d’une notification : texte fixe (données de démo) ou calculé depuis sa date. */
 function tempsNotification(n) {
@@ -7976,6 +8232,7 @@ function tempsNotification(n) {
 
 function CommunicationScreen({ onNavigate, ongletInitial }) {
   const serveur = React.useContext(ServeurContext);
+  const demo = estDemo(serveur);
   const [mainTab, setMainTab] = useState(ongletInitial || "Notifications");
   const [subTab, setSubTab] = useState("Toutes");
   const [notifsServeur, setNotifs] = useState(serveur ? null : NOTIFICATIONS_INITIAL); // null : en cours de chargement
@@ -8012,11 +8269,11 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Gérez les notifications, messages et archives de la plateforme LIGGEEY.</p>
 
       <div className="mb-5">
-        <App.Onglets label="Sections de la communication" onglets={["Notifications", "Messagerie", "Archives"].map((t) => ({ id: t, label: t }))} actif={mainTab} onChange={setMainTab} />
+        <App.Onglets label="Sections de la communication" onglets={(demo ? ["Notifications", "Messagerie", "Archives"] : ["Notifications", "Messagerie"]).map((t) => ({ id: t, label: t }))} actif={mainTab} onChange={setMainTab} />
       </div>
 
       {mainTab === "Messagerie" && <MessagerieTab />}
-      {mainTab === "Archives" && <ArchivesTab />}
+      {mainTab === "Archives" && demo && <ArchivesTab />}
 
       {mainTab === "Notifications" && (
         <div className="grid grid-cols-1 lg:grid-cols-[1.8fr,1fr] gap-4">
@@ -8057,21 +8314,31 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
             })}
           </div>
 
+          {demo ? (
           <div className="flex flex-col gap-4">
-            <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
-              <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>Statistiques de communication</h3>
-              <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Total envoyées</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>1 247</p></div>
-              <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Taux de lecture</p><p className="text-sm font-semibold" style={{ color: COLORS.success }}>78%</p></div>
-              <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Messages en attente</p><p className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>5</p></div>
+              <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
+                <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>Statistiques de communication</h3>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Total envoyées</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>1 247</p></div>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Taux de lecture</p><p className="text-sm font-semibold" style={{ color: COLORS.success }}>78 %</p></div>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Messages en attente</p><p className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>5</p></div>
+              </div>
+              <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
+                <div className="flex items-center gap-2 mb-2"><Archive size={16} color={COLORS.slate} /><h3 className="font-semibold" style={{ color: COLORS.slate }}>Archives plateforme</h3></div>
+                <p className="text-sm mb-3" style={{ color: COLORS.slateLight }}>Accédez à l’historique complet des dossiers archivés pour libérer l’espace actif de la base.</p>
+                <div className="flex items-center justify-between py-1"><p className="text-sm" style={{ color: COLORS.slateLight }}>Documents archivés</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>342</p></div>
+                <div className="flex items-center justify-between py-1 mb-3"><p className="text-sm" style={{ color: COLORS.slateLight }}>Discussions résolues</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>89</p></div>
+                <button type="button" onClick={() => setMainTab("Archives")} className="w-full rounded py-2.5 text-sm font-semibold" style={{ background: COLORS.softStrong, color: COLORS.slate }}>Consulter les archives</button>
+              </div>
             </div>
-            <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
-              <div className="flex items-center gap-2 mb-2"><Archive size={16} color={COLORS.slate} /><h3 className="font-semibold" style={{ color: COLORS.slate }}>Archives plateforme</h3></div>
-              <p className="text-sm mb-3" style={{ color: COLORS.slateLight }}>Accédez à l’historique complet des dossiers archivés pour libérer l’espace actif de la base.</p>
-              <div className="flex items-center justify-between py-1"><p className="text-sm" style={{ color: COLORS.slateLight }}>Documents archivés</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>342</p></div>
-              <div className="flex items-center justify-between py-1 mb-3"><p className="text-sm" style={{ color: COLORS.slateLight }}>Discussions résolues</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>89</p></div>
-              <button type="button" onClick={() => setMainTab("Archives")} className="w-full rounded py-2.5 text-sm font-semibold" style={{ background: COLORS.softStrong, color: COLORS.slate }}>Consulter les archives</button>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
+                <h3 className="font-semibold mb-3" style={{ color: COLORS.slate }}>En bref</h3>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Notifications reçues</p><p className="text-sm font-semibold" style={{ color: COLORS.slate }}>{notifs.length}</p></div>
+                <div className="flex items-center justify-between py-1.5"><p className="text-sm" style={{ color: COLORS.slateLight }}>Non lues</p><p className="text-sm font-semibold" style={{ color: COLORS.orangeText }}>{nonLues}</p></div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>
@@ -8082,23 +8349,42 @@ function CommunicationScreen({ onNavigate, ongletInitial }) {
 
 const CHAMPS_MOT_DE_PASSE = [
   { k: "actuel", l: "Mot de passe actuel", auto: "current-password" },
-  { k: "nouveau", l: "Nouveau mot de passe", auto: "new-password", aide: "8 caractères minimum." },
+  { k: "nouveau", l: "Nouveau mot de passe", auto: "new-password" },
   { k: "confirmation", l: "Confirmer le nouveau mot de passe", auto: "new-password" },
 ];
 
-function PasswordChanger() {
+function PasswordChanger({ minimum = 8 }) {
+  const serveur = React.useContext(ServeurContext);
   const [open, setOpen] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreursServeur, setErreursServeur] = useState({});
+  const aide = `${minimum} caractères minimum, dont un chiffre.`;
   const f = useFormulaire({ actuel: "", nouveau: "", confirmation: "" }, (p) => ({
     actuel: !p.actuel && "Saisissez votre mot de passe actuel.",
-    nouveau: p.nouveau.length < 8 && "Le nouveau mot de passe doit contenir au moins 8 caractères.",
+    nouveau: (p.nouveau.length < minimum || !/\d/.test(p.nouveau)) && `Le nouveau mot de passe doit contenir au moins ${minimum} caractères, dont un chiffre.`,
     confirmation: p.nouveau !== p.confirmation && "Les deux nouveaux mots de passe ne correspondent pas.",
   }));
 
   function fermer() {
     f.setV({ actuel: "", nouveau: "", confirmation: "" });
     f.setEssai(false);
+    setErreursServeur({});
     setOpen(false);
   }
+
+  const enregistrer = f.soumettre(async (p) => {
+    if (!serveur?.compte) { fermer(); notify("Mot de passe modifié."); return; }
+    setEnvoi(true);
+    const r = await apiChangerMotDePasse(p.actuel, p.nouveau);
+    setEnvoi(false);
+    if (!r.ok) {
+      setErreursServeur(r.erreurs || {});
+      if (!r.erreurs) notify(r.erreur || "Modification impossible pour le moment.", "info");
+      return;
+    }
+    fermer();
+    notify("Mot de passe modifié.");
+  });
 
   if (!open) {
     return (
@@ -8108,15 +8394,26 @@ function PasswordChanger() {
     );
   }
   return (
-    <form onSubmit={f.soumettre(() => { fermer(); notify("Mot de passe modifié."); })} noValidate className="mt-3 max-w-md space-y-4 rounded-lg border border-base p-5">
-      {CHAMPS_MOT_DE_PASSE.map((c) => (
-        <Champ key={c.k} id={`pwd-${c.k}`} label={c.l} requis aide={c.aide} erreur={f.err(c.k)}>
-          <input {...f.attrs(`pwd-${c.k}`, c.k, { requis: true, aide: c.aide })} type="password" autoComplete={c.auto} className={FORM.champ(f.err(c.k))} />
-        </Champ>
-      ))}
+    <form onSubmit={enregistrer} noValidate className="mt-3 max-w-md space-y-4 rounded-lg border border-base p-5">
+      {CHAMPS_MOT_DE_PASSE.map((c) => {
+        const aideChamp = c.k === "nouveau" ? aide : c.aide;
+        const erreur = f.err(c.k) || erreursServeur[c.k] || null;
+        return (
+          <Champ key={c.k} id={`pwd-${c.k}`} label={c.l} requis aide={aideChamp} erreur={erreur}>
+            <input
+              {...f.attrs(`pwd-${c.k}`, c.k, { requis: true, aide: aideChamp })}
+              onChange={(e) => { f.set(c.k, e.target.value); if (erreursServeur[c.k]) setErreursServeur((x) => ({ ...x, [c.k]: null })); }}
+              aria-invalid={erreur ? true : undefined}
+              type="password"
+              autoComplete={c.auto}
+              className={FORM.champ(erreur)}
+            />
+          </Champ>
+        );
+      })}
       <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
-        <App.Bouton variante="neutre" onClick={fermer}>Annuler</App.Bouton>
-        <App.Bouton type="submit">Changer le mot de passe</App.Bouton>
+        <App.Bouton variante="neutre" onClick={fermer} disabled={envoi}>Annuler</App.Bouton>
+        <App.Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Changer le mot de passe"}</App.Bouton>
       </div>
     </form>
   );
@@ -8256,6 +8553,9 @@ function EquipeAdmins() {
 }
 
 function ParametresScreen() {
+  const serveur = React.useContext(ServeurContext);
+  const demo = estDemo(serveur);
+  const compte = serveur?.compte;
   const [toggles, setToggles] = useState({
     notifNouveauProfil: true,
     notifSignalement: true,
@@ -8276,17 +8576,31 @@ function ParametresScreen() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
           <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Compte administrateur</h3>
-          <Row label="Nom" value="Admin LIGGEEY" /><div className="h-2" />
-          <Row label="Rôle" value="Super admin" /><div className="h-2" />
-          <Row label="E-mail" value="admin@liggeey.sn" />
+          {demo ? (
+            <>
+              <Row label="Nom" value="Admin LIGGEEY" /><div className="h-2" />
+              <Row label="Rôle" value="Administrateur" /><div className="h-2" />
+              <Row label="E-mail" value="admin@liggeey.sn" />
+            </>
+          ) : (
+            <>
+              <Row label="Nom" value={compte.nom} /><div className="h-2" />
+              <Row label="Rôle" value={compte.role || "Administrateur"} /><div className="h-2" />
+              <Row label="E-mail" value={compte.email || "—"} />
+            </>
+          )}
         </div>
         <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
           <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Sécurité</h3>
-          <label className="flex items-center justify-between py-1.5 cursor-pointer">
-            <span className="text-sm" style={{ color: COLORS.slate }}>Authentification à deux facteurs</span>
-            <input type="checkbox" checked={toggles.doubleAuth} onChange={() => toggle("doubleAuth")} className="w-4 h-4 accent-primaire-500" />
-          </label>
-          <PasswordChanger />
+          {demo ? (
+            <label className="flex items-center justify-between py-1.5 cursor-pointer">
+              <span className="text-sm" style={{ color: COLORS.slate }}>Authentification à deux facteurs</span>
+              <input type="checkbox" checked={toggles.doubleAuth} onChange={() => toggle("doubleAuth")} className="w-4 h-4 accent-primaire-500" />
+            </label>
+          ) : (
+            <p className="text-sm text-secondaire">Choisissez un mot de passe d’au moins 12 caractères, que vous n’utilisez nulle part ailleurs.</p>
+          )}
+          <PasswordChanger minimum={demo ? 8 : 12} />
         </div>
       </div>
 
@@ -8296,6 +8610,7 @@ function ParametresScreen() {
         <App.ChoixTheme label="Thème de la plateforme" />
       </App.Carte>
 
+      {demo && (<>
       <div className="rounded-lg border bg-surface p-6 mb-4" style={{ borderColor: COLORS.border }}>
         <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Notifications administrateur</h3>
         {[
@@ -8314,6 +8629,7 @@ function ParametresScreen() {
         Enregistrer les modifications
       </button>
       {saved && <span className="ml-3 text-sm" style={{ color: COLORS.success }}>Préférences enregistrées.</span>}
+      </>)}
     </div>
   );
 }
@@ -8362,7 +8678,7 @@ const LIMIT_LABELS = {
 
 const UPGRADE_REASONS = {
   candidatures: { titre: "Vous avez utilisé toutes vos candidatures du mois", texte: "Avec la formule Premium, postulez sans limite aux offres qui vous intéressent.", limit: "candidatures" },
-  formationsPremium: { titre: "Cette formation est réservée à la formule Premium", texte: "Débloquez toutes les formations et obtenez les certificats associés.", feature: "formationsPremium" },
+  formationsPremium: { titre: "Cette formation est réservée à la formule Premium", texte: "Accédez à toutes les sessions du catalogue, y compris celles réservées aux abonnés Premium.", feature: "formationsPremium" },
   mentorat: { titre: "Le mentorat est réservé à la formule Premium", texte: "Profitez des sessions de mentorat collectives avec des professionnels de votre secteur.", feature: "mentorat" },
   services: { titre: "Vous avez atteint le nombre maximum de services", texte: "Publiez autant de services que vous le souhaitez avec la formule Premium.", limit: "services" },
   contreOffre: { titre: "Les contre-propositions sont réservées à la formule Premium", texte: "Négociez le tarif d’une mission directement avec le client.", feature: "contreOffre" },
@@ -8526,7 +8842,7 @@ function UpgradeModal({ reasonKey, onClose, onNavigate }) {
       {target ? (
         <div className="p-6">
           <div className="flex items-baseline justify-between mb-3">
-            <p className="font-semibold" style={{ color: COLORS.slate }}>Profil {target.nom}</p>
+            <p className="font-semibold" style={{ color: COLORS.slate }}>Formule {target.nom}</p>
             <p className="text-sm" style={{ color: COLORS.slateLight }}><span className="text-xl font-semibold" style={{ color: COLORS.slate }}>{fcfa(target.prixMensuel)}</span> / mois</p>
           </div>
           <ul className="flex flex-col gap-2 mb-6">
@@ -8538,7 +8854,7 @@ function UpgradeModal({ reasonKey, onClose, onNavigate }) {
           </ul>
           <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
             <button type="button" onClick={() => { onClose(); onNavigate("abonnement"); }} className="rounded px-4 py-2.5 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>
-              Comparer les profils
+              Comparer les formules
             </button>
             <button type="button" onClick={() => { onClose(); api.startPayment(target.id, "mensuel"); }} className="rounded px-4 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange }}>
               Passer à {target.nom}
@@ -8546,7 +8862,7 @@ function UpgradeModal({ reasonKey, onClose, onNavigate }) {
           </div>
         </div>
       ) : (
-        <div className="p-6 text-sm" style={{ color: COLORS.slateLight }}>Aucun profil supérieur n’est disponible pour votre espace.</div>
+        <div className="p-6 text-sm" style={{ color: COLORS.slateLight }}>Aucune formule supérieure n’est proposée pour votre espace.</div>
       )}
     </ModalFrame>
   );
@@ -8723,8 +9039,26 @@ function PaymentModal({ planId, initialCycle, onClose, refRetour = null, moyenIn
 
 /* ----- Écran « Abonnement » (chercheur, prestataire, entreprise) ----- */
 
+/** Reçu d’un paiement, dans une page à imprimer ou à enregistrer en PDF (vrais comptes). */
+function imprimerRecu(t, nom) {
+  const fenetre = window.open("", "_blank", "width=640,height=760");
+  if (!fenetre) { notify("Autorisez les fenêtres de ce site pour afficher le reçu.", "info"); return; }
+  const e = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const ligne = (l, v) => `<tr><th>${e(l)}</th><td>${e(v)}</td></tr>`;
+  fenetre.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Reçu ${e(t.ref)}</title>
+<style>body{font-family:system-ui,sans-serif;color:#1E2733;margin:40px;font-size:15px}h1{font-size:22px;font-weight:600;margin:0 0 4px}
+p{margin:0 0 24px;color:#56606d}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 0;border-bottom:1px solid #e3e6ea}
+th{font-weight:500;color:#56606d;width:40%}footer{margin-top:32px;font-size:13px;color:#56606d}</style></head><body>
+<h1>Reçu de paiement</h1><p>${e(site.nom)} · ${e(site.bureau.adresse)}, ${e(site.bureau.ville)}</p>
+<table>${ligne("Référence", t.ref)}${ligne("Date", t.date)}${ligne("Client", nom)}${ligne("Formule", `${t.offre} · ${t.cycle}`)}${ligne("Montant", fcfa(t.montant))}${ligne("Moyen de paiement", t.moyen)}${ligne("Statut", t.statut)}</table>
+<footer>Pour toute question sur ce paiement, écrivez-nous sur WhatsApp ou passez au bureau d’accueil.</footer>
+<script>window.onload=()=>window.print()</script></body></html>`);
+  fenetre.document.close();
+}
+
 function AbonnementScreen() {
   const api = usePlan();
+  const demo = useDemo();
   const { plan, sub, espacePlans } = api;
   const [confirmDowngrade, setConfirmDowngrade] = useState(false);
   // Avec le serveur, les transactions reçues sont déjà celles du compte.
@@ -8744,7 +9078,7 @@ function AbonnementScreen() {
             {plan.nom} {plan.id !== "essentiel" && !api.sansFormule && <Crown size={20} color={COLORS.orange} />}
           </p>
           <p className="text-sm mt-1" style={{ color: COLORS.orangeOnDark }}>
-            {api.sansFormule ? "Aucun abonnement en cours" : `${fcfa(plan.prixMensuel)} / mois${sub.prochain ? ` · renouvellement le ${sub.prochain}` : ""}`}
+            {api.sansFormule ? "Aucun abonnement en cours" : api.serveur && !demo && !sub.depuis ? "Offerte : aucun abonnement à payer" : `${fcfa(plan.prixMensuel)} / mois${sub.prochain ? ` · renouvellement le ${sub.prochain}` : ""}`}
           </p>
           {canDowngrade && (
             <button type="button" onClick={() => setConfirmDowngrade(true)} className="text-xs font-semibold mt-4 underline" style={{ color: COLORS.onDarkMuted }}>
@@ -8828,7 +9162,7 @@ function AbonnementScreen() {
                   <td className="px-4 py-3" style={{ color: COLORS.slateLight }}>{t.ref}</td>
                   <td className="px-4 py-3"><StatusBadge status={t.statut} /></td>
                   <td className="px-4 py-3 text-right">
-                    <button type="button" onClick={() => notify(`Reçu ${t.ref} téléchargé.`)} aria-label={`Télécharger le reçu ${t.ref}`}><Download size={16} color={COLORS.slateLight} /></button>
+                    <button type="button" onClick={() => (demo ? notify(`Reçu ${t.ref} téléchargé.`) : imprimerRecu(t, api.user?.name))} aria-label={`Télécharger le reçu ${t.ref}`} className="inline-flex h-11 w-11 items-center justify-center rounded hover:bg-doux"><Download size={16} color={COLORS.slateLight} /></button>
                   </td>
                 </tr>
               ))}
@@ -8865,6 +9199,7 @@ function AbonnementScreen() {
 function AbonnementsAdminScreen() {
   const api = usePlan();
   const serveur = React.useContext(ServeurContext);
+  const demo = estDemo(serveur);
   const [tab, setTab] = useState("abonnes");
   const [abonnes, setAbonnes] = useStore("abonnes-admin", ABONNES_ADMIN_INITIAL);
   const [query, setQuery] = useState("");
@@ -8875,9 +9210,17 @@ function AbonnementsAdminScreen() {
   const mensuel = (a) => (a.cycle === "Annuel" ? a.montant / 12 : a.montant);
   const actifs = abonnes.filter((a) => a.statut === "Actif");
   const mrr = actifs.reduce((s, a) => s + mensuel(a), 0);
-  const revenusMois = REVENUS_MOIS.map((r, i) => (i === REVENUS_MOIS.length - 1 ? { ...r, montant: mrr } : r));
   const echecs = api.transactions.filter((t) => t.statut === "Échoué").length;
   const payes = api.transactions.filter((t) => t.statut === "Payé");
+  // Vrais comptes : paiements confirmés des six derniers mois (les personnages gardent la courbe de démonstration).
+  const revenusMois = demo
+    ? REVENUS_MOIS.map((r, i) => (i === REVENUS_MOIS.length - 1 ? { ...r, montant: mrr } : r))
+    : Array.from({ length: 6 }, (_, i) => {
+        const d = new Date(demoNow().getFullYear(), demoNow().getMonth() - 5 + i, 1);
+        const cle = isoDate(d).slice(0, 7);
+        return { mois: MOIS_LONGS[d.getMonth()].replace(/^./, (c) => c.toUpperCase()), montant: payes.filter((t) => String(t.dateIso || "").startsWith(cle)).reduce((s, t) => s + t.montant, 0) };
+      });
+  const payesCeMois = payes.filter((t) => String(t.dateIso || "").startsWith(isoDate(demoNow()).slice(0, 7))).length;
   const parMoyen = PAYMENT_METHODS.map((pm) => ({ name: pm.nom, value: payes.filter((t) => t.moyen === pm.nom).reduce((s, t) => s + t.montant, 0), color: pm.couleur })).filter((x) => x.value > 0);
 
   const filteredAbonnes = abonnes.filter((a) => a.nom.toLowerCase().includes(query.toLowerCase()) && (espaceFilter === "tous" || a.espace === espaceFilter));
@@ -8899,7 +9242,9 @@ function AbonnementsAdminScreen() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard icon={CreditCard} value={fcfa(mrr)} label="Revenu mensuel récurrent" />
         <StatCard icon={Crown} value={actifs.length} label="Abonnés payants actifs" />
-        <StatCard icon={Sparkles} value="6,8 %" label="Passage Essentiel → Premium" />
+        {demo
+          ? <StatCard icon={TrendingUp} value="6,8 %" label="Passage Essentiel → Premium" />
+          : <StatCard icon={Receipt} value={payesCeMois} label="Paiements reçus ce mois-ci" />}
         <StatCard icon={AlertCircle} value={echecs} label="Paiements échoués" />
       </div>
 
@@ -8919,7 +9264,8 @@ function AbonnementsAdminScreen() {
         </div>
         <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
           <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Encaissements par moyen de paiement</h3>
-          <div style={{ height: 150 }}>
+          {parMoyen.length === 0 && <p className="py-12 text-center text-sm text-secondaire">Aucun paiement encaissé pour l’instant.</p>}
+          <div style={{ height: parMoyen.length ? 150 : 0 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={parMoyen} dataKey="value" nameKey="name" innerRadius={42} outerRadius={68} paddingAngle={2}>
@@ -9167,6 +9513,7 @@ function ProfileTierBadge() {
 
 function ProfileTierCard() {
   const api = usePlan();
+  const demo = useDemo();
   if (!api || api.isAdmin) return null;
   const premium = isPremiumPlan(api.plan);
   const premiumPlan = api.espacePlans.find((p) => isPremiumPlan(p));
@@ -9190,7 +9537,7 @@ function ProfileTierCard() {
         )}
       </div>
 
-      {premium && api.espace === "chercheur" && (
+      {premium && demo && api.espace === "chercheur" && (
         <div className="px-6 py-4 grid grid-cols-1 sm:grid-cols-[auto,1fr] gap-x-8 gap-y-3" style={{ borderBottom: `1px solid ${COLORS.border}` }}>
           <div>
             <p className="text-2xl font-semibold" style={{ color: COLORS.slate }}>48</p>
@@ -9210,7 +9557,7 @@ function ProfileTierCard() {
         <div className="px-6 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${COLORS.border}` }}>
           <TrendingUp size={18} color={COLORS.success} />
           <p className="text-sm" style={{ color: COLORS.slate }}>
-            {api.espace === "prestataire" ? "Votre profil s’affiche en priorité : 3,2 fois plus de vues que le mois dernier." : "Vos offres peuvent être sponsorisées et remonter en tête des résultats."}
+            {api.espace === "prestataire" ? (demo ? "Votre profil s’affiche en priorité : 3,2 fois plus de vues que le mois dernier." : "Votre profil s’affiche en priorité dans les recherches des entreprises.") : "Vos offres peuvent être sponsorisées et remonter en tête des résultats."}
           </p>
         </div>
       )}
@@ -9244,8 +9591,9 @@ function ProfileTierCard() {
 /* Niveaux affichés pour les autres utilisateurs (vus par les entreprises et l’admin) */
 const PREMIUM_CANDIDATS = new Set(["c1", "c3", "c8"]);
 
-function adminTier(nom, espace) {
-  const abonnement = ABONNES_ADMIN_INITIAL.find((a) => a.nom === nom && a.espace === espace && a.statut !== "Suspendu");
+/** Formule d’un compte vue par l’admin, d’après la liste des abonnés (celle du serveur pour un vrai admin). */
+function adminTier(nom, espace, abonnes = ABONNES_ADMIN_INITIAL) {
+  const abonnement = abonnes.find((a) => a.nom === nom && a.espace === espace && a.statut !== "Suspendu");
   // Les entreprises ont une formule unique (Entreprise) : abonnée ou sans formule.
   if (espace === "entreprise") return abonnement ? "Entreprise" : "Sans formule";
   return abonnement?.offre === "Premium" ? "Premium" : "Essentiel";
@@ -9268,6 +9616,18 @@ function hashStr(s) {
 }
 
 function mentorProfile(m) {
+  // Vrai mentor (compte validé) : seulement ce qu’il a écrit dans son profil, rien d’inventé.
+  if (m.reel) {
+    const st = m.stats || {};
+    return {
+      bio: m.bio || `${m.role} avec ${m.exp} ans d’expérience.`,
+      langues: m.langues || [],
+      formats: m.formats?.length ? m.formats : ["Visio", "Téléphone", "Au bureau de Dakar"],
+      stats: { mentores: st.mentores ?? 0, note: "Pas encore de note", anciennete: st.anciennete || "—", heures: st.heures ?? 0 },
+      parcours: [],
+      themes: m.competences || [],
+    };
+  }
   const h = hashStr(m.id);
   const emp = (k) => MENTOR_EMPLOYEURS[(h + k) % MENTOR_EMPLOYEURS.length];
   const debut = 2026 - m.exp;
@@ -9456,7 +9816,10 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
         </>}
         titre={mentor.nom}
         sousTitre={`${mentor.role} · ${mentor.exp} ans d’expérience`}
-        meta={<>
+        meta={mentor.reel ? <>
+          <MetaOffre icone={Video}>{profile.formats.join(", ")}</MetaOffre>
+          {profile.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profile.langues.join(", ")}</MetaOffre>}
+        </> : <>
           <MetaOffre icone={Star}>{profile.stats.note}</MetaOffre>
           <MetaOffre icone={UsersRound}>{profile.stats.mentores} mentorés</MetaOffre>
           <MetaOffre icone={Clock}>{profile.stats.heures} h de mentorat</MetaOffre>
@@ -9474,16 +9837,20 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
             titre="Aperçu du mentor"
             items={[
               { icone: Briefcase, libelle: "Expérience", valeur: `${mentor.exp} ans · ${mentor.role}` },
-              { icone: MessageCircle, libelle: "Langues", valeur: profile.langues.join(", ") },
+              { icone: MessageCircle, libelle: "Langues", valeur: profile.langues.join(", ") || "—" },
               { icone: Video, libelle: "Formats des séances", valeur: profile.formats.join(", ") },
-              { icone: UsersRound, libelle: "Mentorés accompagnés", valeur: profile.stats.mentores },
-              { icone: Star, libelle: "Note de satisfaction", valeur: profile.stats.note },
+              ...(mentor.reel ? [] : [
+                { icone: UsersRound, libelle: "Mentorés accompagnés", valeur: profile.stats.mentores },
+                { icone: Star, libelle: "Note de satisfaction", valeur: profile.stats.note },
+              ]),
               { icone: CalendarDays, libelle: "Sur LIGGEEY depuis", valeur: profile.stats.anciennete },
             ]}
           />
-          <App.Carte titre="Domaines d’accompagnement">
-            <Etiquettes items={themes} />
-          </App.Carte>
+          {themes.length > 0 && (
+            <App.Carte titre="Domaines d’accompagnement">
+              <Etiquettes items={themes} />
+            </App.Carte>
+          )}
         </>}
         principal={<>
       <App.Onglets onglets={tabs} actif={tab} onChange={setTab} label="Sections du profil du mentor" />
@@ -9493,7 +9860,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
           <App.Carte titre="À propos">
             <p className="text-[15px] leading-[1.7] text-secondaire">{profile.bio}</p>
           </App.Carte>
-          <App.Carte titre="Parcours professionnel">
+          {profile.parcours.length > 0 && <App.Carte titre="Parcours professionnel">
             <ol className="relative">
               {profile.parcours.map((p, i) => (
                 <li key={i} className="flex gap-3 pb-5 last:pb-0">
@@ -9509,7 +9876,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
                 </li>
               ))}
             </ol>
-          </App.Carte>
+          </App.Carte>}
         </div>
       )}
 
@@ -9553,7 +9920,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
                   </div>
                 ) : (
                   <div className="flex gap-2 flex-wrap">
-                    {u.format !== "Au bureau de Dakar" && (
+                    {u.format !== "Au bureau de Dakar" && !mentor.reel && (
                       <button type="button" onClick={() => notify(`Connexion à la séance avec ${mentor.nom}…`)} className="rounded px-4 py-2 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange }}>Rejoindre</button>
                     )}
                     <button type="button" onClick={() => setBooking({ mode: "move", id: u.id })} className="rounded px-4 py-2 text-sm font-semibold border" style={{ borderColor: COLORS.border, color: COLORS.slate }}>Reprogrammer</button>
@@ -10108,6 +10475,7 @@ function SuiviRecruesScreen({ recrues, setRecrues, onSignal, actions = null }) {
 }
 
 function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues, placementsServeur = null, actions = null }) {
+  const modeDemo = useDemo();
   const placements = placementsServeur ?? [
     { id: "pl0", nom: "Absatou Diallo", entreprise: EMBAUCHE_CHERCHEUR.entreprise, poste: EMBAUCHE_CHERCHEUR.poste, jour: joursDepuis(EMBAUCHE_CHERCHEUR.dateIso), statut: "En période d’essai" },
     ...recrues.map((r) => ({ id: r.id, nom: r.nom, entreprise: "Senegal Construction SARL", poste: r.poste, jour: joursDepuis(r.dateIso), statut: r.statut })),
@@ -10119,7 +10487,9 @@ function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues, 
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Suivez les personnes placées via LIGGEEY et traitez les signalements des recrues et des employeurs.</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard icon={HeartHandshake} value={placements.length} label="Placements suivis" />
-        <StatCard icon={TrendingUp} value="87 %" label="Toujours en poste à 3 mois" />
+        {modeDemo
+          ? <StatCard icon={TrendingUp} value="87 %" label="Toujours en poste à 3 mois" />
+          : <StatCard icon={UserCheck} value={placements.filter((p) => p.statut === "Confirmé").length} label="Embauches confirmées" />}
         <StatCard icon={AlertCircle} value={placements.filter((p) => p.statut === "À risque").length} label="Placements à risque" />
         <StatCard icon={Flag} value={ouverts.length} label="Signalements ouverts" />
       </div>
@@ -10652,6 +11022,7 @@ function RegularisationScreen({ steps, setSteps }) {
    valider ou refuser passe par l’API et prévient le prestataire. */
 function RegularisationsAdminScreen({ steps, setSteps }) {
   const serveur = React.useContext(ServeurContext);
+  const modeDemo = estDemo(serveur);
   const [others, setOthers] = useStore("regul-autres", REGUL_DEMANDES_AUTRES);
   const [refusing, setRefusing] = useState(null);
   const [motif, setMotif] = useState("");
@@ -10691,8 +11062,13 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
         <StatCard icon={FileCheck2} value={demandes.length} label="Justificatifs à vérifier" />
-        <StatCard icon={BadgeCheck} value="38 %" label="Prestataires régularisés" />
-        <StatCard icon={Clock} value="41 h" label="Délai moyen de vérification" />
+        {modeDemo ? <>
+          <StatCard icon={BadgeCheck} value="38 %" label="Prestataires régularisés" />
+          <StatCard icon={Clock} value="41 h" label="Délai moyen de vérification" />
+        </> : <>
+          <StatCard icon={BadgeCheck} value={traitees.filter((o) => o.statut === "Validé").length} label="Justificatifs validés" />
+          <StatCard icon={AlertCircle} value={traitees.filter((o) => o.statut === "Refusé").length} label="Justificatifs refusés" />
+        </>}
       </div>
 
       <div className="flex flex-col gap-3 mb-6">
@@ -10964,9 +11340,11 @@ function useJeuneConnecte() {
   return { moi, majMoi, jeunes };
 }
 
-/** Mentors de démo (MENTORS), plus les vrais mentors avec le serveur. */
+/** Mentors de démo (MENTORS), plus les vrais mentors avec le serveur. Un vrai compte ne voit que les vrais mentors. */
 function useMentors() {
+  const demo = useDemo();
   const [autres] = useStore("cap-mentors", []);
+  if (!demo) return autres;
   return autres.length ? [...MENTORS, ...autres.filter((a) => !MENTORS.some((m) => m.id === a.id))] : MENTORS;
 }
 const mentorParId = (liste, id) => (id ? liste.find((m) => m.id === id) : undefined);
@@ -10994,6 +11372,7 @@ function useListeJeune(cle, initial, champ) {
 /* ---------- Cap Métier (jeune) : mon parcours ---------- */
 
 function CapParcoursScreen({ onNavigate, todos }) {
+  const demo = useDemo();
   const { moi } = useJeuneConnecte();
   const [seances] = useStore("mentorat-seances", SEANCES_INITIAL);
   const mentor = mentorParId(useMentors(), moi.mentorId);
@@ -11052,7 +11431,7 @@ function CapParcoursScreen({ onNavigate, todos }) {
       {mineur && moi.parent && (
         <NoteMineur>
           {moi.parent.accord === "Confirmé"
-            ? `${moi.parent.nom} (${moi.parent.lien.toLowerCase()}) a donné son accord et reçoit un SMS avant chaque séance. `
+            ? `${moi.parent.nom} (${moi.parent.lien.toLowerCase()}) a donné son accord${demo ? " et reçoit un SMS avant chaque séance" : " et sera prévenu de vos séances"}. `
             : `Nous attendons l’accord de ${moi.parent.nom}. `}
           Avant 18 ans, vos séances ont lieu en groupe ou au bureau de Dakar. À partir du {dateMajorite(moi.naissance)}, vous pourrez aussi ouvrir l’espace emploi ou l’espace prestataire.
         </NoteMineur>
@@ -11142,6 +11521,7 @@ function CapOrientationScreen({ onNavigate }) {
 /* ---------- Cap Métier (jeune) : ateliers découverte ---------- */
 
 function CapAteliersScreen() {
+  const demo = useDemo();
   const { moi } = useJeuneConnecte();
   const [inscrits, setInscrits] = useListeJeune("cap-ateliers", ["at-couture"], "ateliers");
   const [vue, setVue] = useState("tous");
@@ -11154,7 +11534,7 @@ function CapAteliersScreen() {
       notify("Inscription annulée.", "info");
     } else {
       setInscrits((l) => [...l, a.id]);
-      notify(mineur ? "Inscription enregistrée. Votre parent ou tuteur est prévenu par SMS." : "Inscription enregistrée.");
+      notify(mineur ? (demo ? "Inscription enregistrée. Votre parent ou tuteur est prévenu par SMS." : "Inscription enregistrée. L’équipe LIGGEEY prévient votre parent ou tuteur.") : "Inscription enregistrée.");
     }
   }
 
@@ -11357,7 +11737,7 @@ function CapMentorScreen() {
             <DemandeSeanceForm
               mineur={mineur}
               onEnvoyer={(s) => {
-                const avertir = () => notify(mineur ? `Demande envoyée à ${mentor.nom}. Votre parent ou tuteur est prévenu par SMS.` : `Demande envoyée à ${mentor.nom}.`);
+                const avertir = () => notify(mineur ? `Demande envoyée à ${mentor.nom}. ${serveur ? "L’équipe LIGGEEY prévient votre parent ou tuteur." : "Votre parent ou tuteur est prévenu par SMS."}` : `Demande envoyée à ${mentor.nom}.`);
                 if (!serveur) { setSeances((l) => [...l, { id: `se${Date.now()}`, mentoreId: moi.id, statut: "Demandée", ...s }]); avertir(); return; }
                 apiCreerSeance({ ...s, mentoreId: moi.id }).then((r) => {
                   if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
@@ -11605,6 +11985,13 @@ function MentoreDetail({ mentore, onBack }) {
   const sesNotes = notes[mentore.id] || [];
   const sesSeances = seances.filter((s) => s.mentoreId === mentore.id).sort(parDate);
   const serveur = React.useContext(ServeurContext);
+  const [signalement, setSignalement] = useState(null); // null : fermé
+  async function signaler() {
+    const r = await apiEnvoyerMessage(`Signalement concernant ${mentore.nom} (mentoré) :\n${signalement.trim()}`);
+    if (!r.ok) { notify(r.erreur || "Envoi impossible pour le moment.", "info"); return; }
+    setSignalement(null);
+    notify("Signalement transmis à l’équipe LIGGEEY. Elle vous recontacte.");
+  }
   const majJeune = (patch) => {
     const avant = jeune;
     setJeunes((l) => l.map((j) => (j.id === mentore.id ? { ...j, ...patch } : j)));
@@ -11629,6 +12016,16 @@ function MentoreDetail({ mentore, onBack }) {
   return (
     <div className="space-y-6">
       <BoutonRetour onClick={onBack}>Retour aux mentorés</BoutonRetour>
+      {signalement !== null && (
+        <App.Carte titre="Signaler une situation" sousTitre="Votre message part à l’équipe LIGGEEY, qui vous recontacte.">
+          <label htmlFor="signal-mentore" className="sr-only">Décrivez la situation</label>
+          <textarea id="signal-mentore" rows={3} value={signalement} onChange={(e) => setSignalement(e.target.value)} placeholder="Décrivez ce qui vous inquiète…" className={FORM.zone()} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <App.Bouton petit disabled={!signalement.trim()} onClick={signaler}><Send size={15} aria-hidden="true" /> Envoyer</App.Bouton>
+            <App.Bouton petit variante="neutre" onClick={() => setSignalement(null)}>Annuler</App.Bouton>
+          </div>
+        </App.Carte>
+      )}
 
       <EnTeteFiche
         visuel={<AvatarListe nom={mentore.nom} taille="lg" />}
@@ -11644,7 +12041,7 @@ function MentoreDetail({ mentore, onBack }) {
           {jeune && <MetaOffre icone={Flag}>Étape {jeune.etape + 1} / {ETAPES_CAP.length}</MetaOffre>}
         </>}
         actions={
-          <App.Bouton variante="neutre" onClick={() => notify("Signalement transmis à l’équipe LIGGEEY. Elle vous recontacte rapidement.")}>
+          <App.Bouton variante="neutre" onClick={() => (estDemo(serveur) ? notify("Signalement transmis à l’équipe LIGGEEY. Elle vous recontacte rapidement.") : setSignalement(""))}>
             <AlertCircle size={16} aria-hidden="true" /> Signaler une situation
           </App.Bouton>
         }
@@ -11804,7 +12201,9 @@ function MentoresScreen({ initialId }) {
           ))}
         </div>
       ) : (
-        <ListeVide icone={Users2} titre="Aucun mentoré" texte="Aucun mentoré ne correspond à votre recherche." />
+        mentores.length === 0
+          ? <ListeVide icone={Users2} titre="Aucun mentoré pour l’instant" texte="L’équipe LIGGEEY vous attribue vos premiers mentorés une fois votre profil validé. Vous serez prévenu(e) dans vos messages." />
+          : <ListeVide icone={Users2} titre="Aucun mentoré" texte="Aucun mentoré ne correspond à votre recherche." />
       )}
 
       <PiedListe pagination={pagination} />
@@ -11924,9 +12323,72 @@ function SeancesMentorScreen() {
 
 /* ---------- Espace mentor : mon profil ---------- */
 
+/* Profil public d’un vrai mentor : il le remplit lui-même (présentation, domaines, langues, formats).
+   C’est ce que voient les chercheurs, les prestataires et l’admin. */
+const LANGUES_MENTOR = ["Français", "Wolof", "Anglais", "Pulaar", "Sérère", "Diola", "Mandingue", "Soninké", "Arabe"];
+function FormulaireProfilMentor({ mentor, onFermer }) {
+  const [, setMoi] = useStore("cap-mentor-moi", null);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const f = useFormulaire(
+    { bio: mentor.bio || "", competences: (mentor.competences || []).join(", "), langues: mentor.langues || [], formats: mentor.formats || [] },
+    (p) => ({
+      bio: p.bio.trim().length < 20 && "Présentez-vous en quelques phrases (20 caractères au moins).",
+      formats: !p.formats.length && "Choisissez au moins un format de séance.",
+    }),
+  );
+  const basculer = (k, val) => f.set(k, f.v[k].includes(val) ? f.v[k].filter((x) => x !== val) : [...f.v[k], val]);
+  const enregistrer = f.soumettre(async (p) => {
+    setEnvoi(true);
+    setErreur("");
+    const competences = p.competences.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+    const r = await apiProfilMentor({ bio: p.bio.trim(), competences, langues: p.langues, formats: p.formats });
+    setEnvoi(false);
+    if (!r.ok) { setErreur(r.erreur || "Enregistrement impossible pour le moment."); return; }
+    setMoi(r.mentorMoi);
+    notify("Profil enregistré.");
+    onFermer();
+  });
+  return (
+    <App.Carte titre="Modifier mon profil de mentor" sousTitre="Ces informations sont visibles par les personnes que vous pouvez accompagner.">
+      <form onSubmit={enregistrer} noValidate className="space-y-5">
+        <Champ id="mentor-bio" label="À propos de vous" requis erreur={f.err("bio")} aide="Votre métier, ce que vous aimez transmettre, les personnes que vous accompagnez.">
+          <textarea {...f.attrs("mentor-bio", "bio", { requis: true, aide: true })} rows={5} maxLength={1200} className={FORM.zone(f.err("bio"))} />
+        </Champ>
+        <Champ id="mentor-competences" label="Domaines d’accompagnement" aide="Séparés par des virgules. Ex. : Préparation d’entretien, Rédaction de CV, Comptabilité">
+          <input {...f.attrs("mentor-competences", "competences", { aide: true })} className={FORM.champ()} />
+        </Champ>
+        <fieldset>
+          <legend className={AUTH.libelle}>Langues parlées</legend>
+          <div className="flex flex-wrap gap-2">
+            {LANGUES_MENTOR.map((l) => (
+              <button key={l} type="button" aria-pressed={f.v.langues.includes(l)} onClick={() => basculer("langues", l)} className={FORM.pastille(f.v.langues.includes(l))}>{l}</button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className={AUTH.libelle}>Formats des séances <span aria-hidden="true" className="text-marque">*</span></legend>
+          <div className="flex flex-wrap gap-2">
+            {FORMATS_MENTORAT.map((x) => (
+              <button key={x} type="button" aria-pressed={f.v.formats.includes(x)} onClick={() => basculer("formats", x)} className={FORM.pastille(f.v.formats.includes(x))}>{x}</button>
+            ))}
+          </div>
+          {f.err("formats") && <p className={AUTH.aide(true)}>{f.err("formats")}</p>}
+        </fieldset>
+        {erreur && <p role="alert" className="text-sm text-statut-danger">{erreur}</p>}
+        <div className={FORM.actions}>
+          <App.Bouton variante="neutre" onClick={onFermer} disabled={envoi}>Annuler</App.Bouton>
+          <App.Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer"}</App.Bouton>
+        </div>
+      </form>
+    </App.Carte>
+  );
+}
+
 function MentorProfilScreen({ onNavigate = () => {} }) {
   const MENTOR_CONNECTE = useMentorConnecte();
   const serveur = React.useContext(ServeurContext);
+  const [edition, setEdition] = useState(false);
   const [disponible, setDisponibleLocal] = useStore("mentor-disponible", true);
   const setDisponible = (v) => {
     setDisponibleLocal(v);
@@ -11949,17 +12411,30 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
       <EnTeteFiche
         visuel={<AvatarListe nom={mentor.nom} photo={mentor.photo} taille="lg" />}
         badges={<>
-          <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Mentor vérifié par LIGGEEY</App.Badge>
+          {mentor.reel && !mentor.valide ? (
+            <App.Badge ton="alerte" taille="moyen"><Clock size={13} aria-hidden="true" /> En cours de validation par LIGGEEY</App.Badge>
+          ) : (
+            <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Mentor vérifié par LIGGEEY</App.Badge>
+          )}
           <App.Badge ton={disponible ? "succes" : "neutre"} point taille="moyen">{disponible ? "Accepte de nouveaux mentorés" : "Complet pour le moment"}</App.Badge>
         </>}
         titre={mentor.nom}
         sousTitre={`${mentor.role} · ${mentor.exp} ans d’expérience`}
         meta={<>
-          <MetaOffre icone={MessageCircle}>{m.langues.join(", ")}</MetaOffre>
+          {m.langues.length > 0 && <MetaOffre icone={MessageCircle}>{m.langues.join(", ")}</MetaOffre>}
           <MetaOffre icone={Video}>{m.formats.join(", ")}</MetaOffre>
-          <MetaOffre icone={Star}>{m.stats.note}</MetaOffre>
+          {!mentor.reel && <MetaOffre icone={Star}>{m.stats.note}</MetaOffre>}
         </>}
+        actions={mentor.reel && !edition && (
+          <App.Bouton variante="neutre" onClick={() => setEdition(true)}><Pencil size={15} aria-hidden="true" /> Modifier mon profil</App.Bouton>
+        )}
       />
+      {mentor.reel && !mentor.valide && (
+        <p className="rounded-md border border-base bg-doux px-4 py-3 text-sm text-secondaire">
+          L’équipe LIGGEEY examine votre candidature : elle vous contacte pour un court échange. Complétez votre profil en attendant : il sera proposé aux personnes à accompagner dès votre validation.
+        </p>
+      )}
+      {edition && <FormulaireProfilMentor mentor={mentor} onFermer={() => setEdition(false)} />}
 
       <ChiffresProfil
         items={[
@@ -11973,15 +12448,21 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
       <MiseEnPageFiche
         principal={<>
           <App.Carte titre="À propos">
-            <p className="text-[15px] leading-[1.7] text-secondaire">{m.bio}</p>
+            {mentor.reel && !mentor.bio ? (
+              <p className="text-sm text-secondaire">Présentez-vous en quelques phrases : c’est la première chose que liront les personnes à accompagner.</p>
+            ) : (
+              <p className="text-[15px] leading-[1.7] text-secondaire">{m.bio}</p>
+            )}
           </App.Carte>
-          <App.Carte titre="Parcours professionnel">
-            <FriseParcours etapes={m.parcours} />
-          </App.Carte>
+          {m.parcours.length > 0 && (
+            <App.Carte titre="Parcours professionnel">
+              <FriseParcours etapes={m.parcours} />
+            </App.Carte>
+          )}
           <App.Carte titre="Domaines d’accompagnement">
-            <Etiquettes items={mentor.competences || m.themes} />
+            {(mentor.competences || m.themes).length ? <Etiquettes items={mentor.competences || m.themes} /> : <p className="text-sm text-secondaire">Indiquez les sujets sur lesquels vous pouvez aider : CV, entretiens, votre métier…</p>}
           </App.Carte>
-          <App.Carte titre="Charte du mentor" actions={<StatusBadge status="Signée" />}>
+          <App.Carte titre="Charte du mentor" actions={!mentor.reel && <StatusBadge status="Signée" />}>
             <ListeCoches items={CHARTE_MENTOR} />
           </App.Carte>
         </>}
@@ -11999,11 +12480,11 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
             items={[
               { icone: Briefcase, libelle: "Métier", valeur: mentor.role },
               { icone: TrendingUp, libelle: "Expérience", valeur: `${mentor.exp} ans` },
-              { icone: MessageCircle, libelle: "Langues", valeur: m.langues.join(", ") },
+              { icone: MessageCircle, libelle: "Langues", valeur: m.langues.join(", ") || "—" },
               { icone: Video, libelle: "Formats des séances", valeur: m.formats.join(", ") },
               { icone: CalendarCheck, libelle: "Mentor sur LIGGEEY depuis", valeur: m.stats.anciennete },
               { icone: UsersRound, libelle: "Mentorés accompagnés au total", valeur: m.stats.mentores },
-              { icone: Star, libelle: "Note des mentorés", valeur: m.stats.note },
+              ...(mentor.reel ? [] : [{ icone: Star, libelle: "Note des mentorés", valeur: m.stats.note }]),
             ]}
           />
         </>}
@@ -12016,6 +12497,7 @@ function MentorProfilScreen({ onNavigate = () => {} }) {
 
 function CapMetierAdminDetail({ jeune, onBack, maj }) {
   const MENTORS = useMentors();
+  const demo = useDemo();
   const [mentorId, setMentorId] = useState(jeune.mentorId || "");
   const age = ageAu(jeune.naissance);
   const mineur = age < AGE_MAJORITE;
@@ -12026,7 +12508,7 @@ function CapMetierAdminDetail({ jeune, onBack, maj }) {
     const m = MENTORS.find((x) => x.id === mentorId);
     if (!m || accordManquant) return;
     maj({ mentorId: m.id });
-    notify(`${m.nom} est maintenant le mentor de ${jeune.nom}.${mineur ? " Le parent ou tuteur est prévenu par SMS." : ""}`);
+    notify(`${m.nom} est maintenant le mentor de ${jeune.nom}.${mineur ? (demo ? " Le parent ou tuteur est prévenu par SMS." : " Pensez à prévenir le parent ou tuteur.") : ""}`);
   }
 
   return (
@@ -12056,7 +12538,11 @@ function CapMetierAdminDetail({ jeune, onBack, maj }) {
               <App.LigneInfo icone={Phone} libelle="Téléphone">{jeune.parent.telephone}</App.LigneInfo>
               {accordManquant && (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <App.Bouton petit variante="doux" onClick={() => notify(`SMS de relance envoyé à ${jeune.parent.nom}.`)}>Relancer par SMS</App.Bouton>
+                  {demo ? (
+                    <App.Bouton petit variante="doux" onClick={() => notify(`SMS de relance envoyé à ${jeune.parent.nom}.`)}>Relancer par SMS</App.Bouton>
+                  ) : (
+                    <a href={`tel:${String(jeune.parent.telephone || "").replace(/\s/g, "")}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded bg-marque-doux px-4 text-sm font-semibold text-marque-fort hover:brightness-95"><Phone size={15} aria-hidden="true" /> Appeler le parent</a>
+                  )}
                   <App.Bouton petit variante="neutre" onClick={() => { maj({ parent: { ...jeune.parent, accord: "Confirmé" } }); notify("Accord parental enregistré."); }}>Enregistrer l’accord reçu</App.Bouton>
                 </div>
               )}
@@ -12174,6 +12660,567 @@ function CapMetierAdminScreen() {
 }
 
 /* =====================================================================
+   CATALOGUE : FORMATIONS ET ATELIERS (vrais comptes, décembre 2026)
+   - l’admin crée les sessions (FormulaireSession), les publie, voit les inscrits (CatalogueAdminScreen) ;
+   - le planning de l’admin les affiche (PlanningScreen, mode réel) ;
+   - chercheurs, prestataires (formations) et jeunes de Cap Métier (ateliers) s’y inscrivent (CatalogueScreen).
+   Les personnages de test et Storybook gardent les écrans de démonstration.
+   ===================================================================== */
+
+const PUBLICS_SESSION = [
+  { id: "chercheur", label: "Chercheurs d’emploi" },
+  { id: "prestataire", label: "Prestataires" },
+  { id: "jeune", label: "Cap Métier" },
+];
+const SESSION_VIDE = {
+  type: "formation", titre: "", theme: "", description: "", publics: ["chercheur"], acces: "essentiel", format: "Présentiel",
+  lieu: "", organisme: "", date: "", heureDebut: "", heureFin: "", duree: "", places: "20",
+};
+const HEURE_SESSION = /^([01]?\d|2[0-3])( h( [0-5]\d)?)?$/;
+
+/** Date et heures d’une session : « 12 janvier 2027 · 9 h – 12 h ». */
+function quandSession(f) {
+  const heures = f.heureDebut ? ` · ${f.heureDebut}${f.heureFin ? ` – ${f.heureFin}` : ""}` : "";
+  return `${f.dateFr}${heures}`;
+}
+const libellePublics = (publics) => PUBLICS_SESSION.filter((p) => publics.includes(p.id)).map((p) => p.label).join(", ");
+
+/** Vrais comptes : nombre de sessions du catalogue où la personne est inscrite (null pendant le chargement). */
+function useInscriptionsCatalogue(type) {
+  const demo = useDemo();
+  const [n, setN] = useState(null);
+  useEffect(() => {
+    if (demo) return undefined;
+    let actif = true;
+    apiFormations().then((r) => { if (actif) setN(r.ok ? r.formations.filter((f) => f.type === type && f.inscrit && !f.passee).length : 0); });
+    return () => { actif = false; };
+  }, [demo, type]);
+  return n;
+}
+
+/* Création ou modification d’une session par l’admin (fenêtre). */
+function FormulaireSession({ initial = null, dateParDefaut = "", onEnregistre, onFermer }) {
+  const [envoi, setEnvoi] = useState(false);
+  const [erreursServeur, setErreursServeur] = useState({});
+  const [erreurServeur, setErreurServeur] = useState("");
+  const depart = initial
+    ? { ...SESSION_VIDE, ...initial, places: String(initial.places) }
+    : { ...SESSION_VIDE, date: dateParDefaut };
+  const f = useFormulaire(depart, (v) => ({
+    titre: v.titre.trim().length < 3 && "Indiquez le titre.",
+    publics: !v.publics.length && "Choisissez au moins un public.",
+    lieu: !v.lieu.trim() && (v.format === "En ligne" ? "Indiquez le lien ou la plateforme de la séance." : "Indiquez le lieu."),
+    date: !v.date && "Indiquez la date.",
+    heureDebut: v.heureDebut && !HEURE_SESSION.test(v.heureDebut.trim()) && "Ex. : 9 h 30",
+    heureFin: v.heureFin && !HEURE_SESSION.test(v.heureFin.trim()) && "Ex. : 12 h",
+    places: !(Number.isInteger(Number(v.places)) && Number(v.places) >= 1 && Number(v.places) <= 1000) && "Entre 1 et 1 000 places.",
+  }));
+  const { v, attrs } = f;
+  const err = (k) => f.err(k) || erreursServeur[k] || null;
+  const basculerPublic = (id) => f.set("publics", v.publics.includes(id) ? v.publics.filter((x) => x !== id) : [...v.publics, id]);
+  const choisirType = (type) => f.setV((s) => ({ ...s, type, publics: type === "atelier" ? ["jeune"] : s.publics.filter((p) => p !== "jeune").length ? s.publics.filter((p) => p !== "jeune") : ["chercheur"] }));
+  const pourAbonnes = v.publics.some((p) => p !== "jeune");
+
+  const envoyer = (statut) => f.soumettre(async (val) => {
+    setEnvoi(true);
+    setErreursServeur({});
+    setErreurServeur("");
+    const session = { ...val, titre: val.titre.trim(), lieu: val.lieu.trim(), heureDebut: val.heureDebut.trim(), heureFin: val.heureFin.trim(), places: Number(val.places), ...(statut ? { statut } : {}) };
+    delete session.id; delete session.inscrits; delete session.restantes; delete session.inscrit; delete session.passee; delete session.dateFr;
+    if (session.statut === "Complète") delete session.statut;
+    const r = initial ? await apiModifierFormation(initial.id, session) : await apiCreerFormation(session);
+    setEnvoi(false);
+    if (!r.ok) {
+      setErreursServeur(r.erreurs || {});
+      setErreurServeur(r.erreurs ? "" : r.erreur || "Enregistrement impossible pour le moment.");
+      return;
+    }
+    onEnregistre(r.formation);
+  });
+
+  return (
+    <ModalFrame onClose={onFermer} labelledBy="session-titre" maxWidth="max-w-2xl">
+      <form onSubmit={envoyer(initial ? null : "Publiée")} noValidate className="p-6">
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 id="session-titre" className="text-lg font-semibold text-principal">{initial ? "Modifier la session" : "Nouvelle session"}</h2>
+            <p className="mt-0.5 text-sm text-discret">Les champs marqués d’un * sont obligatoires.</p>
+          </div>
+          <App.BoutonIcone icone={X} label="Fermer" onClick={onFermer} />
+        </div>
+        <div className="mb-5">
+          <App.Segments
+            label="Type de session"
+            actif={v.type}
+            onChange={choisirType}
+            options={[{ id: "formation", label: "Formation" }, { id: "atelier", label: "Atelier Cap Métier" }]}
+          />
+        </div>
+        <div className={FORM.grille}>
+          <Champ id="se-titre" label="Titre" requis erreur={err("titre")} large>
+            <input {...attrs("se-titre", "titre", { requis: true })} maxLength={120} placeholder={v.type === "atelier" ? "Ex. : Découvrir la couture" : "Ex. : Excel pour la gestion"} className={FORM.champ(err("titre"))} />
+          </Champ>
+          <Champ id="se-theme" label="Thème" aide="Ex. : Informatique, BTP, Couture">
+            <input {...attrs("se-theme", "theme", { aide: true })} maxLength={80} className={FORM.champ()} />
+          </Champ>
+          <Champ id="se-organisme" label="Intervenant ou organisme" aide="Qui anime la session">
+            <input {...attrs("se-organisme", "organisme", { aide: true })} maxLength={120} className={FORM.champ()} />
+          </Champ>
+          <Champ id="se-description" label="Description" aide="Ce que les participants vont apprendre, prérequis, matériel à apporter." large>
+            <textarea {...attrs("se-description", "description", { aide: true })} rows={4} maxLength={3000} className={FORM.zone()} />
+          </Champ>
+          {v.type === "formation" && (
+            <fieldset className="sm:col-span-2">
+              <legend className={AUTH.libelle}>Public <span aria-hidden="true" className="text-marque">*</span></legend>
+              <div className="flex flex-wrap gap-2">
+                {PUBLICS_SESSION.filter((p) => p.id !== "jeune").map((p) => (
+                  <button key={p.id} type="button" aria-pressed={v.publics.includes(p.id)} onClick={() => basculerPublic(p.id)} className={FORM.pastille(v.publics.includes(p.id))}>{p.label}</button>
+                ))}
+              </div>
+              {err("publics") && <p className={AUTH.aide(true)}>{err("publics")}</p>}
+            </fieldset>
+          )}
+          {pourAbonnes && (
+            <Champ id="se-acces" label="Accès">
+              <ListeChamp {...attrs("se-acces", "acces")}>
+                <option value="essentiel">Ouverte à tous les inscrits</option>
+                <option value="premium">Réservée à la formule Premium</option>
+              </ListeChamp>
+            </Champ>
+          )}
+          <Champ id="se-format" label="Format">
+            <ListeChamp {...attrs("se-format", "format")}>
+              <option>Présentiel</option>
+              <option>En ligne</option>
+            </ListeChamp>
+          </Champ>
+          <Champ id="se-lieu" label={v.format === "En ligne" ? "Lien ou plateforme" : "Lieu"} requis erreur={err("lieu")} large>
+            <input {...attrs("se-lieu", "lieu", { requis: true })} maxLength={160} placeholder={v.format === "En ligne" ? "Ex. : Google Meet, le lien est envoyé la veille" : `Ex. : ${site.bureau.nom}, ${site.bureau.adresse}`} className={FORM.champ(err("lieu"))} />
+          </Champ>
+          <Champ id="se-date" label="Date" requis erreur={err("date")}>
+            <input {...attrs("se-date", "date", { requis: true })} type="date" min={initial ? undefined : isoDuJour()} className={FORM.champ(err("date"))} />
+          </Champ>
+          <Champ id="se-places" label="Nombre de places" requis erreur={err("places")}>
+            <input {...attrs("se-places", "places", { requis: true })} type="number" min={1} max={1000} inputMode="numeric" className={FORM.champ(err("places"))} />
+          </Champ>
+          <Champ id="se-debut" label="Heure de début" erreur={err("heureDebut")} aide="Ex. : 9 h 30">
+            <input {...attrs("se-debut", "heureDebut", { aide: true })} maxLength={10} className={FORM.champ(err("heureDebut"))} />
+          </Champ>
+          <Champ id="se-fin" label="Heure de fin" erreur={err("heureFin")} aide="Ex. : 12 h">
+            <input {...attrs("se-fin", "heureFin", { aide: true })} maxLength={10} className={FORM.champ(err("heureFin"))} />
+          </Champ>
+          <Champ id="se-duree" label="Durée totale" aide="Si la formation dure plusieurs jours. Ex. : 3 jours" large>
+            <input {...attrs("se-duree", "duree", { aide: true })} maxLength={40} className={FORM.champ()} />
+          </Champ>
+        </div>
+        <AlerteFormulaire visible={f.essai && f.invalide} />
+        {erreurServeur && <p role="alert" className="mt-5 text-sm text-statut-danger">{erreurServeur}</p>}
+        <div className={FORM.actions}>
+          <App.Bouton variante="neutre" onClick={onFermer} disabled={envoi}>Annuler</App.Bouton>
+          {!initial && <App.Bouton variante="doux" onClick={envoyer("Brouillon")} disabled={envoi}>Enregistrer en brouillon</App.Bouton>}
+          <App.Bouton type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : initial ? "Enregistrer" : "Publier"}</App.Bouton>
+        </div>
+      </form>
+    </ModalFrame>
+  );
+}
+
+/* Fiche d’une session pour l’admin : informations, inscrits, actions. */
+function SessionAdminDetail({ id, onRetour, onMaj, onSupprimee }) {
+  const [detail, setDetail] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [edition, setEdition] = useState(false);
+  const [confirmer, setConfirmer] = useState(null); // annuler | supprimer
+
+  useEffect(() => {
+    let actif = true;
+    apiFormationAdmin(id).then((r) => {
+      if (!actif) return;
+      if (r.ok) setDetail({ formation: r.formation, inscrits: r.inscrits });
+      else setErreur(r.erreur || "Chargement impossible pour le moment.");
+    });
+    return () => { actif = false; };
+  }, [id]);
+
+  if (!detail) {
+    return (
+      <div className="space-y-4">
+        <BoutonRetour onClick={onRetour}>Retour au catalogue</BoutonRetour>
+        <p className="text-sm text-secondaire" role="status">{erreur || "Chargement…"}</p>
+      </div>
+    );
+  }
+  const { formation: s, inscrits } = detail;
+  const maj = (formation) => { setDetail((d) => ({ ...d, formation })); onMaj(formation); };
+  async function changerStatut(statut, message) {
+    const r = await apiModifierFormation(s.id, { statut });
+    if (!r.ok) { notify(r.erreur || "Modification impossible pour le moment.", "info"); return; }
+    maj(r.formation);
+    setConfirmer(null);
+    notify(message);
+  }
+  async function supprimer() {
+    const r = await apiSupprimerFormation(s.id);
+    if (!r.ok) { notify(r.erreur || "Suppression impossible pour le moment.", "info"); return; }
+    notify("Session supprimée.");
+    onSupprimee(s.id);
+  }
+
+  return (
+    <div className="space-y-6">
+      <BoutonRetour onClick={onRetour}>Retour au catalogue</BoutonRetour>
+      <EnTeteFiche
+        visuel={<App.PastilleIcone icone={s.type === "atelier" ? Compass : GraduationCap} taille="lg" />}
+        badges={<>
+          <StatusBadge status={s.statut} />
+          {s.acces === "premium" && <App.Badge ton="neutre" taille="moyen"><Crown size={13} aria-hidden="true" /> Premium</App.Badge>}
+        </>}
+        titre={s.titre}
+        sousTitre={[s.type === "atelier" ? "Atelier Cap Métier" : "Formation", s.theme].filter(Boolean).join(" · ")}
+        meta={<>
+          <MetaOffre icone={CalendarDays}>{quandSession(s)}</MetaOffre>
+          <MetaOffre icone={MapPin}>{s.format === "En ligne" ? `En ligne · ${s.lieu}` : s.lieu}</MetaOffre>
+          <MetaOffre icone={Users2}>{s.inscrits} / {s.places} inscrits</MetaOffre>
+        </>}
+        actions={<App.Bouton variante="neutre" onClick={() => setEdition(true)}><Pencil size={15} aria-hidden="true" /> Modifier</App.Bouton>}
+      />
+      <MiseEnPageFiche
+        principal={<>
+          <App.Carte titre="Description">
+            <p className="whitespace-pre-line text-[15px] leading-[1.7] text-secondaire">{s.description || "Pas de description."}</p>
+          </App.Carte>
+          <App.Carte
+            titre={`Inscrits (${inscrits.length})`}
+            actions={inscrits.length > 0 && (
+              <App.MenuExport
+                titre={`Inscrits · ${s.titre}`}
+                sousTitre={quandSession(s)}
+                lignes={inscrits}
+                colonnes={[
+                  { titre: "Nom", valeur: (i) => i.nom },
+                  { titre: "Profil", valeur: (i) => i.profil },
+                  { titre: "Téléphone", valeur: (i) => i.telephone },
+                  { titre: "E-mail", valeur: (i) => i.email },
+                  { titre: "Inscrit le", valeur: (i) => i.le },
+                ]}
+                onTermine={(nom) => notify(`${nom} téléchargé.`)}
+                onErreur={() => notify("Export impossible pour le moment.", "info")}
+              />
+            )}
+          >
+            <App.Tableau
+              legende="Inscrits à la session"
+              lignes={inscrits}
+              vide="Personne n’est encore inscrit."
+              colonnes={[
+                { cle: "nom", titre: "Nom", rendu: (i) => <IdentityCell nom={i.nom} sub={i.profil} /> },
+                { cle: "telephone", titre: "Téléphone" },
+                { cle: "email", titre: "E-mail", masqueMobile: true },
+                { cle: "le", titre: "Inscrit le", masqueMobile: true },
+              ]}
+            />
+          </App.Carte>
+        </>}
+        cote={<>
+          <ApercuFiche
+            titre="Informations"
+            items={[
+              { icone: Users2, libelle: "Public", valeur: libellePublics(s.publics) },
+              { icone: Crown, libelle: "Accès", valeur: s.publics.every((p) => p === "jeune") ? "Gratuit (Cap Métier)" : s.acces === "premium" ? "Formule Premium" : "Tous les inscrits" },
+              { icone: Building2, libelle: "Intervenant", valeur: s.organisme || "—" },
+              { icone: Clock, libelle: "Durée", valeur: s.duree || "—" },
+              { icone: Users2, libelle: "Places restantes", valeur: s.restantes },
+            ]}
+          />
+          <App.Carte titre="Actions">
+            <div className="flex flex-col gap-3">
+              {s.statut === "Brouillon" && <App.Bouton onClick={() => changerStatut("Publiée", "Session publiée : elle est visible par son public.")}>Publier</App.Bouton>}
+              {(s.statut === "Publiée" || s.statut === "Complète") && <App.Bouton variante="neutre" onClick={() => changerStatut("Brouillon", "Session retirée du catalogue.")}>Retirer du catalogue</App.Bouton>}
+              {s.statut === "Annulée" && <App.Bouton variante="neutre" onClick={() => changerStatut("Publiée", "Session publiée à nouveau.")}>Publier à nouveau</App.Bouton>}
+              {s.statut !== "Annulée" && (confirmer === "annuler" ? (
+                <div className="rounded-md border border-base p-3 text-sm">
+                  <p className="text-principal">Annuler la session ? {s.inscrits > 0 ? `Les ${s.inscrits} inscrits seront prévenus dans leurs messages.` : ""}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <App.Bouton petit variante="neutre" onClick={() => setConfirmer(null)}>Non</App.Bouton>
+                    <BoutonDanger className="min-h-[36px] px-4 text-sm" onClick={() => changerStatut("Annulée", "Session annulée.")}>Oui, annuler</BoutonDanger>
+                  </div>
+                </div>
+              ) : (
+                <App.Bouton variante="neutre" onClick={() => setConfirmer("annuler")}>Annuler la session</App.Bouton>
+              ))}
+              {s.inscrits === 0 && (confirmer === "supprimer" ? (
+                <div className="rounded-md border border-base p-3 text-sm">
+                  <p className="text-principal">Supprimer définitivement cette session ?</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <App.Bouton petit variante="neutre" onClick={() => setConfirmer(null)}>Non</App.Bouton>
+                    <BoutonDanger className="min-h-[36px] px-4 text-sm" onClick={supprimer}>Supprimer</BoutonDanger>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmer("supprimer")} className="min-h-[44px] text-sm font-semibold text-statut-danger">Supprimer</button>
+              ))}
+            </div>
+          </App.Carte>
+        </>}
+      />
+      {edition && (
+        <FormulaireSession
+          initial={s}
+          onFermer={() => setEdition(false)}
+          onEnregistre={(formation) => { maj(formation); setEdition(false); notify("Session enregistrée."); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* Catalogue de l’admin : toutes les sessions, filtres, création. */
+function CatalogueAdminScreen() {
+  const [sessions, setSessions] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [filtre, setFiltre] = useState("avenir");
+  const [query, setQuery] = useState("");
+  const [ouverte, setOuverte] = useState(null);
+  const [creation, setCreation] = useState(false);
+
+  useEffect(() => {
+    let actif = true;
+    apiFormationsAdmin().then((r) => {
+      if (!actif) return;
+      if (r.ok) setSessions(r.formations);
+      else setErreur(r.erreur || "Chargement impossible pour le moment.");
+    });
+    return () => { actif = false; };
+  }, []);
+
+  const remplacer = (f) => setSessions((l) => (l.some((x) => x.id === f.id) ? l.map((x) => (x.id === f.id ? f : x)) : [...l, f].sort((a, b) => a.date.localeCompare(b.date))));
+
+  if (ouverte) {
+    return (
+      <SessionAdminDetail
+        id={ouverte}
+        onRetour={() => setOuverte(null)}
+        onMaj={remplacer}
+        onSupprimee={(id) => { setSessions((l) => l.filter((x) => x.id !== id)); setOuverte(null); }}
+      />
+    );
+  }
+
+  const liste = sessions || [];
+  const FILTRES = {
+    avenir: (s) => !s.passee && s.statut !== "Brouillon" && s.statut !== "Annulée",
+    brouillons: (s) => s.statut === "Brouillon",
+    passees: (s) => s.passee && s.statut !== "Annulée",
+    annulees: (s) => s.statut === "Annulée",
+    toutes: () => true,
+  };
+  const n = (k) => liste.filter(FILTRES[k]).length;
+  const q = sansAccents(query.trim());
+  const visibles = liste.filter(FILTRES[filtre]).filter((s) => !q || sansAccents([s.titre, s.theme, s.organisme, s.lieu].join(" ")).includes(q));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="max-w-2xl text-sm text-secondaire">Formations pour les chercheurs d’emploi et les prestataires, ateliers découverte pour Cap Métier. Une session publiée est visible par son public, qui peut s’y inscrire.</p>
+        <App.Bouton onClick={() => setCreation(true)}><Plus size={16} aria-hidden="true" /> Nouvelle session</App.Bouton>
+      </div>
+
+      {sessions === null ? (
+        <App.Carte><p className="py-8 text-center text-sm text-secondaire" role="status">{erreur || "Chargement…"}</p></App.Carte>
+      ) : liste.length === 0 ? (
+        <div className="rounded-lg border border-base bg-surface">
+          <App.EtatVide
+            icone={GraduationCap}
+            titre="Aucune session pour l’instant"
+            texte="Créez la première formation ou le premier atelier : il apparaîtra dans l’espace de son public et dans le planning."
+            action={<App.Bouton petit onClick={() => setCreation(true)}>Créer une session</App.Bouton>}
+          />
+        </div>
+      ) : (
+        <>
+          <BarreFiltres label="Rechercher et filtrer les sessions">
+            <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder="Titre, thème, lieu…" label="Rechercher une session" className="w-full lg:flex-1" />
+          </BarreFiltres>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <App.Segments
+              label="Filtrer les sessions"
+              actif={filtre}
+              onChange={setFiltre}
+              options={[
+                { id: "avenir", label: `À venir (${n("avenir")})` },
+                { id: "brouillons", label: `Brouillons (${n("brouillons")})` },
+                { id: "passees", label: `Passées (${n("passees")})` },
+                { id: "annulees", label: `Annulées (${n("annulees")})` },
+                { id: "toutes", label: `Toutes (${n("toutes")})` },
+              ]}
+            />
+            <CompteResultats n={visibles.length} nom="session" feminin />
+          </div>
+          <App.Carte>
+            <App.Tableau
+              legende="Sessions du catalogue"
+              lignes={visibles}
+              onLigne={(s) => setOuverte(s.id)}
+              vide="Aucune session dans cette catégorie."
+              colonnes={[
+                { cle: "titre", titre: "Session", rendu: (s) => <App.CelluleIdentite visuel={<App.PastilleIcone icone={s.type === "atelier" ? Compass : GraduationCap} taille="sm" />} titre={s.titre} sousTitre={[s.type === "atelier" ? "Atelier Cap Métier" : "Formation", s.theme].filter(Boolean).join(" · ")} /> },
+                { cle: "date", titre: "Date", rendu: (s) => quandSession(s) },
+                { cle: "publics", titre: "Public", masqueMobile: true, rendu: (s) => libellePublics(s.publics) },
+                { cle: "inscrits", titre: "Inscrits", rendu: (s) => `${s.inscrits} / ${s.places}` },
+                { cle: "statut", titre: "Statut", rendu: (s) => <StatusBadge status={s.passee && s.statut !== "Annulée" && s.statut !== "Brouillon" ? "Passée" : s.statut} /> },
+              ]}
+            />
+          </App.Carte>
+        </>
+      )}
+
+      {creation && (
+        <FormulaireSession
+          onFermer={() => setCreation(false)}
+          onEnregistre={(f) => { remplacer(f); setCreation(false); notify(f.statut === "Brouillon" ? "Session enregistrée en brouillon." : "Session publiée."); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* Carte d’une session dans l’espace d’un chercheur, d’un prestataire ou d’un jeune. */
+function CarteSession({ s, onBasculer, envoi, bloquee }) {
+  const d = new Date(`${s.date}T12:00:00`);
+  const fermee = s.passee || s.statut === "Annulée" || (s.statut === "Complète" && !s.inscrit);
+  return (
+    <article className="flex flex-col gap-4 rounded-lg border border-base bg-surface p-5 sm:flex-row">
+      <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-lg bg-marque-doux text-marque-fort" aria-hidden="true">
+        <span className="text-xl font-semibold leading-none">{d.getDate()}</span>
+        <span className="mt-1 text-xs font-semibold">{MOIS_LONGS[d.getMonth()]}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-base font-semibold text-principal">{s.titre}</h3>
+          {s.acces === "premium" && s.publics.some((p) => p !== "jeune") && <App.Badge ton="neutre" taille="petit"><Crown size={12} aria-hidden="true" /> Premium</App.Badge>}
+          {s.inscrit && <App.Badge ton="succes" point taille="petit">Inscrit</App.Badge>}
+          {s.statut === "Annulée" && <App.Badge ton="danger" taille="petit">Annulée</App.Badge>}
+          {s.statut === "Complète" && !s.inscrit && <App.Badge ton="neutre" taille="petit">Complète</App.Badge>}
+        </div>
+        {(s.theme || s.organisme) && <p className="mt-0.5 text-sm text-secondaire">{[s.theme, s.organisme].filter(Boolean).join(" · ")}</p>}
+        {s.description && <p className="mt-2 line-clamp-3 text-sm leading-[1.6] text-secondaire">{s.description}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <MetaOffre icone={CalendarDays}>{quandSession(s)}</MetaOffre>
+          <MetaOffre icone={MapPin}>{s.format === "En ligne" ? `En ligne · ${s.lieu}` : s.lieu}</MetaOffre>
+          {s.duree && <MetaOffre icone={Clock}>{s.duree}</MetaOffre>}
+          {!s.passee && s.statut !== "Annulée" && <MetaOffre icone={Users2}>{s.restantes > 0 ? `${s.restantes} place${s.restantes > 1 ? "s" : ""} restante${s.restantes > 1 ? "s" : ""}` : "Complet"}</MetaOffre>}
+        </div>
+      </div>
+      {!fermee && (
+        <div className="flex shrink-0 items-end justify-end sm:items-center">
+          <App.Bouton petit variante={s.inscrit ? "neutre" : "principal"} disabled={envoi} onClick={() => onBasculer(s)}>
+            {s.inscrit ? "Me désinscrire" : bloquee ? <><Lock size={14} aria-hidden="true" /> M’inscrire</> : "M’inscrire"}
+          </App.Bouton>
+        </div>
+      )}
+    </article>
+  );
+}
+
+/* Formations (chercheur, prestataire) ou ateliers (Cap Métier) d’un vrai compte. */
+function CatalogueScreen({ type = "formation" }) {
+  const serveur = React.useContext(ServeurContext);
+  const planApi = usePlan();
+  const atelier = type === "atelier";
+  const [sessions, setSessions] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [vue, setVue] = useState("avenir");
+  const [query, setQuery] = useState("");
+  const [envoi, setEnvoi] = useState(null);
+  const { moi } = useJeuneConnecte();
+  const mineur = atelier && moi && estMineur(moi);
+
+  useEffect(() => {
+    let actif = true;
+    apiFormations().then((r) => {
+      if (!actif) return;
+      if (r.ok) setSessions(r.formations.filter((f) => f.type === type));
+      else setErreur(r.erreur || "Chargement impossible pour le moment.");
+    });
+    return () => { actif = false; };
+  }, [type]);
+
+  const premiumRequis = (s) => s.acces === "premium" && serveur?.compte?.profil !== "jeune" && planApi && !planApi.can("formationsPremium");
+  async function basculer(s) {
+    if (!s.inscrit && premiumRequis(s)) { planApi.requestUpgrade("formationsPremium"); return; }
+    setEnvoi(s.id);
+    const r = await apiInscriptionFormation(s.id, !s.inscrit);
+    setEnvoi(null);
+    if (!r.ok) {
+      if (r.raison && planApi) planApi.requestUpgrade(r.raison);
+      else notify(r.erreur || "Action impossible pour le moment.", "info");
+      return;
+    }
+    setSessions((l) => l.map((x) => (x.id === s.id ? r.formation : x)));
+    if (s.inscrit) notify("Inscription annulée.", "info");
+    else notify(mineur ? "Inscription enregistrée. L’équipe LIGGEEY prévient votre parent ou tuteur." : "Inscription enregistrée. Vous recevrez les détails dans vos messages si quelque chose change.");
+  }
+
+  const liste = sessions || [];
+  const mes = liste.filter((s) => s.inscrit);
+  const avenir = liste.filter((s) => !s.passee && s.statut !== "Annulée");
+  const base = vue === "mes" ? mes : avenir;
+  const q = sansAccents(query.trim());
+  const visibles = base.filter((s) => !q || sansAccents([s.titre, s.theme, s.organisme, s.description].join(" ")).includes(q));
+  const intro = atelier
+    ? "Des ateliers courts pour découvrir un métier avant de vous lancer, avec des professionnels."
+    : "Des formations courtes pour progresser, animées par des professionnels et organisées par LIGGEEY. Inscrivez-vous, l’équipe vous confirme les détails.";
+
+  return (
+    <div className="space-y-6">
+      <p className="text-sm text-secondaire">{intro}</p>
+      {sessions === null ? (
+        <App.Carte><p className="py-8 text-center text-sm text-secondaire" role="status">{erreur || "Chargement…"}</p></App.Carte>
+      ) : liste.length === 0 ? (
+        <div className="rounded-lg border border-base bg-surface">
+          <App.EtatVide
+            icone={atelier ? Compass : GraduationCap}
+            titre={atelier ? "Les prochains ateliers arrivent bientôt" : "Les prochaines formations arrivent bientôt"}
+            texte={atelier
+              ? "L’équipe LIGGEEY prépare les ateliers découverte. Ils apparaîtront ici dès qu’une date sera fixée."
+              : "L’équipe LIGGEEY prépare son calendrier de formations. Elles apparaîtront ici dès qu’une date sera fixée."}
+            action={<a href={lienWhatsApp(atelier ? "Bonjour LIGGEEY, je voudrais savoir quand auront lieu les prochains ateliers découverte." : "Bonjour LIGGEEY, je voudrais être prévenu(e) des prochaines formations.")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded border border-forte px-4 text-sm font-semibold text-principal hover:bg-doux"><MessageCircle size={16} aria-hidden="true" /> Poser une question sur WhatsApp</a>}
+          />
+        </div>
+      ) : (
+        <>
+          <BarreFiltres label={atelier ? "Rechercher un atelier" : "Rechercher une formation"}>
+            <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder={atelier ? "Métier, thème…" : "Titre, thème, intervenant…"} label={atelier ? "Rechercher un atelier" : "Rechercher une formation"} className="w-full lg:flex-1" />
+          </BarreFiltres>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <App.Segments
+              label="Choisir la liste"
+              actif={vue}
+              onChange={setVue}
+              options={[{ id: "avenir", label: `À venir (${avenir.length})` }, { id: "mes", label: `Mes inscriptions (${mes.length})` }]}
+            />
+            <CompteResultats n={visibles.length} nom="session" feminin />
+          </div>
+          {visibles.length ? (
+            <div className="space-y-4">
+              {visibles.map((s) => <CarteSession key={s.id} s={s} onBasculer={basculer} envoi={envoi === s.id} bloquee={premiumRequis(s)} />)}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-base bg-surface">
+              <App.EtatVide
+                icone={Search}
+                titre={q ? "Aucune session ne correspond à votre recherche" : vue === "mes" ? "Vous n’êtes inscrit à aucune session" : "Aucune session à venir pour l’instant"}
+                texte={q ? "Essayez d’autres mots-clés." : vue === "mes" ? "Choisissez une session dans « À venir »." : "Revenez bientôt : de nouvelles dates sont ajoutées régulièrement."}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* =====================================================================
    VERSION DE TEST
    - Sauvegarde automatique dans le navigateur du testeur (localStorage)
    - Barre « Mode test » : scénarios à dérouler, commentaire sur l’écran,
@@ -12194,17 +13241,19 @@ function decodeState(text) {
 const CLES_SERVEUR = ["conversations", "candidatures-chercheur", "candidatures-entreprise", "profil-chercheur", "cv-chercheur", "verif-chercheur", "profil-prestataire", "profil-entreprise", "services", "missions", "avis-prestataire", "regul-choix", "regul-autres",
   "cap-jeunes", "mentorat-seances", "mentorat-notes", "cap-moi", "cap-orientation", "cap-ateliers", "cap-mentor-moi", "mentor-disponible", "cap-mentors",
   "abonnes-admin", "embauche-chercheur", "placements-admin", "coachings-c", "coachings-p"];
-function loadSnapshot() {
+/** Clé de sauvegarde : une par compte connecté (téléphone partagé : chaque compte retrouve seulement ses propres choix). */
+const cleSauvegarde = (compteId) => (compteId ? `${TEST_STORAGE_KEY}:${compteId}` : TEST_STORAGE_KEY);
+function loadSnapshot(compteId = null) {
   try {
-    const raw = window.localStorage.getItem(TEST_STORAGE_KEY);
+    const raw = window.localStorage.getItem(cleSauvegarde(compteId));
     return raw ? decodeState(raw) : null;
   } catch (e) {
     return null;
   }
 }
-function saveSnapshot(snapshot) {
+function saveSnapshot(snapshot, compteId = null) {
   try {
-    window.localStorage.setItem(TEST_STORAGE_KEY, encodeState(snapshot));
+    window.localStorage.setItem(cleSauvegarde(compteId), encodeState(snapshot));
   } catch (e) {
     /* stockage indisponible : la démo fonctionne sans sauvegarde */
   }
@@ -12398,9 +13447,11 @@ function ecranDeDepart({ ecranInitial, espaceInitial, profilInitial, cheminIniti
 export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = null, profilInitial = null, cheminInitial = null, profilAdresse = null, synchroniserAdresse = false, compte = undefined, onPret = null } = {}) {
   const modeServeur = compte !== undefined;
   const [compteCourant, setCompteCourant] = useState(compte ?? null);
+  // Vraie date pour les vrais comptes (et la connexion, l’inscription) ; date de démo pour les personnages et Storybook.
+  horlogeReelle(modeServeur && !(compteCourant && estPersonnage(compteCourant.email)));
   const compteRef = useRef(compteCourant);
   compteRef.current = compteCourant;
-  const [saved] = useState(loadSnapshot);
+  const [saved] = useState(() => loadSnapshot(compte?.id));
   const [depart] = useState(() => ecranDeDepart({ ecranInitial, espaceInitial, profilInitial, cheminInitial, profilAdresse, saved, compte }));
   const [screen, setScreen] = useState(depart.screen);
   const [espace, setEspace] = useState(depart.espace);
@@ -12472,7 +13523,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
       const local = modeServeur
         ? { plans: PLANS_INITIAL, subs: SUBS_INITIAL, usage: USAGE_INITIAL, transactions: TRANSACTIONS_INITIAL, suiviChercheur: SUIVI_CHERCHEUR_INITIAL, signalements: SIGNALEMENTS_INITIAL, recrues: RECRUES_INITIAL }
         : { plans, subs, usage, transactions, suiviChercheur, signalements, recrues };
-      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, ...local, regulSteps: modeServeur ? REGUL_STEPS_INITIAL : regulSteps, storeData: memoire });
+      saveSnapshot({ screen, espace, offresEntreprise: modeServeur ? OFFRES_ENTREPRISE_INITIAL : offresEntreprise, ...local, regulSteps: modeServeur ? REGUL_STEPS_INITIAL : regulSteps, storeData: memoire }, compteRef.current?.id);
     }, 300);
     return () => clearTimeout(t);
   }, [screen, espace, offresEntreprise, plans, subs, usage, transactions, suiviChercheur, signalements, recrues, regulSteps, storeData]);
@@ -12676,10 +13727,17 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   useEffect(() => {
     if (!compteCoachings) return undefined;
     let actif = true;
-    apiCoachings().then((r) => {
+    // Vrai compte : les mentors validés par l’admin ; personnage de test : les mentors de démonstration.
+    const personnage = estPersonnage(compteCoachings.email);
+    Promise.all([apiCoachings(), personnage ? Promise.resolve(null) : apiMentors()]).then(([r, rm]) => {
       if (!actif) return;
       const prestataire = compteCoachings.profil === "prestataire";
-      setStoreData((d) => ({ ...d, [prestataire ? "coachings-p" : "coachings-c"]: coachingsDepuisServeur(prestataire ? MENTORS_PRESTATAIRE : MENTORS, r.coachings || {}) }));
+      const mentors = personnage ? (prestataire ? MENTORS_PRESTATAIRE : MENTORS) : rm?.mentors || [];
+      setStoreData((d) => ({
+        ...d,
+        [prestataire ? "coachings-p" : "coachings-c"]: coachingsDepuisServeur(mentors, r.coachings || {}),
+        ...(personnage ? {} : { "cap-mentors": mentors }),
+      }));
       setCoachingsCharges(compteCoachings.id);
     });
     return () => { actif = false; };
@@ -12821,7 +13879,10 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
   const regulAutres = readStore(storeData, "regul-autres", REGUL_DEMANDES_AUTRES);
   const embaucheChercheur = modeServeur ? readStore(storeData, "embauche-chercheur", null) : EMBAUCHE_CHERCHEUR;
   const pointsSuivi = embaucheChercheur ? JALONS.filter((j) => jalonStatut(embaucheChercheur.dateIso, j, suiviChercheur.reponses[j.id], refSuivi(embaucheChercheur)) === "À compléter") : [];
-  const prochainCoaching = (coachingsChercheur[MENTORS[0].id] || defaultCoachings(MENTORS[0])).upcoming[0];
+  const demoRacine = !modeServeur || estCompteDemo;
+  const coachingReel = demoRacine ? null : prochainCoachingReel(readStore(storeData, "cap-mentors", []), coachingsChercheur);
+  const mentorCoaching = demoRacine ? MENTORS[0] : coachingReel?.mentor;
+  const prochainCoaching = demoRacine ? (coachingsChercheur[MENTORS[0].id] || defaultCoachings(MENTORS[0])).upcoming[0] : coachingReel?.coaching;
   const regulChoix = readStore(storeData, "regul-choix", null);
   const regulActif = regulEngage(regulSteps, regulChoix);
   const regulRefusees = regulActif ? regulSteps.filter((st) => st.statut === "Refusé") : [];
@@ -12861,7 +13922,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     chercheur: [
       tacheMessages,
       ...pointsSuivi.map((j) => ({ label: `Répondre au point de suivi « ${j.label} »`, to: "suivi", icon: HeartHandshake })),
-      prochainCoaching && { label: `Coaching avec ${MENTORS[0].nom} : ${prochainCoaching.date}`, to: "mentors", data: { mentorId: MENTORS[0].id }, icon: Calendar },
+      prochainCoaching && { label: `Coaching avec ${mentorCoaching.nom} : ${prochainCoaching.date}`, to: "mentors", data: { mentorId: mentorCoaching.id }, icon: Calendar },
     ],
     prestataire: [
       tacheMessages,
@@ -12922,7 +13983,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (espace === "jeune") {
       if (screen === "dashboard") return <CapParcoursScreen onNavigate={navigate} todos={todos} />;
       if (screen === "orientation") return <CapOrientationScreen onNavigate={navigate} />;
-      if (screen === "ateliers") return <CapAteliersScreen />;
+      if (screen === "ateliers") return demoRacine ? <CapAteliersScreen /> : <CatalogueScreen type="atelier" />;
       if (screen === "mentor") return <CapMentorScreen />;
       if (screen === "profil") return <CapProfilScreen onNavigate={navigate} />;
     }
@@ -12938,7 +13999,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "entreprises" && espace === "admin") return <EntreprisesAdminScreen />;
     if (screen === "offres" && espace === "admin") return <OffresAdminScreen offresEntreprise={offresEntreprise} setOffresEntreprise={setOffresEntreprise} />;
     if (screen === "candidatures" && espace === "admin") return <CandidaturesAdminScreen />;
-    if (screen === "formations" && espace === "admin") return <FormationsAdminScreen />;
+    if (screen === "formations" && espace === "admin") return demoRacine ? <FormationsAdminScreen /> : <CatalogueAdminScreen />;
     if (screen === "mentorat" && espace === "admin") return <MentoratAdminScreen />;
     if (screen === "services" && espace === "admin") return <ServicesAdminScreen />;
     if (screen === "missions" && espace === "admin") return <MissionsAdminScreen />;
@@ -12961,6 +14022,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
     if (screen === "candidatures" && espace === "chercheur") return <CandidaturesScreen onNavigate={navigate} />;
     if (screen === "candidatures" && espace === "entreprise") return <CandidaturesEntrepriseScreen />;
     if (screen === "prestataires" && espace === "entreprise") return <PrestatairesSearchScreen />;
+    if (screen === "formations" && !demoRacine) return <CatalogueScreen type="formation" />;
     if (screen === "formations") return <FormationsScreen key={presetFormationsTab + espace} initialTab={presetFormationsTab} dataset={espace === "prestataire" ? FORMATIONS_PRESTATAIRE_ALL : FORMATIONS_ALL} userName={currentUser.name} />;
     if (screen === "mentors") return <MentorsScreen key={(presetMentorId || "list") + espace} initialMentorId={presetMentorId} dataset={espace === "prestataire" ? MENTORS_PRESTATAIRE : MENTORS} />;
     if (screen === "profil" && espace === "chercheur") return <ProfilScreen onNavigate={navigate} user={currentUser} />;
@@ -13001,7 +14063,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
               initialCycle={payment.cycle}
               refRetour={payment.ref || null}
               moyenInitial={payment.moyen || "wave"}
-              telephoneInitial={payment.telephone || "77 123 45 67"}
+              telephoneInitial={payment.telephone || (compteCourant && !estPersonnage(compteCourant.email) ? (numeroMobile(compteCourant.telephone) || "").replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, "$1 $2 $3 $4") : "77 123 45 67")}
               onClose={() => setPayment(null)}
             />
           )}
@@ -13045,7 +14107,8 @@ export {
   StatCard, StatMini, ProgressBar, UsageMeter, Stars, RatingInput, Stepper, CandidatureStepper, ChecklistItem, SSLNote,
   // Formulaires
   ProfileRadioCard, PROFILES, EditableTags, Pagination, ServiceForm, OffreEntrepriseForm, EventForm,
-  CheckinForm, SignalementForm, PasswordChanger, EquipeAdmins, ServeurContext, SERVICES_INITIAL, OFFRES_ENTREPRISE_INITIAL,
+  CheckinForm, SignalementForm, PasswordChanger, EquipeAdmins, ServeurContext,
+  CatalogueScreen, CatalogueAdminScreen, FormulaireSession, SERVICES_INITIAL, OFFRES_ENTREPRISE_INITIAL,
   // Navigation
   AuthShell, AppShell, Sidebar, IconRail, Breadcrumb, TodoPanel,
   // Cartes

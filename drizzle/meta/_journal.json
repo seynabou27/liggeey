@@ -57,6 +57,13 @@
       "when": 1796056329389,
       "tag": "0007_abonnements_suivi",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796392360609,
+      "tag": "0008_catalogue_formations",
+      "breakpoints": true
     }
   ]
 }
