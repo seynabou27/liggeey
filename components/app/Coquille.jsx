@@ -449,11 +449,12 @@ export function EnTetePage({ titre, filAriane = [], onNaviguer, racine = 'LIGGEE
 
 /* ---------- Pied de page ---------- */
 
-export function PiedApp({ gauche = `© ${new Date().getFullYear()} LIGGEEY`, droite = 'Rendons l’insertion plus facile et plus juste.' }) {
+// Sobre : le slogan n’est pas répété au bas de chaque écran (décembre 2026).
+export function PiedApp({ gauche = `© ${new Date().getFullYear()} LIGGEEY`, droite = null }) {
   return (
     <footer className="mt-8 flex flex-col gap-1 rounded-t-lg border border-b-0 border-base bg-surface px-6 py-5 text-sm text-discret sm:flex-row sm:justify-between">
       <p>{gauche}</p>
-      <p>{droite}</p>
+      {droite && <p>{droite}</p>}
     </footer>
   );
 }

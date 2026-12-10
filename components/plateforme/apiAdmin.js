@@ -47,6 +47,9 @@ export const apiAdmins = () => appeler('/api/admin/admins');
 /** { nom, email, telephone, motDePasse } → { ok, admin } ou { ok: false, erreur, erreurs: { champ: message } } */
 export const apiCreerAdmin = (admin) => appeler('/api/admin/admins', { method: 'POST', corps: admin });
 
+/** Statistiques du tableau de bord de l’admin, comptées dans la base. → { ok, statistiques } */
+export const apiStatistiques = () => appeler('/api/admin/statistiques');
+
 /* ---------- Espaces ---------- */
 
 /** Offres et candidatures de l’espace connecté (chercheur, entreprise, admin). */
@@ -241,3 +244,43 @@ export const apiCoachings = () => appeler('/api/coachings');
 
 /** Réserver, reprogrammer, annuler ou noter un coaching. → { ok, coachings } ; refus Premium : raison « mentorat ». */
 export const apiCoaching = (action) => appeler('/api/coachings', { method: 'PATCH', corps: action });
+
+/* ---------- Mots de passe ---------- */
+
+/** Changement par la personne connectée : { actuel, nouveau } → { ok } ou { ok: false, erreur, erreurs } */
+export const apiChangerMotDePasse = (actuel, nouveau) => appeler('/api/compte/mot-de-passe', { method: 'POST', corps: { actuel, nouveau } });
+
+/** Réinitialisation par l’admin → { ok, motDePasse } (mot de passe provisoire à transmettre de vive voix). */
+export const apiReinitialiserMotDePasse = (id) => appeler(`${element('utilisateurs', id)}/mot-de-passe`, { method: 'POST', corps: {} });
+
+/* ---------- Mentors ---------- */
+
+/** Mentors validés par l’admin (chercheur, prestataire). → { ok, mentors } */
+export const apiMentors = () => appeler('/api/mentors');
+
+/** Profil public du mentor connecté : { bio, competences, langues, formats } → { ok, mentorMoi } */
+export const apiProfilMentor = (profil) => appeler('/api/espace/cap', { method: 'PATCH', corps: { profil } });
+
+/* ---------- Catalogue : formations et ateliers ---------- */
+
+/** Sessions proposées à l’espace connecté. → { ok, formations } */
+export const apiFormations = () => appeler('/api/formations');
+
+/** Inscription (inscrire = true) ou désinscription. → { ok, formation } ou { ok: false, erreur, raison } */
+export const apiInscriptionFormation = (id, inscrire) =>
+  appeler(`/api/formations/${encodeURIComponent(id)}/inscription`, { method: inscrire ? 'POST' : 'DELETE', corps: {} });
+
+/** Catalogue de l’admin. → { ok, formations } */
+export const apiFormationsAdmin = () => appeler('/api/admin/formations');
+
+/** Session et inscrits. → { ok, formation, inscrits } */
+export const apiFormationAdmin = (id) => appeler(element('formations', id));
+
+/** Création. → { ok, formation } ou { ok: false, erreur, erreurs } */
+export const apiCreerFormation = (session) => appeler('/api/admin/formations', { method: 'POST', corps: { session } });
+
+/** Modification (champs envoyés seulement). → { ok, formation } */
+export const apiModifierFormation = (id, session) => appeler(element('formations', id), { method: 'PATCH', corps: { session } });
+
+/** Suppression (sans inscrit). → { ok } */
+export const apiSupprimerFormation = (id) => appeler(element('formations', id), { method: 'DELETE' });
