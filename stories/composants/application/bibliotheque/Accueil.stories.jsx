@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Bell, ClipboardList, MessageCircle } from 'lucide-react';
 import {
   ResumeAccueil,
@@ -15,6 +16,7 @@ import {
   CarteTendance,
   MiniCourbe,
   LegendeSeries,
+  PastilleVariation,
   variationPct,
 } from '../../../../components/app';
 
@@ -187,6 +189,37 @@ export const Courbes = {
         ))}
       </div>
       <LegendeSeries series={[{ libelle: 'Inscriptions', serie: 'orange', valeur: '65' }, { libelle: 'Candidatures', serie: 'bleu', valeur: '112' }]} />
+    </div>
+  ),
+};
+
+function LegendeCliquable() {
+  const [masquees, setMasquees] = useState(['candidatures']);
+  const basculer = (cle) => setMasquees((m) => (m.includes(cle) ? m.filter((c) => c !== cle) : [...m, cle]));
+  return (
+    <LegendeSeries
+      series={[{ cle: 'inscriptions', libelle: 'Inscriptions', serie: 'orange', valeur: '65' }, { cle: 'candidatures', libelle: 'Candidatures', serie: 'bleu', valeur: '112' }]}
+      masquees={masquees}
+      onBasculer={basculer}
+    />
+  );
+}
+
+export const LegendeMasquable = {
+  name: 'LegendeSeries · séries masquables',
+  parameters: {
+    docs: { description: { story: 'Avec `onBasculer`, chaque série devient un bouton (`aria-pressed`) qui la masque ou l’affiche dans le graphique. Ici, « Candidatures » est masquée.' } },
+  },
+  render: () => <LegendeCliquable />,
+};
+
+export const Variations = {
+  name: 'PastilleVariation',
+  render: () => (
+    <div className="flex flex-wrap items-center gap-3">
+      <PastilleVariation variation={variationPct(705, 613)} comparaison="par rapport à septembre" />
+      <PastilleVariation variation={variationPct(9, 10)} comparaison="par rapport à novembre" />
+      <PastilleVariation variation={variationPct(102500, 104000, { seuil: 1, format: fcfa })} comparaison="par rapport à novembre" />
     </div>
   ),
 };

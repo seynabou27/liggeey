@@ -114,7 +114,7 @@ import {
   Compass,
   LogOut,
 } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, PieChart, Pie, Cell, Tooltip, AreaChart, Area, CartesianGrid } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, PieChart, Pie, Cell, Tooltip, AreaChart, Area, CartesianGrid, ReferenceLine, LabelList } from "recharts";
 // Bibliothèque de l’application (components/app) : coquille, cartes, badges, tableaux… sur les tokens LIGGEEY.
 import * as App from "../app";
 import { site } from "@/lib/site";
@@ -6552,12 +6552,12 @@ const REPARTITION_PROFILS = [
 ];
 /* Évolution des personnages de test et de Storybook (captures) : les 6 mois jusqu’à la date de démo (14 octobre 2026). */
 const EVOLUTION_ADMIN_DEMO = [
-  { mois: "mai", inscriptions: 430, candidatures: 410, offres: 96, revenus: 1210000 },
-  { mois: "juin", inscriptions: 390, candidatures: 455, offres: 104, revenus: 1340000 },
-  { mois: "juillet", inscriptions: 460, candidatures: 520, offres: 121, revenus: 1480000 },
-  { mois: "août", inscriptions: 520, candidatures: 580, offres: 133, revenus: 1620000 },
-  { mois: "septembre", inscriptions: 560, candidatures: 640, offres: 140, revenus: 1790000 },
-  { mois: "octobre", inscriptions: 610, candidatures: 705, offres: 152, revenus: 1960000 },
+  { mois: "mai", annee: 2026, inscriptions: 430, candidatures: 410, offres: 96, revenus: 1210000 },
+  { mois: "juin", annee: 2026, inscriptions: 390, candidatures: 455, offres: 104, revenus: 1340000 },
+  { mois: "juillet", annee: 2026, inscriptions: 460, candidatures: 520, offres: 121, revenus: 1480000 },
+  { mois: "août", annee: 2026, inscriptions: 520, candidatures: 580, offres: 133, revenus: 1620000 },
+  { mois: "septembre", annee: 2026, inscriptions: 560, candidatures: 640, offres: 140, revenus: 1790000 },
+  { mois: "octobre", annee: 2026, inscriptions: 610, candidatures: 705, offres: 152, revenus: 1960000 },
 ];
 /* Tableau de bord des personnages de test et de Storybook (captures) */
 const TABLEAU_ADMIN_DEMO = {
@@ -6655,14 +6655,74 @@ const LIBELLES_ESPACE = { entreprise: "Entreprises", chercheur: "Chercheurs d’
 /* Montants : sur un axe, « 200 k » ou « 1,2 M » ; dans une carte, la valeur seule (l’unité est affichée à part). */
 const montantAxe = (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M` : v >= 1000 ? `${Math.round(v / 1000)} k` : `${v}`);
 const montantCarte = (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} M` : v.toLocaleString("fr-FR"));
+const montantEtiquette = (v) => (v >= 1e6 ? montantCarte(v) : v >= 1000 ? `${(v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} k` : `${v}`);
+const nomMois = (m) => (m.annee ? `${m.mois} ${m.annee}` : m.mois);
+const nombreFr = (v) => v.toLocaleString("fr-FR");
+
+/* Graphiques : courte animation à l’arrivée et au changement de période, aucune si « moins d’animations ». */
+function useAnimationGraphique() {
+  const [reduit] = useState(() => typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false));
+  return { isAnimationActive: !reduit, animationDuration: 700, animationEasing: "ease-out" };
+}
+
+/* Étiquette d’un mois sur l’axe : le mois choisi en texte principal et demi-gras. */
+function TickMois({ x, y, payload, actif }) {
+  const estActif = payload.value === actif;
+  return (
+    <text x={x} y={y + 12} textAnchor="middle" fontSize={12} fontWeight={estActif ? 600 : 400} fill={estActif ? COLORS.slate : COLORS.slateLight}>
+      {payload.value}
+    </text>
+  );
+}
+
 const pourcent = (part, total) => (total ? `${noteFr(Math.round((part * 1000) / total) / 10)} %` : "0 %");
 
-/* Rangée 2 : inscriptions et candidatures par mois, sur 3 ou 6 mois. */
+/* Infobulle de l’activité : chaque série affichée, avec l’écart au mois précédent (pas pour le mois en cours, pas terminé). */
+function InfoBulleActivite({ active, payload, series, donnees }) {
+  if (!active || !payload?.length) return null;
+  const ligne = payload[0].payload;
+  const i = donnees.findIndex((m) => m.mois === ligne.mois);
+  const prec = !ligne.enCours && i > 0 ? donnees[i - 1] : null;
+  return (
+    <div className="min-w-[220px] rounded-md border border-base bg-surface px-3 py-2.5 text-sm shadow-carte">
+      <p className="flex items-center justify-between gap-3">
+        <span className="font-semibold text-principal">{nomMois(ligne)}</span>
+        {ligne.enCours && <span className="rounded bg-doux-fort px-1.5 py-0.5 text-[11px] font-medium text-secondaire">en cours</span>}
+      </p>
+      <ul className="mt-2 space-y-1.5">
+        {series.map((s) => (
+          <li key={s.cle} className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: App.couleurSerie(s.serie) }} aria-hidden="true" />
+            <span className="text-secondaire">{s.libelle}</span>
+            <span className="ml-auto pl-3 font-semibold text-principal tabular-nums">{nombreFr(ligne[s.cle] ?? 0)}</span>
+            {prec && <App.PastilleVariation variation={App.variationPct(ligne[s.cle] || 0, prec[s.cle] || 0)} comparaison={`par rapport à ${prec.mois}`} />}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-discret">{ligne.enCours ? "Mois pas encore terminé" : prec ? `Par rapport à ${prec.mois}` : "Premier mois affiché"}</p>
+    </div>
+  );
+}
+
+/* Rangée 2 : inscriptions et candidatures par mois. Séries masquables depuis la légende ; le mois en cours est
+   signalé (trait vertical, point creux), sa valeur n’étant pas définitive. */
 function ActivitePlateforme({ evolution }) {
   const [periode, setPeriode] = useState("6");
-  const donnees = evolution.slice(-Number(periode));
+  const [masquees, setMasquees] = useState([]);
+  const animation = useAnimationGraphique();
+  const donnees = evolution.slice(-Number(periode)).map((m, i, t) => ({ ...m, enCours: i === t.length - 1 }));
   const vide = donnees.every((m) => !m.inscriptions && !m.candidatures);
-  const total = (cle) => donnees.reduce((t, m) => t + (m[cle] || 0), 0).toLocaleString("fr-FR");
+  const dernier = donnees[donnees.length - 1];
+  const visibles = SERIES_ACTIVITE.filter((s) => !masquees.includes(s.cle));
+  const basculer = (cle) => setMasquees((m) => (m.includes(cle) ? m.filter((c) => c !== cle) : visibles.length > 1 ? [...m, cle] : m));
+  const total = (cle) => nombreFr(donnees.reduce((t, m) => t + (m[cle] || 0), 0));
+  // Point du mois en cours : creux (valeur provisoire). Les autres points n’apparaissent qu’au survol.
+  const pointFinal = (s) => (p) =>
+    p.index === donnees.length - 1 ? (
+      <circle key={`fin-${s.cle}`} cx={p.cx} cy={p.cy} r={4.5} fill="rgb(var(--fond-surface))" stroke={App.couleurSerie(s.serie)} strokeWidth={2.5} />
+    ) : (
+      <g key={`p-${s.cle}-${p.index}`} />
+    );
   return (
     <App.Carte
       className="h-full"
@@ -6674,34 +6734,38 @@ function ActivitePlateforme({ evolution }) {
         <App.EtatVide icone={UserPlus} titre="Aucune activité sur la période" texte="Les inscriptions et les candidatures apparaîtront ici, mois par mois." />
       ) : (
         <>
-          <App.LegendeSeries series={SERIES_ACTIVITE.map((s) => ({ ...s, valeur: total(s.cle) }))} />
-          <div className="mt-4 h-[260px] w-full xl:h-[330px]">
+          <div className="-ml-3">
+            <App.LegendeSeries series={SERIES_ACTIVITE.map((s) => ({ ...s, valeur: total(s.cle) }))} masquees={masquees} onBasculer={basculer} />
+          </div>
+          <div className="mt-2 h-[260px] w-full xl:h-[300px]">
             <ResponsiveContainer>
-              <AreaChart data={donnees} margin={{ top: 8, right: 28, left: -8, bottom: 0 }}>
+              <AreaChart data={donnees} margin={{ top: 22, right: 28, left: -8, bottom: 0 }}>
                 <defs>
                   {SERIES_ACTIVITE.map((s) => (
                     <linearGradient key={s.cle} id={`aire-${s.cle}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: 0.2 }} />
-                      <stop offset="100%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: 0 }} />
+                      <stop offset="0%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: visibles.length > 1 ? 0.2 : 0.3 }} />
+                      <stop offset="70%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: 0 }} />
                     </linearGradient>
                   ))}
                 </defs>
-                <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
+                <CartesianGrid vertical={false} stroke="rgb(var(--bordure-base))" />
                 <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={4} padding={{ left: 12, right: 12 }} />
-                <YAxis tick={AXE} axisLine={false} tickLine={false} allowDecimals={false} width={40} />
-                <Tooltip content={<InfoBulleGraphique series={SERIES_ACTIVITE} />} cursor={{ stroke: "rgb(var(--bordure-forte))", strokeDasharray: "4 4" }} />
-                {SERIES_ACTIVITE.map((s) => (
+                <YAxis tick={AXE} axisLine={false} tickLine={false} allowDecimals={false} width={40} tickCount={5} tickFormatter={nombreFr} />
+                <ReferenceLine x={dernier.mois} stroke="rgb(var(--bordure-forte))" strokeDasharray="3 4" label={{ value: "en cours", position: "top", fontSize: 11, fill: COLORS.slateLight }} />
+                <Tooltip content={<InfoBulleActivite series={visibles} donnees={donnees} />} cursor={{ stroke: "rgb(var(--bordure-forte))", strokeWidth: 1 }} />
+                {visibles.map((s) => (
                   <Area
                     key={s.cle}
                     type="monotone"
                     dataKey={s.cle}
                     name={s.libelle}
                     stroke={App.couleurSerie(s.serie)}
-                    strokeWidth={2}
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
                     fill={`url(#aire-${s.cle})`}
-                    dot={{ r: 3, strokeWidth: 2, stroke: "rgb(var(--fond-surface))", fill: App.couleurSerie(s.serie) }}
-                    activeDot={{ r: 5, strokeWidth: 2, stroke: "rgb(var(--fond-surface))", fill: App.couleurSerie(s.serie) }}
-                    isAnimationActive={false}
+                    dot={pointFinal(s)}
+                    activeDot={{ r: 5.5, strokeWidth: 2.5, stroke: "rgb(var(--fond-surface))", fill: App.couleurSerie(s.serie) }}
+                    {...animation}
                   />
                 ))}
               </AreaChart>
@@ -6765,42 +6829,87 @@ function ATraiter({ alertes, todos, onNavigate }) {
   );
 }
 
-/* Rangée 3 : revenus des formules, barres par mois, et à côté le total, le mois en cours et la part de chaque espace. */
+/* Rangée 3 : revenus des formules, barres par mois. Le mois survolé (sinon le mois en cours) est mis en avant et détaillé
+   à droite, avec l’écart au mois précédent ; puis le total et la part de chaque espace sur 6 mois. */
 function RevenusFormules({ evolution, parEspace, onVoir }) {
-  const mois = evolution.slice(-6);
+  const mois = evolution.slice(-6).map((m, i, t) => ({ ...m, enCours: i === t.length - 1 }));
+  const [survol, setSurvol] = useState(null);
+  const [largeur, setLargeur] = useState(0);
+  const animation = useAnimationGraphique();
+  // Tous les mois sous les barres quand chacun a 58 px ; sinon certains sont sautés (jamais abrégés).
+  const tousLesMois = (largeur - 48) / mois.length >= 58;
   const total = mois.reduce((t, m) => t + (m.revenus || 0), 0);
-  const dernier = mois[mois.length - 1]?.revenus || 0;
+  // Mois mis en avant : celui survolé, sinon le mois en cours. Le panneau de droite le détaille.
+  const iActif = survol ?? mois.length - 1;
+  const actif = mois[iActif];
+  const prec = iActif > 0 ? mois[iActif - 1] : null;
   const espaces = Object.entries(parEspace).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const totalEspaces = espaces.reduce((t, [, v]) => t + v, 0);
+  const choisir = (e) => {
+    const i = e?.activeTooltipIndex;
+    if (i !== undefined && i !== null && i !== survol) setSurvol(Number(i));
+  };
   return (
     <App.Carte className="h-full" titre="Revenus des formules" sousTitre="Paiements confirmés par Wave et Orange Money, par mois" actions={<App.LienCarte onClick={onVoir}>Abonnements</App.LienCarte>}>
       {total === 0 ? (
         <App.EtatVide icone={Wallet} titre="Aucun paiement confirmé" texte="Les paiements des formules apparaîtront ici, mois par mois." />
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_220px]">
-          <div style={{ width: "100%", height: 260 }}>
-            <ResponsiveContainer>
-              <BarChart data={mois} margin={{ top: 8, right: 4, left: -4, bottom: 0 }}>
-                <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
-                <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={4} />
-                <YAxis tick={AXE} axisLine={false} tickLine={false} tickFormatter={montantAxe} width={48} />
-                <Tooltip content={<InfoBulleGraphique unite=" FCFA" />} cursor={{ fill: "rgb(var(--fond-doux))" }} />
-                <Bar dataKey="revenus" name="Revenus" fill={App.couleurSerie("violet")} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+          <div className="h-[260px] w-full xl:h-[280px]">
+            <ResponsiveContainer onResize={(l) => setLargeur(l)}>
+              <BarChart data={mois} margin={{ top: 24, right: 4, left: -4, bottom: 0 }} onMouseMove={choisir} onClick={choisir} onMouseLeave={() => setSurvol(null)}>
+                <CartesianGrid vertical={false} stroke="rgb(var(--bordure-base))" />
+                <XAxis dataKey="mois" tick={<TickMois actif={actif.mois} />} axisLine={false} tickLine={false} interval={tousLesMois ? 0 : "preserveStartEnd"} minTickGap={4} />
+                <YAxis tick={AXE} axisLine={false} tickLine={false} tickFormatter={montantAxe} width={44} tickCount={5} />
+                <Tooltip content={() => null} cursor={false} />
+                <Bar dataKey="revenus" name="Revenus" radius={[6, 6, 0, 0]} maxBarSize={44} background={{ fill: "rgb(var(--fond-doux))", radius: [6, 6, 0, 0] }} {...animation}>
+                  {mois.map((m, i) => (
+                    <Cell key={m.mois} fill={App.couleurSerie("violet", i === iActif ? 1 : 0.35)} style={{ transition: "fill 200ms ease-out", cursor: "pointer" }} />
+                  ))}
+                  <LabelList
+                    dataKey="revenus"
+                    content={(p) =>
+                      p.index === iActif ? (
+                        <text x={p.x + p.width / 2} y={p.y - 8} textAnchor="middle" fontSize={12} fontWeight={600} fill={COLORS.slate}>
+                          {montantEtiquette(p.value)}
+                        </text>
+                      ) : null
+                    }
+                  />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
+            <table className="sr-only">
+              <caption>Revenus des formules par mois, en FCFA</caption>
+              <tbody>
+                {mois.map((m) => (
+                  <tr key={m.mois}>
+                    <th scope="row">{nomMois(m)}{m.enCours ? " (en cours)" : ""}</th>
+                    <td>{fcfa(m.revenus || 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           <dl className="flex flex-col gap-4 border-t border-base pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
             <div>
-              <dt className="text-xs text-secondaire">Sur les 6 derniers mois</dt>
+              <dt className="text-xs text-secondaire">Total sur 6 mois</dt>
               <dd className="mt-1 text-[22px] font-semibold leading-none text-principal tabular-nums">{fcfa(total)}</dd>
             </div>
-            <div>
-              <dt className="text-xs text-secondaire">Ce mois-ci</dt>
-              <dd className="mt-1 text-base font-semibold text-principal tabular-nums">{fcfa(dernier)}</dd>
+            <div className="rounded-md px-3 py-2.5" style={{ background: App.couleurSerie("violet", 0.08) }}>
+              <dt className="flex items-center justify-between gap-2 text-xs text-secondaire">
+                <span className="first-letter:uppercase">{nomMois(actif)}</span>
+                {actif.enCours ? (
+                  <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] font-medium text-secondaire">en cours</span>
+                ) : (
+                  prec && <App.PastilleVariation variation={App.variationPct(actif.revenus || 0, prec.revenus || 0, { seuil: 1, format: fcfa })} comparaison={`par rapport à ${prec.mois}`} />
+                )}
+              </dt>
+              <dd className="mt-1 text-base font-semibold text-principal tabular-nums">{fcfa(actif.revenus || 0)}</dd>
             </div>
             {espaces.length > 0 && (
               <div>
-                <dt className="text-xs text-secondaire">Par espace</dt>
+                <dt className="text-xs text-secondaire">Par espace, sur 6 mois</dt>
                 <dd>
                   <ul className="mt-2 space-y-2.5">
                     {espaces.map(([e, v]) => (

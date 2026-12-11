@@ -298,6 +298,19 @@ const PASTILLE_VARIATION = {
   stable: { classe: 'bg-doux-fort text-secondaire', Icone: Minus },
 };
 
+/** Pastille de variation (voir variationPct) : flèche et texte, verte, rouge ou neutre. comparaison : lu par les lecteurs d’écran. */
+export function PastilleVariation({ variation, comparaison }) {
+  if (!variation) return null;
+  const pastille = PASTILLE_VARIATION[variation.sens] || PASTILLE_VARIATION.stable;
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${pastille.classe}`} title={comparaison}>
+      <pastille.Icone size={13} aria-hidden="true" />
+      {variation.texte}
+      {comparaison && <span className="sr-only"> {comparaison}</span>}
+    </span>
+  );
+}
+
 /**
  * Chiffre clé teinté de la couleur de sa série, comme les graphiques voisins.
  * Disposition : libellé et variation en haut ; valeur (et son unité en petit) à gauche de la courbe ; détail en bas.
@@ -309,7 +322,6 @@ const PASTILLE_VARIATION = {
  */
 export function CarteTendance({ libelle, valeur, unite, detail, serie = 'orange', variation, comparaison, courbe, labelCourbe, onClick }) {
   const Balise = onClick ? 'button' : 'div';
-  const pastille = variation ? PASTILLE_VARIATION[variation.sens] || PASTILLE_VARIATION.stable : null;
   return (
     <Balise
       type={onClick ? 'button' : undefined}
@@ -322,13 +334,7 @@ export function CarteTendance({ libelle, valeur, unite, detail, serie = 'orange'
           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: couleurSerie(serie) }} aria-hidden="true" />
           <span className="truncate">{libelle}</span>
         </span>
-        {pastille && (
-          <span className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${pastille.classe}`} title={comparaison}>
-            <pastille.Icone size={13} aria-hidden="true" />
-            {variation.texte}
-            {comparaison && <span className="sr-only"> {comparaison}</span>}
-          </span>
-        )}
+        <PastilleVariation variation={variation} comparaison={comparaison} />
       </span>
       <span className="mt-3 flex items-end justify-between gap-3">
         <span className="min-w-0 whitespace-nowrap leading-none">
@@ -342,19 +348,46 @@ export function CarteTendance({ libelle, valeur, unite, detail, serie = 'orange'
   );
 }
 
-/** Légende d’un graphique à plusieurs séries : pastille, nom et total de la période (texte en couleur de texte). */
-export function LegendeSeries({ series }) {
+/**
+ * Légende d’un graphique à plusieurs séries : pastille, nom et total de la période (texte en couleur de texte).
+ * Avec onBasculer(cle), chaque série devient un bouton qui la masque ou l’affiche (masquees : clés masquées).
+ */
+export function LegendeSeries({ series, masquees = [], onBasculer }) {
   return (
-    <ul className="flex flex-wrap gap-x-8 gap-y-3">
-      {series.map((s) => (
-        <li key={s.libelle} className="min-w-0">
-          <span className="flex items-center gap-2 text-[13px] text-secondaire">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: couleurSerie(s.serie) }} aria-hidden="true" />
-            {s.libelle}
-          </span>
-          {s.valeur !== undefined && <span className="mt-1 block text-xl font-semibold text-principal tabular-nums">{s.valeur}</span>}
-        </li>
-      ))}
+    <ul className="flex flex-wrap gap-x-3 gap-y-2">
+      {series.map((s) => {
+        const masquee = masquees.includes(s.cle);
+        const contenu = (
+          <>
+            <span className="flex items-center gap-2 text-[13px] text-secondaire">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full border-2 transition-colors"
+                style={{ borderColor: couleurSerie(s.serie), background: masquee ? 'transparent' : couleurSerie(s.serie) }}
+                aria-hidden="true"
+              />
+              {s.libelle}
+            </span>
+            {s.valeur !== undefined && <span className="mt-1 block text-xl font-semibold leading-tight text-principal tabular-nums">{s.valeur}</span>}
+          </>
+        );
+        return (
+          <li key={s.cle || s.libelle} className="min-w-0">
+            {onBasculer ? (
+              <button
+                type="button"
+                aria-pressed={!masquee}
+                onClick={() => onBasculer(s.cle)}
+                title={masquee ? `Afficher : ${s.libelle}` : `Masquer : ${s.libelle}`}
+                className={`min-h-[44px] rounded-md px-3 py-2 text-left transition-[background-color,opacity] hover:bg-doux focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${masquee ? 'opacity-50' : ''}`}
+              >
+                {contenu}
+              </button>
+            ) : (
+              <span className="block pr-5">{contenu}</span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
