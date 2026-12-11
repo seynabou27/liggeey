@@ -1,0 +1,142 @@
+import { Bell, ClipboardList, MessageCircle } from 'lucide-react';
+import {
+  ResumeAccueil,
+  BandeauChiffres,
+  GrilleAccueil,
+  ListeTaches,
+  ListeActivite,
+  BarreRepartition,
+  LienCarte,
+  ListeClassee,
+  Carte,
+  Avatar,
+  Badge,
+  Bouton,
+} from '../../../../components/app';
+
+const rien = () => {};
+
+export default {
+  title: 'Composants/Application/Bibliothèque/Tableau de bord',
+  component: BandeauChiffres,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'Briques des tableaux de bord (décembre 2026) : phrase de situation, bandeau de chiffres, grille « principal / côté » (« À faire » d’abord sur mobile), lignes d’activité et barre de répartition. `components/app/Accueil.jsx`',
+      },
+    },
+  },
+};
+
+export const Resume = {
+  name: 'ResumeAccueil',
+  render: () => (
+    <ResumeAccueil
+      date="Mercredi 14 octobre 2026"
+      phrase="2 candidatures attendent une réponse. Prochain coaching : vendredi 16 octobre · 16 h – 17 h."
+      actions={<Bouton petit>Voir les offres</Bouton>}
+    />
+  ),
+};
+
+export const Chiffres = {
+  name: 'BandeauChiffres',
+  render: () => (
+    <BandeauChiffres
+      elements={[
+        { libelle: 'Candidatures envoyées', valeur: 4, detail: 'Depuis votre inscription', onClick: rien },
+        { libelle: 'Entretiens programmés', valeur: 0, detail: 'Aucun pour le moment' },
+        { libelle: 'Utilisateurs', valeur: '25 694', detail: '+12 % sur le mois', tendance: 'hausse', onClick: rien },
+        { libelle: 'Profil complété', valeur: '75 %', progression: 75, detail: 'Un profil complet est vu plus souvent', onClick: rien },
+      ]}
+    />
+  ),
+};
+
+export const Taches = {
+  name: 'ListeTaches',
+  render: () => (
+    <div className="grid max-w-3xl gap-4 md:grid-cols-2">
+      <ListeTaches
+        elements={[
+          { label: 'Lire 1 message de l’équipe LIGGEEY', icone: MessageCircle, onClick: rien },
+          { label: 'Traiter 1 signalement post-embauche', icone: Bell, urgent: true, onClick: rien },
+        ]}
+      />
+      <ListeTaches elements={[]} />
+    </div>
+  ),
+};
+
+const CANDIDATURES = [
+  { id: 1, poste: 'Chargée de clientèle', entreprise: 'Ndiambour Télécom', ville: 'Dakar', date: '28 juillet 2026', statut: 'Candidature retenue', ton: 'succes' },
+  { id: 2, poste: 'Assistante comptable', entreprise: 'Siggil Capital', ville: 'Dakar', date: '22 juillet 2026', statut: 'Vue par le recruteur', ton: 'alerte' },
+  { id: 3, poste: 'Chargée de communication', entreprise: 'Eaux des Niayes', ville: 'Thiès', date: '15 juillet 2026', statut: 'Réponse négative', ton: 'danger' },
+];
+
+export const Activite = {
+  name: 'ListeActivite et BarreRepartition',
+  render: () => (
+    <Carte titre="Mes candidatures" actions={<LienCarte onClick={rien}>Tout voir</LienCarte>} flush className="max-w-3xl">
+      <div className="px-6 pb-4 pt-2">
+        <BarreRepartition
+          segments={[
+            { libelle: 'Candidature retenue', valeur: 1, ton: 'succes' },
+            { libelle: 'Vue par le recruteur', valeur: 1, ton: 'info' },
+            { libelle: 'Réponse négative', valeur: 1, ton: 'danger' },
+            { libelle: 'Candidature reçue', valeur: 2, ton: 'neutre' },
+          ]}
+        />
+      </div>
+      <ListeActivite
+        elements={CANDIDATURES.map((c) => ({
+          id: c.id,
+          visuel: <Avatar nom={c.entreprise} taille="sm" ton="neutre" />,
+          titre: c.poste,
+          sousTitre: `${c.entreprise} · ${c.ville}`,
+          meta: c.date,
+          badge: <Badge ton={c.ton} taille="moyen">{c.statut}</Badge>,
+        }))}
+        onElement={rien}
+      />
+    </Carte>
+  ),
+};
+
+export const ActiviteVide = {
+  name: 'ListeActivite · vide',
+  render: () => (
+    <Carte titre="Dernières demandes" flush className="max-w-3xl">
+      <ListeActivite elements={[]} vide="Aucune demande pour l’instant. Les entreprises vous proposent des missions à partir de vos services publiés." />
+    </Carte>
+  ),
+};
+
+export const Grille = {
+  name: 'GrilleAccueil',
+  parameters: { docs: { description: { story: 'Sur ordinateur : principal à gauche (2/3), « À faire » puis le reste à droite. Sur mobile : « À faire », principal, puis le reste.' } } },
+  render: () => (
+    <GrilleAccueil
+      taches={<ListeTaches elements={[{ label: 'Répondre à 3 demandes de mission', icone: ClipboardList, onClick: rien }]} />}
+      principal={
+        <Carte titre="Dernières demandes" flush>
+          <ListeActivite
+            elements={[{ id: 1, visuel: <Avatar nom="Fatou Sarr" taille="sm" />, titre: 'Installation électrique', sousTitre: 'Fatou Sarr · Dakar Plateau · 85 000 FCFA', meta: 'Aujourd’hui, 10 h 30', badge: <Badge ton="danger" taille="moyen">Urgent</Badge> }]}
+          />
+        </Carte>
+      }
+      cote={
+        <Carte titre="Mes services actifs" sousTitre="Missions réalisées par service">
+          <ListeClassee
+            compacte
+            elements={[
+              { id: 1, libelle: 'Électricité bâtiment', pourcentage: 68, valeur: '15 missions' },
+              { id: 2, libelle: 'Installation domotique', pourcentage: 100, valeur: '22 missions' },
+            ]}
+          />
+        </Carte>
+      }
+    />
+  ),
+};
