@@ -8,7 +8,7 @@ export { Tableau, CelluleIdentite } from './Tableau';
 export { MenuExport } from './Export';
 export { useTheme, useThemeApplique, choisirTheme, BoutonTheme, ChoixTheme } from './Theme';
 export { BarreProgression, ListeClassee, Anneau } from './Progression';
-export { ResumeAccueil, BandeauChiffres, GrilleAccueil, ListeTaches, ListeActivite, BarreRepartition, LienCarte } from './Accueil';
+export { ResumeAccueil, BandeauChiffres, GrilleAccueil, ListeTaches, ListeActivite, BarreRepartition, LienCarte, CarteTendance, MiniCourbe, LegendeSeries, variationPct, couleurSerie } from './Accueil';
 export { ElementConversation, BulleMessage, ZoneSaisie, SeparateurDate } from './Messagerie';
 export { Coquille, BarreIcones, BarreLaterale, BarreHaut, EnTetePage, PiedApp, grouperParSection } from './Coquille';
 export { default as Bouton } from '../ui/Bouton';

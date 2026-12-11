@@ -1,4 +1,5 @@
-import { ArrowRight, CheckCircle2, ChevronRight, TrendingDown, TrendingUp } from 'lucide-react';
+import { useId } from 'react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, ChevronRight, Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import { BarreProgression } from './Progression';
 import { Carte } from './Carte';
 
@@ -11,7 +12,9 @@ import { Carte } from './Carte';
    - ListeTaches : les actions à faire, en tête de la colonne de côté ;
    - ListeActivite : lignes compactes (candidatures, demandes, séances…) à la place des tableaux ;
    - BarreRepartition : une barre empilée et sa légende (statuts, profils) ;
-   - LienCarte : « Tout voir » en lien discret dans l’en-tête d’une carte.
+   - LienCarte : « Tout voir » en lien discret dans l’en-tête d’une carte ;
+   - CarteTendance, MiniCourbe, variationPct : chiffre clé teinté de la couleur de sa série, avec sa variation
+     et sa courbe des derniers mois (tableau de bord de l’admin).
    Pas d’effet décoratif : seuls le survol et le focus réagissent.
    ===================================================================== */
 
@@ -226,5 +229,127 @@ export function LienCarte({ onClick, children }) {
       {children}
       <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
     </button>
+  );
+}
+
+/* ---------- Chiffres clés avec tendance (tableau de bord de l’admin) ---------- */
+
+/** Couleur d’une série de graphique (tokens « graphique » de lib/tokens/couleurs.mjs). */
+export const couleurSerie = (serie, alpha) => (alpha === undefined ? `rgb(var(--graphique-${serie}))` : `rgb(var(--graphique-${serie}) / ${alpha})`);
+
+/**
+ * Variation entre deux périodes, prête pour CarteTendance.
+ * Sur une petite base (moins de `seuil`), un pourcentage trompe (« +800 % » pour 1 → 9) : on affiche l’écart en nombre.
+ * Un écart de moins de 3 % est dit stable (pastille neutre). Renvoie null quand il n’y a rien à comparer.
+ */
+export function variationPct(actuel, precedent, { seuil = 20, format = (v) => v.toLocaleString('fr-FR') } = {}) {
+  if (!precedent && !actuel) return null;
+  const ecart = actuel - precedent;
+  const sens = ecart > 0 ? 'hausse' : ecart < 0 ? 'baisse' : 'stable';
+  const signe = ecart > 0 ? '+' : ecart < 0 ? '−' : '';
+  if (!precedent || precedent < seuil) return { sens, texte: `${signe}${format(Math.abs(ecart))}` };
+  const pct = Math.round((Math.abs(ecart) * 100) / precedent);
+  // Moins de 3 % d’écart : stable (pastille neutre), le chiffre reste affiché.
+  return { sens: pct < 3 ? 'stable' : sens, texte: pct === 0 ? '0 %' : `${signe}${pct} %` };
+}
+
+/**
+ * Courbe miniature d’une série (sans axe) : un trait de 2 px, un fond qui s’efface, le dernier point marqué.
+ * valeurs : nombres, du plus ancien au plus récent.
+ */
+export function MiniCourbe({ valeurs, serie = 'orange', largeur = 112, hauteur = 44, label }) {
+  const id = useId().replace(/:/g, '');
+  if (!valeurs?.length) return null;
+  const max = Math.max(...valeurs);
+  const min = Math.min(...valeurs, 0);
+  const marge = 4;
+  const x = (i) => (valeurs.length === 1 ? largeur / 2 : marge + (i * (largeur - 2 * marge)) / (valeurs.length - 1));
+  const y = (v) => (max === min ? hauteur - marge : hauteur - marge - ((v - min) * (hauteur - 2 * marge)) / (max - min));
+  const points = valeurs.map((v, i) => [x(i), y(v)]);
+  // Courbe lissée (Catmull-Rom vers Bézier), sans dépasser les points : lecture d’une tendance, pas d’une valeur.
+  let trace = `M${points[0][0]},${points[0][1]}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const [p0, p1, p2, p3] = [points[i - 1] || points[i], points[i], points[i + 1], points[i + 2] || points[i + 1]];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, Math.min(hauteur - marge, Math.max(marge, p1[1] + (p2[1] - p0[1]) / 6))];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, Math.min(hauteur - marge, Math.max(marge, p2[1] - (p3[1] - p1[1]) / 6))];
+    trace += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
+  }
+  const dernier = points[points.length - 1];
+  const aire = `${trace} L${dernier[0]},${hauteur} L${points[0][0]},${hauteur} Z`;
+  return (
+    <svg width={largeur} height={hauteur} viewBox={`0 0 ${largeur} ${hauteur}`} role="img" aria-label={label} className="shrink-0 overflow-visible">
+      <defs>
+        <linearGradient id={`mc-${id}`} x1="0" y1="0" x2="0" y2="1">
+          {/* stop-color en style : un attribut SVG ne lit pas les variables CSS. */}
+          <stop offset="0%" style={{ stopColor: couleurSerie(serie), stopOpacity: 0.28 }} />
+          <stop offset="100%" style={{ stopColor: couleurSerie(serie), stopOpacity: 0 }} />
+        </linearGradient>
+      </defs>
+      <path d={aire} fill={`url(#mc-${id})`} />
+      <path d={trace} fill="none" stroke={couleurSerie(serie)} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={dernier[0]} cy={dernier[1]} r="3.5" fill={couleurSerie(serie)} stroke="rgb(var(--fond-surface))" strokeWidth="2" />
+    </svg>
+  );
+}
+
+const PASTILLE_VARIATION = {
+  hausse: { classe: 'bg-statut-succes-doux text-statut-succes', Icone: ArrowUpRight },
+  baisse: { classe: 'bg-statut-danger-doux text-statut-danger', Icone: ArrowDownRight },
+  stable: { classe: 'bg-doux-fort text-secondaire', Icone: Minus },
+};
+
+/**
+ * Chiffre clé teinté de la couleur de sa série, comme les graphiques voisins.
+ * - serie : orange | bleu | sarcelle | violet (la même couleur que la série dans les graphiques)
+ * - variation : { sens: hausse | baisse | stable, texte } (voir variationPct), comparaison : texte lu avec la variation
+ * - courbe : valeurs des derniers mois ; labelCourbe : sa description pour les lecteurs d’écran
+ * - onClick : rend la carte cliquable (ouvre la liste correspondante)
+ */
+export function CarteTendance({ libelle, valeur, detail, serie = 'orange', variation, comparaison, courbe, labelCourbe, onClick }) {
+  const Balise = onClick ? 'button' : 'div';
+  const pastille = variation ? PASTILLE_VARIATION[variation.sens] || PASTILLE_VARIATION.stable : null;
+  return (
+    <Balise
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`group flex min-w-0 flex-col rounded-lg border p-5 text-left ${onClick ? 'transition-shadow hover:shadow-[0_8px_20px_rgb(var(--neutre-800)/0.08)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : ''}`}
+      style={{ background: couleurSerie(serie, 0.07), borderColor: couleurSerie(serie, 0.3) }}
+    >
+      <span className="flex items-start justify-between gap-3">
+        <span className="flex items-center gap-2 text-sm font-medium text-secondaire">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: couleurSerie(serie) }} aria-hidden="true" />
+          {libelle}
+        </span>
+        {pastille && (
+          <span className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${pastille.classe}`} title={comparaison}>
+            <pastille.Icone size={13} aria-hidden="true" />
+            {variation.texte}
+            {comparaison && <span className="sr-only"> {comparaison}</span>}
+          </span>
+        )}
+      </span>
+      <span className="mt-3 block text-[28px] font-semibold leading-none tracking-tight text-principal tabular-nums">{valeur}</span>
+      <span className="mt-3 flex items-end justify-between gap-4">
+        {detail && <span className="min-w-0 flex-1 text-xs leading-snug text-secondaire">{detail}</span>}
+        {courbe && <MiniCourbe valeurs={courbe} serie={serie} label={labelCourbe} largeur={96} hauteur={36} />}
+      </span>
+    </Balise>
+  );
+}
+
+/** Légende d’un graphique à plusieurs séries : pastille, nom et total de la période (texte en couleur de texte). */
+export function LegendeSeries({ series }) {
+  return (
+    <ul className="flex flex-wrap gap-x-8 gap-y-3">
+      {series.map((s) => (
+        <li key={s.libelle} className="min-w-0">
+          <span className="flex items-center gap-2 text-[13px] text-secondaire">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: couleurSerie(s.serie) }} aria-hidden="true" />
+            {s.libelle}
+          </span>
+          {s.valeur !== undefined && <span className="mt-1 block text-xl font-semibold text-principal tabular-nums">{s.valeur}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }

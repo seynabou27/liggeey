@@ -24,6 +24,7 @@ export default {
         sombre: v('fond-sombre'), // dégradés sur photo (from-sombre/90)
         whatsapp: '#25D366',
         statut: groupe('statut'), // badges : bg-statut-succes-doux text-statut-succes, danger, alerte, info
+        graphique: groupe('graphique'), // séries des graphiques : bg-graphique-bleu, stroke via rgb(var(--graphique-bleu))
       },
       backgroundColor: groupe('fond'), // bg-page, bg-surface, bg-doux, bg-sombre, bg-marque, bg-marque-survol…
       textColor: groupe('texte'), // text-principal, text-secondaire, text-discret, text-sur-marque, text-marque…

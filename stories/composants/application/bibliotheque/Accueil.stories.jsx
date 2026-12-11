@@ -12,6 +12,10 @@ import {
   Avatar,
   Badge,
   Bouton,
+  CarteTendance,
+  MiniCourbe,
+  LegendeSeries,
+  variationPct,
 } from '../../../../components/app';
 
 const rien = () => {};
@@ -138,5 +142,51 @@ export const Grille = {
         </Carte>
       }
     />
+  ),
+};
+
+const fcfa = (v) => `${v.toLocaleString('fr-FR')} FCFA`;
+const COMPARAISON = 'par rapport à la période du 1er au 11 novembre';
+
+export const Tendances = {
+  name: 'CarteTendance',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Chiffres clés de l’admin : teinte et courbe de la couleur de la série (tokens « graphique »), variation à période égale. Sous 20 sur la période précédente, la variation est donnée en nombre (« +35 ») : un pourcentage tromperait.',
+      },
+    },
+  },
+  render: () => (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <CarteTendance libelle="Utilisateurs" valeur="65" serie="orange" detail="9 inscriptions ce mois-ci" courbe={[0, 6, 13, 17, 20, 9]} variation={variationPct(9, 10)} comparaison={COMPARAISON} onClick={rien} />
+      <CarteTendance libelle="Offres actives" valeur="11" serie="sarcelle" detail="9 offres publiées ce mois-ci" courbe={[0, 1, 3, 5, 3, 9]} variation={variationPct(9, 1)} comparaison={COMPARAISON} onClick={rien} />
+      <CarteTendance libelle="Candidatures" valeur="3 421" serie="bleu" detail="705 candidatures envoyées ce mois-ci" courbe={[410, 455, 520, 580, 640, 705]} variation={variationPct(705, 613)} comparaison={COMPARAISON} onClick={rien} />
+      <CarteTendance libelle="Revenus du mois" valeur={fcfa(102500)} serie="violet" detail="Formules payées par Wave et Orange Money" courbe={[0, 47500, 133500, 190000, 205000, 102500]} variation={variationPct(102500, 104000, { seuil: 1, format: fcfa })} comparaison={COMPARAISON} onClick={rien} />
+    </div>
+  ),
+};
+
+export const TendanceSansDonnees = {
+  name: 'CarteTendance · sans comparaison',
+  render: () => (
+    <div className="max-w-xs">
+      <CarteTendance libelle="Candidatures" valeur="0" serie="bleu" detail="Aucune candidature ce mois-ci" courbe={[0, 0, 0, 0, 0, 0]} variation={variationPct(0, 0)} />
+    </div>
+  ),
+};
+
+export const Courbes = {
+  name: 'MiniCourbe et LegendeSeries',
+  render: () => (
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-6">
+        {['orange', 'bleu', 'sarcelle', 'violet'].map((s) => (
+          <MiniCourbe key={s} serie={s} valeurs={[3, 5, 4, 7, 6, 9]} label={`Série ${s}`} />
+        ))}
+      </div>
+      <LegendeSeries series={[{ libelle: 'Inscriptions', serie: 'orange', valeur: '65' }, { libelle: 'Candidatures', serie: 'bleu', valeur: '112' }]} />
+    </div>
   ),
 };
