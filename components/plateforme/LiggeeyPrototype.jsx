@@ -1424,6 +1424,7 @@ const NAV_ITEMS_BY_ESPACE = {
     { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, section: "Pilotage" },
     { id: "planning", label: "Planning", icon: CalendarDays, section: "Pilotage" },
     { id: "communication", label: "Communication", icon: MessageCircle, section: "Pilotage" },
+    { id: "utilisateurs", label: "Tous les utilisateurs", icon: UsersRound, section: "Utilisateurs" },
     { id: "chercheurs", label: "Chercheurs", icon: Users2, section: "Utilisateurs" },
     { id: "prestataires", label: "Prestataires", icon: Wrench, section: "Utilisateurs" },
     { id: "entreprises", label: "Entreprises", icon: Building2, section: "Utilisateurs" },
@@ -1517,7 +1518,7 @@ const RACCOURCIS_PAR_ESPACE = {
   ],
   admin: [
     { to: "dashboard", label: "Priorités du jour" },
-    { to: "chercheurs", label: "Utilisateurs" },
+    { to: "utilisateurs", label: "Utilisateurs" },
     { to: "offres", label: "Vérifier les offres" },
     { to: "suivi", label: "Signalements ouverts" },
     { to: "candidatures", label: "Candidatures" },
@@ -6477,11 +6478,11 @@ function AdminDashboardScreen({ onNavigate, todos }) {
 
   const t = demo ? TABLEAU_ADMIN_DEMO : tableauAdminReel(stats);
   const ICONES_KPI = [Users2, Briefcase, ClipboardList, ClipboardCheck];
-  const CIBLES_KPI = ["chercheurs", "offres", "candidatures", "missions"];
+  const CIBLES_KPI = ["utilisateurs", "offres", "candidatures", "missions"];
   const alertes = [
     { label: "Documents à vérifier", value: t.vigilance[0], target: "verifications", icon: ShieldCheck, ton: "alerte" },
     { label: "Signalements post-embauche ouverts", value: t.vigilance[1], target: "suivi", icon: Flag, ton: "danger" },
-    { label: "Utilisateurs suspendus", value: t.vigilance[2], target: "chercheurs", icon: Users2, ton: "neutre" },
+    { label: "Utilisateurs suspendus", value: t.vigilance[2], target: "utilisateurs", icon: Users2, ton: "neutre" },
     { label: "Mentors à valider", value: t.vigilance[3], target: "mentorat", icon: UserCheck, ton: "info" },
   ].filter((a) => a.value !== null);
   if (demo) {
@@ -6550,7 +6551,7 @@ function AdminDashboardScreen({ onNavigate, todos }) {
         <App.Carte
           titre="Dernières inscriptions"
           className="xl:col-span-2"
-          actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("chercheurs")}>Voir tout</App.Bouton>}
+          actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("utilisateurs")}>Voir tout</App.Bouton>}
         >
           <App.Tableau
             legende="Dernières inscriptions"
@@ -6785,6 +6786,63 @@ function EntreprisesAdminScreen() {
       ]}
       exportExtra={[{ label: "Téléphone", key: "telephone" }, { label: "E-mail", key: "email" }]}
       renderDetail={EntreprisesAdminDetail}
+    />
+  );
+}
+
+/* ---------- Tous les utilisateurs (Admin) ----------
+   Une seule liste pour les chercheurs, prestataires, entreprises et mentors (/api/admin/utilisateurs?profil=tous,
+   chaque ligne avec typeCompte). Un clic ouvre la fiche du profil, la même que dans son propre écran.
+   Les jeunes de Cap Métier restent dans l’écran Cap Métier (mineurs), les admins dans les Paramètres. */
+
+const TYPES_COMPTE = {
+  chercheur: { libelle: "Chercheur d’emploi", detail: ChercheursAdminDetail, sous: (r) => r.metier },
+  prestataire: { libelle: "Prestataire", detail: PrestatairesAdminDetail, sous: (r) => r.metier },
+  entreprise: { libelle: "Entreprise", detail: EntreprisesAdminDetail, sous: (r) => r.secteur },
+  mentor: { libelle: "Mentor", detail: MentoratAdminDetail, sous: (r) => r.specialite || r.metier },
+};
+const typeCompte = (r) => TYPES_COMPTE[r.typeCompte] || TYPES_COMPTE.chercheur;
+const valeurOuTiret = (v) => (v && v !== "—" ? v : "—");
+
+const TOUS_UTILISATEURS_DEMO = [
+  ...CHERCHEURS_ADMIN_INITIAL.map((r) => ({ ...r, typeCompte: "chercheur" })),
+  ...PRESTATAIRES_ADMIN_INITIAL.map((r) => ({ ...r, typeCompte: "prestataire" })),
+  ...ENTREPRISES_ADMIN_INITIAL.map((r) => ({ ...r, typeCompte: "entreprise" })),
+  ...MENTORAT_ADMIN_INITIAL.map((r) => ({ ...r, typeCompte: "mentor" })),
+];
+
+function TousUtilisateursAdminDetail(row, actions) {
+  return typeCompte(row).detail(row, actions);
+}
+
+function TousUtilisateursAdminScreen() {
+  const statuts = (data) => [...new Set(data.map((r) => r.statut).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  return (
+    <AdminEntityModule
+      title="Tous les utilisateurs"
+      subtitle="Tous les comptes inscrits sur LIGGEEY : chercheurs d’emploi, prestataires, entreprises et mentors. Cliquez sur une ligne pour ouvrir la fiche complète."
+      initialData={TOUS_UTILISATEURS_DEMO}
+      source={{ ressource: "utilisateurs", profil: "tous" }}
+      searchKeys={["nom", "metier", "secteur", "specialite", "ville", "email", "telephone"]}
+      filters={[
+        { key: "typeCompte", label: "Tous les profils", options: Object.values(TYPES_COMPTE).map((t) => t.libelle), matcher: (r, v) => typeCompte(r).libelle === v },
+        { key: "statut", label: "Tous les statuts", options: statuts, matcher: (r, v) => r.statut === v },
+      ]}
+      columns={[
+        { key: "nom", label: "Utilisateur", flex: 2, render: (r) => <IdentityCell nom={r.nom} sub={valeurOuTiret(typeCompte(r).sous(r))} photo={r.photo} /> },
+        { key: "typeCompte", label: "Profil", flex: 1, render: (r) => <span className="text-sm text-principal">{typeCompte(r).libelle}</span>, exportValue: (r) => typeCompte(r).libelle },
+        { key: "telephone", label: "Contact", flex: 2, render: (r) => (
+          <span className="block min-w-0 text-sm">
+            <span className="block text-principal">{valeurOuTiret(r.telephone)}</span>
+            <span className="block truncate text-secondaire">{valeurOuTiret(r.email)}</span>
+          </span>
+        ), exportValue: (r) => valeurOuTiret(r.telephone) },
+        { key: "ville", label: "Localisation", flex: 1, render: (r) => <span className="text-sm text-principal">{valeurOuTiret(r.ville)}</span>, exportValue: (r) => valeurOuTiret(r.ville) },
+        { key: "inscritLe", label: "Inscrit le", flex: 1, render: (r) => <span className="text-sm text-principal">{valeurOuTiret(r.inscritLe || r.date)}</span>, exportValue: (r) => valeurOuTiret(r.inscritLe || r.date) },
+        { key: "statut", label: "Statut", flex: 1, render: (r) => <StatusBadge status={r.statut} /> },
+      ]}
+      exportExtra={[{ label: "Métier ou secteur", value: (r) => valeurOuTiret(typeCompte(r).sous(r)) }, { label: "E-mail", key: "email" }]}
+      renderDetail={TousUtilisateursAdminDetail}
     />
   );
 }
@@ -13999,6 +14057,7 @@ export default function LiggeeyPrototype({ ecranInitial = null, espaceInitial = 
       if (screen === "profil") return <MentorProfilScreen onNavigate={navigate} />;
     }
     if (screen === "cap-metier" && espace === "admin") return <CapMetierAdminScreen />;
+    if (screen === "utilisateurs" && espace === "admin") return <TousUtilisateursAdminScreen />;
     if (screen === "chercheurs" && espace === "admin") return <ChercheursAdminScreen />;
     if (screen === "prestataires" && espace === "admin") return <PrestatairesAdminScreen />;
     if (screen === "entreprises" && espace === "admin") return <EntreprisesAdminScreen />;
