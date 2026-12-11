@@ -1526,7 +1526,12 @@ const RACCOURCIS_PAR_ESPACE = {
   ],
 };
 
+// Icônes de la bande foncée masquées (11 décembre 2026, à la demande) : la bande reste, vide.
+// Passer à true pour les remettre.
+const RACCOURCIS_VISIBLES = false;
+
 function IconRail({ espace, active, onNavigate = () => {}, badges = {}, taches = 0 }) {
+  if (!RACCOURCIS_VISIBLES) return <App.BarreIcones elements={[]} />;
   const raccourcis = RAIL_ICONS.map((icone, i) => {
     const r = (RACCOURCIS_PAR_ESPACE[espace] || [])[i];
     if (!r) return null;
