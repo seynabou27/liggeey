@@ -308,3 +308,9 @@ html[data-chargement='fini'] .chargement-site {
 .panneau-lateral { animation: panneau-bas 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (min-width: 768px) { .panneau-lateral { animation-name: panneau-droite; } }
 @media (prefers-reduced-motion: reduce) { .panneau-voile, .panneau-lateral { animation: none; } }
+
+/* Essai (11 décembre 2026) : titres de la plateforme en Bricolage Grotesque, le texte reste en Plus Jakarta Sans. */
+.app-titres :is(h1, h2, h3) {
+  font-family: var(--font-titre), var(--font-jakarta), system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}

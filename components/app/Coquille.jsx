@@ -405,7 +405,7 @@ export function EnTetePage({ titre, filAriane = [], onNaviguer, racine = 'LIGGEE
   return (
     <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold text-principal">{titre}</h1>
+        <h1 className="text-[22px] font-semibold leading-tight text-principal sm:text-[26px]">{titre}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-secondaire">{description}</p>}
       </div>
       <div className="flex flex-col gap-3 md:items-end">
@@ -517,7 +517,7 @@ export function Coquille({
   const propsMenu = { elements, actif, onNaviguer: naviguer, compteurs, logo, logoReduit, encart, habillage };
 
   return (
-    <div className="flex min-h-screen w-full bg-page font-sans text-principal">
+    <div className="app-titres flex min-h-screen w-full bg-page font-sans text-principal">
       <div className="sticky top-0 hidden h-screen shrink-0 lg:flex">
         {rail}
         <BarreLaterale {...propsMenu} replie={replie} />

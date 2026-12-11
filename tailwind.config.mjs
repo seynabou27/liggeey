@@ -33,6 +33,7 @@ export default {
       outlineColor: { focus: v('etat-focus') },
       fontFamily: {
         sans: ['var(--font-jakarta)', 'system-ui', 'sans-serif'], // interface (Plus Jakarta Sans, comme JobStock)
+        titre: ['var(--font-titre)', 'var(--font-jakarta)', 'system-ui', 'sans-serif'], // titres de la plateforme (essai : Bricolage Grotesque)
         serif: ['Georgia', '"Times New Roman"', 'serif'], // contenus éditoriaux
       },
       boxShadow: { carte: '0 14px 34px rgb(var(--neutre-800) / 0.16)' },
