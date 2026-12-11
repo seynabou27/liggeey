@@ -6,8 +6,9 @@
  * - onLigne : rend chaque ligne cliquable (ouvre un détail)
  * - vide : contenu affiché quand il n’y a aucune ligne
  */
-export function Tableau({ colonnes, lignes, cleLigne = 'id', onLigne, vide = 'Aucun élément à afficher.', legende, className = '' }) {
+export function Tableau({ colonnes, lignes, cleLigne = 'id', onLigne, vide = 'Aucun élément à afficher.', legende, className = '', variante = 'standard' }) {
   const align = (a) => (a === 'droite' ? 'text-right' : a === 'centre' ? 'text-center' : 'text-left');
+  if (variante === 'liste') return <TableauListe {...{ colonnes, lignes, cleLigne, onLigne, vide, legende, className, align }} />;
   return (
     <div className={`overflow-x-auto ${className}`}>
       <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
@@ -67,5 +68,59 @@ export function CelluleIdentite({ visuel, titre, sousTitre }) {
         {sousTitre && <span className="block truncate text-[13px] text-marque">{sousTitre}</span>}
       </span>
     </span>
+  );
+}
+
+/**
+ * Variante « liste » (pages de l’admin, décembre 2026) : en-tête discret sur un filet, lignes à filet plein,
+ * ligne entière cliquable avec une flèche au bout. Première colonne collée au bord du bloc.
+ */
+function TableauListe({ colonnes, lignes, cleLigne, onLigne, vide, legende, className, align }) {
+  return (
+    <div className={`overflow-x-auto ${className}`}>
+      <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
+        {legende && <caption className="sr-only">{legende}</caption>}
+        <thead>
+          <tr>
+            {colonnes.map((c) => (
+              <th
+                key={c.cle}
+                scope="col"
+                style={c.largeur ? { width: c.largeur } : undefined}
+                className={`border-b border-base px-4 py-2.5 text-[13px] font-medium text-secondaire first:pl-5 last:pr-5 ${align(c.alignement)} ${c.masqueMobile ? 'hidden md:table-cell' : ''}`}
+              >
+                {c.titre}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.length === 0 ? (
+            <tr>
+              <td colSpan={colonnes.length} className="px-5 py-12 text-center text-secondaire">
+                {vide}
+              </td>
+            </tr>
+          ) : (
+            lignes.map((l, n) => (
+              <tr
+                key={l[cleLigne] ?? n}
+                onClick={onLigne ? () => onLigne(l) : undefined}
+                className={onLigne ? 'group cursor-pointer transition-colors hover:bg-doux/70' : ''}
+              >
+                {colonnes.map((c) => (
+                  <td
+                    key={c.cle}
+                    className={`border-b border-base px-4 py-3 align-middle text-secondaire first:pl-5 last:pr-5 group-last:border-b-0 ${align(c.alignement)} ${c.masqueMobile ? 'hidden md:table-cell' : ''}`}
+                  >
+                    {c.rendu ? c.rendu(l) : l[c.cle]}
+                  </td>
+                ))}
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
   );
 }

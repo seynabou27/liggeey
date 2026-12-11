@@ -13,3 +13,4 @@ export { ElementConversation, BulleMessage, ZoneSaisie, SeparateurDate } from '.
 export { Coquille, BarreIcones, BarreLaterale, BarreHaut, EnTetePage, PiedApp, grouperParSection } from './Coquille';
 export { default as Bouton } from '../ui/Bouton';
 export { default as BannierePub } from '../blocs/BannierePub';
+export { IntroEcran, BarreOutils, FiltresOnglets, ListeGroupee, ListeDefinitions, SectionReglage, useEcranLarge, PanneauLateral, LigneListe, GroupeTitre } from './Page';

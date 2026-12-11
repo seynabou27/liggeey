@@ -540,7 +540,7 @@ function SSLNote({ masqueeMobile = false }) {
 
 function Pagination({ page, pageSize, totalItems, onPageChange }) {
   return (
-    <div className="mt-6 rounded-lg border border-base bg-surface px-5 py-3">
+    <div className="mt-4 px-1">
       <App.PaginationApp page={page} total={totalItems} parPage={pageSize} onChange={onPageChange} />
     </div>
   );
@@ -1740,6 +1740,26 @@ function StatCard({ icon, value, label, detail, tone = "marque", onClick }) {
   return <App.CarteStat icone={icon} ton={tone} titre={label} detail={detail} valeur={value} onClick={onClick} />;
 }
 
+/* Chiffres d’un écran (décembre 2026) : les StatCard enfants sont regroupés dans un seul bandeau à filets,
+   comme sur les tableaux de bord (App.BandeauChiffres). Les conditions et fragments sont acceptés. */
+function GrilleChiffres({ children, className = "", label }) {
+  const elements = [];
+  const parcourir = (enfants) => React.Children.forEach(enfants, (e) => {
+    if (!React.isValidElement(e)) return;
+    if (e.type === React.Fragment) { parcourir(e.props.children); return; }
+    if (e.type === StatCard) {
+      const p = e.props;
+      elements.push({ libelle: p.label, valeur: p.value, detail: p.detail, onClick: p.onClick });
+    }
+  });
+  parcourir(children);
+  return (
+    <div className={className}>
+      <App.BandeauChiffres elements={elements} label={label} />
+    </div>
+  );
+}
+
 /* Ton de badge de chaque statut (App.Badge : succes, alerte, danger, info, marque, neutre). */
 const STATUT_TONS = {
   "Entretien programmé": "marque",
@@ -1989,12 +2009,24 @@ function BoutonRetour({ onClick, children }) {
   );
 }
 
+/* Barre de recherche et de filtres d’une liste : une ligne sans cadre (décembre 2026). */
 function BarreFiltres({ label, children }) {
   return (
-    <section className="rounded-lg border border-base bg-surface p-4" aria-label={label}>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">{children}</div>
+    <section aria-label={label}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">{children}</div>
     </section>
   );
+}
+
+/* Filtres d’une liste (décembre 2026) : onglets à compte (App.FiltresOnglets) à la place des pastilles.
+   Accepte les options des anciens App.Segments : un libellé « Toutes (4) » donne « Toutes » et le compte 4. */
+function SegmentsListe({ options, actif, onChange, label }) {
+  const opts = options.map((o) => {
+    const { id, label: texte } = typeof o === "string" ? { id: o, label: o } : o;
+    const m = String(texte).match(/^(.*?)\s*\((\d+)\)$/);
+    return m ? { id, label: m[1], compte: Number(m[2]) } : { id, label: texte };
+  });
+  return <App.FiltresOnglets options={opts} actif={actif} onChange={onChange} label={label} />;
 }
 
 function CompteResultats({ n, nom, feminin = false }) {
@@ -2006,22 +2038,25 @@ function CompteResultats({ n, nom, feminin = false }) {
   );
 }
 
+/* En-tête de fiche à plat (décembre 2026) : pas de cadre ni de bandeau, un filet en dessous.
+   Le visuel, le titre et le sous-titre à gauche ; les badges et les informations en dessous ; les actions à droite. */
 function EnTeteFiche({ visuel, badges, titre, sousTitre, meta, actions }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-base bg-surface">
-      <div className="h-2 bg-marque" aria-hidden="true" />
-      <div className="flex flex-col gap-5 p-6 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          {visuel}
-          <div className="min-w-0">
-            {badges && <div className="mb-2 flex flex-wrap items-center gap-2">{badges}</div>}
-            <h2 className="text-xl font-semibold leading-snug text-principal sm:text-2xl">{titre}</h2>
-            {sousTitre && <p className="mt-0.5 text-secondaire">{sousTitre}</p>}
-            {meta && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{meta}</div>}
-          </div>
+    <section className="flex flex-col gap-5 border-b border-base pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex min-w-0 flex-1 items-start gap-4">
+        {visuel}
+        <div className="min-w-0">
+          <h2 className="text-[22px] font-semibold leading-tight tracking-tight text-principal sm:text-[26px]">{titre}</h2>
+          {sousTitre && <p className="mt-1 text-[15px] text-secondaire">{sousTitre}</p>}
+          {(badges || meta) && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {badges && <span className="flex flex-wrap items-center gap-2">{badges}</span>}
+              {meta}
+            </div>
+          )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </section>
   );
 }
@@ -2040,17 +2075,9 @@ function MiseEnPageFiche({ principal, cote }) {
 function ApercuFiche({ titre, items }) {
   return (
     <App.Carte titre={titre}>
-      <dl className="space-y-4">
-        {items.filter((i) => i.valeur !== undefined && i.valeur !== null && i.valeur !== "").map(({ icone, libelle, valeur }) => (
-          <div key={libelle} className="flex items-start gap-3">
-            <App.PastilleIcone icone={icone} ton="marque" forme="carre" />
-            <div className="min-w-0">
-              <dt className="text-xs font-medium text-discret">{libelle}</dt>
-              <dd className="text-sm font-semibold text-principal">{valeur}</dd>
-            </div>
-          </div>
-        ))}
-      </dl>
+      <div className="-my-3">
+        <App.ListeDefinitions elements={items.map(({ icone, libelle, valeur }) => ({ icone, libelle, valeur }))} />
+      </div>
     </App.Carte>
   );
 }
@@ -2108,31 +2135,28 @@ function ListeVide({ icone = Search, titre, texte, action }) {
 
 /* Carte horizontale des listes : visuel, titre et badges, sous-titre, informations, contenu libre, actions à droite.
    Toute la carte ouvre la fiche (onOpen) ; les actions de droite ne la déclenchent pas. */
-function CarteListe({ visuel, titre, badges, sousTitre, meta, children, aside, actions, onOpen, accent = false }) {
+function CarteListe({ visuel, titre, badges, sousTitre, meta, children, aside, actions, onOpen, accent = false, labelOuvrir }) {
+  const droite = (aside || actions || onOpen) ? (
+    <>
+      {aside}
+      {actions}
+      {onOpen && <ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />}
+    </>
+  ) : null;
   return (
-    <article
-      onClick={onOpen}
-      className={`group flex flex-col gap-4 rounded-lg border bg-surface p-5 transition-shadow hover:shadow-carte sm:flex-row sm:items-center ${onOpen ? "cursor-pointer" : ""} ${accent ? "border-marque" : "border-base"}`}
+    <App.LigneListe
+      visuel={visuel}
+      titre={titre}
+      badges={badges}
+      sousTitre={sousTitre}
+      meta={meta}
+      droite={droite}
+      onOuvrir={onOpen}
+      labelOuvrir={labelOuvrir}
+      accent={accent}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        {visuel}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className={`text-base font-semibold text-principal ${onOpen ? "group-hover:text-marque" : ""}`}>{titre}</h3>
-            {badges}
-          </div>
-          {sousTitre && <p className="mt-0.5 text-sm text-secondaire">{sousTitre}</p>}
-          {meta && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{meta}</div>}
-          {children}
-        </div>
-      </div>
-      {(aside || actions) && (
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0" onClick={(e) => e.stopPropagation()}>
-          {aside}
-          {actions}
-        </div>
-      )}
-    </article>
+      {children}
+    </App.LigneListe>
   );
 }
 
@@ -2205,43 +2229,32 @@ function FriseParcours({ etapes }) {
   );
 }
 
-function OfferCard({ offre, onOpen, applied, saved, onToggleSave }) {
+/* Ligne d’offre (décembre 2026) : toute la ligne ouvre l’offre ; signet et statut à droite.
+   actif : offre ouverte dans le volet de droite (vue en deux volets). */
+function OfferCard({ offre, onOpen, applied, saved, onToggleSave, actif = false, compacte = false }) {
   const publiee = publieeIlYa(offre.publieeLe);
   return (
-    <article
-      onClick={() => onOpen(offre)}
-      className="group flex cursor-pointer flex-col gap-4 rounded-lg border border-base bg-surface p-5 transition-shadow hover:shadow-carte sm:flex-row sm:items-center"
-    >
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <LogoEntreprise nom={offre.entreprise} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-principal group-hover:text-marque">{offre.titre}</h3>
-            {offre.sponsorisee && <PremiumChip label="Sponsorisée" />}
-          </div>
-          <p className="mt-0.5 text-sm text-secondaire">{offre.entreprise} · {offre.secteur}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <App.Badge ton="info" taille="moyen">{offre.contrat}</App.Badge>
-            <MetaOffre icone={MapPin}>{offre.localisation}</MetaOffre>
-            {offre.experience && <MetaOffre icone={Briefcase}>{offre.experience}</MetaOffre>}
-            {publiee && <MetaOffre icone={Clock}>{publiee}</MetaOffre>}
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0">
-        {applied && <App.Badge ton="succes" point taille="moyen" className="mr-auto sm:mr-1">Déjà postulé</App.Badge>}
+    <App.LigneListe
+      actif={actif}
+      visuel={<LogoEntreprise nom={offre.entreprise} />}
+      titre={offre.titre}
+      labelOuvrir={`Voir l’offre : ${offre.titre}, ${offre.entreprise}`}
+      onOuvrir={() => onOpen(offre)}
+      badges={offre.sponsorisee && <PremiumChip label="Sponsorisée" />}
+      sousTitre={compacte ? offre.entreprise : `${offre.entreprise} · ${offre.secteur}`}
+      meta={<>
+        <App.Badge ton="info" taille="moyen">{offre.contrat}</App.Badge>
+        <MetaOffre icone={MapPin}>{offre.localisation}</MetaOffre>
+        {!compacte && offre.experience && <MetaOffre icone={Briefcase}>{offre.experience}</MetaOffre>}
+        {publiee && <MetaOffre icone={Clock}>{publiee}</MetaOffre>}
+        {compacte && applied && <App.Badge ton="succes" point taille="moyen">Déjà postulé</App.Badge>}
+      </>}
+      droite={<>
+        {!compacte && applied && <App.Badge ton="succes" point taille="moyen">Déjà postulé</App.Badge>}
         {onToggleSave && <BoutonSauvegarde saved={saved} onToggle={onToggleSave} titre={offre.titre} />}
-        <App.Bouton
-          petit
-          variante={applied ? "neutre" : "principal"}
-          onClick={(e) => { e.stopPropagation(); onOpen(offre); }}
-          aria-label={`Voir l’offre : ${offre.titre}`}
-          className={applied ? "" : "ml-auto sm:ml-0"}
-        >
-          Voir l’offre
-        </App.Bouton>
-      </div>
-    </article>
+        {!compacte && <ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />}
+      </>}
+    />
   );
 }
 
@@ -2273,7 +2286,8 @@ function messagePartageOffre(o) {
   return `Offre vérifiée sur LIGGEEY : ${o.titre} chez ${o.entreprise} (${o.localisation}). Créez votre compte pour postuler.`;
 }
 
-function OffreDetail({ offre, similaires = [], onOpen, onBack, onNavigate, saved, onToggleSave }) {
+/* volet : affichée dans le volet de droite de la vue en deux volets (une seule colonne, sans retour ni offres similaires). */
+function OffreDetail({ offre, similaires = [], onOpen, onBack, onNavigate, saved, onToggleSave, volet = false }) {
   const { existing, restantes, planApi, postuler } = usePostuler(offre);
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const publiee = publieeIlYa(offre.publieeLe);
@@ -2286,6 +2300,92 @@ function OffreDetail({ offre, similaires = [], onOpen, onBack, onNavigate, saved
     { icone: Wallet, libelle: "Salaire", valeur: offre.salaire },
     { icone: Clock, libelle: "Date limite", valeur: offre.dateLimite },
   ].filter((i) => i.valeur);
+
+  const lienPartage = (
+    <a
+      href={lienPartageWhatsApp(messagePartageOffre(offre))}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Partager « ${offre.titre} » sur WhatsApp`}
+      title="Partager sur WhatsApp"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-base text-secondaire transition-colors hover:border-forte hover:text-principal"
+    >
+      <Share2 size={18} strokeWidth={1.75} aria-hidden="true" />
+    </a>
+  );
+  const quota = restantes !== UNLIMITED && !existing && (
+    <p className={`text-sm ${restantes > 0 ? "text-discret" : "text-statut-danger"}`}>
+      {restantes > 0
+        ? `Il vous reste ${restantes} candidature${restantes > 1 ? "s" : ""} ce mois-ci avec la formule ${planApi.plan.nom}.`
+        : `Vous avez utilisé toutes vos candidatures du mois avec la formule ${planApi.plan.nom}.`}
+    </p>
+  );
+
+  if (volet) {
+    return (
+      <article className="divide-y divide-base" aria-labelledby={`offre-${cleOffre(offre)}`}>
+        <header className="space-y-4 p-6">
+          <div className="flex items-start gap-4">
+            <LogoEntreprise nom={offre.entreprise} />
+            <div className="min-w-0">
+              <h2 id={`offre-${cleOffre(offre)}`} className="text-xl font-semibold leading-snug text-principal">{offre.titre}</h2>
+              <p className="mt-0.5 text-[15px] text-secondaire">{offre.entreprise} · {offre.localisation}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Offre vérifiée</App.Badge>
+            <App.Badge ton="info" taille="moyen">{offre.contrat}</App.Badge>
+            {offre.sponsorisee && <PremiumChip label="Sponsorisée" />}
+            {publiee && <span className="text-[13px] text-discret">{publiee}</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {existing ? (
+              <>
+                <StatusBadge status={existing.statut} />
+                {onNavigate && <App.Bouton petit variante="neutre" onClick={() => onNavigate("candidatures")}>Suivre ma candidature</App.Bouton>}
+              </>
+            ) : (
+              <App.Bouton onClick={postuler}>
+                <Send size={16} aria-hidden="true" /> Postuler
+              </App.Bouton>
+            )}
+            <BoutonSauvegarde saved={saved} onToggle={onToggleSave} titre={offre.titre} />
+            {lienPartage}
+          </div>
+          {existing ? <p className="text-sm text-secondaire">Vous avez postulé le {existing.date}. Nous vous informons à chaque étape.</p> : quota}
+        </header>
+
+        <section className="p-6">
+          <h3 className="mb-3 text-sm font-semibold text-principal">Description du poste</h3>
+          <p className="text-[15px] leading-[1.7] text-secondaire">{offre.description}</p>
+        </section>
+
+        {offre.missions?.length > 0 && (
+          <section className="p-6">
+            <h3 className="mb-3 text-sm font-semibold text-principal">Vos missions</h3>
+            <ListeCoches items={offre.missions} />
+          </section>
+        )}
+
+        {offre.competences?.length > 0 && (
+          <section className="p-6">
+            <h3 className="mb-3 text-sm font-semibold text-principal">Compétences recherchées</h3>
+            <Etiquettes items={offre.competences} />
+          </section>
+        )}
+
+        <section className="px-6 py-3">
+          <h3 className="sr-only">Aperçu de l’offre</h3>
+          <App.ListeDefinitions elements={apercu} />
+        </section>
+
+        <p className="flex items-start gap-2 p-6 text-sm text-secondaire">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-marque" aria-hidden="true" />
+          Entreprise et offre vérifiées par l’équipe LIGGEEY. Votre profil est transmis au recruteur quand vous postulez.
+        </p>
+      </article>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -2396,11 +2496,11 @@ function OffreDetail({ offre, similaires = [], onOpen, onBack, onNavigate, saved
       {similaires.length > 0 && (
         <section>
           <h2 className="mb-4 text-lg font-semibold text-principal">Offres similaires</h2>
-          <div className="space-y-4">
+          <App.ListeGroupee>
             {similaires.map((o) => (
               <OfferCard key={cleOffre(o)} offre={o} onOpen={onOpen} applied={candidatures.some((c) => c.poste === o.titre && c.entreprise === o.entreprise)} />
             ))}
-          </div>
+        </App.ListeGroupee>
         </section>
       )}
     </div>
@@ -2457,16 +2557,22 @@ function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
   const filtresActifs = q || secteur !== "tous" || contrat !== "tous" || vue !== "toutes";
   const reinitialiser = () => { setQuery(""); setSecteur("tous"); setContrat("tous"); setVue("toutes"); setPage(1); };
 
-  const selected = ALL_OFFRES.find((o) => cleOffre(o) === selectedKey);
-  const ouvrir = (o) => { setSelectedKey(cleOffre(o)); window.scrollTo(0, 0); };
+  const large = App.useEcranLarge(1280);
+  // Vue en deux volets (≥ 1 280 px) : la première offre de la liste s’ouvre d’office à droite.
+  const selected = ALL_OFFRES.find((o) => cleOffre(o) === selectedKey) || (large ? filtered[0] : null);
+  const ouvrir = (o) => {
+    setSelectedKey(cleOffre(o));
+    if (!large) window.scrollTo(0, 0);
+    else document.getElementById("volet-offre")?.scrollTo?.(0, 0);
+  };
 
-  if (selected) {
+  if (selected && !large) {
     const similaires = ALL_OFFRES
-      .filter((o) => cleOffre(o) !== selectedKey && (o.secteur === selected.secteur || o.contrat === selected.contrat))
+      .filter((o) => cleOffre(o) !== cleOffre(selected) && (o.secteur === selected.secteur || o.contrat === selected.contrat))
       .slice(0, 3);
     return (
       <OffreDetail
-        key={selectedKey}
+        key={cleOffre(selected)}
         offre={selected}
         similaires={similaires}
         onOpen={ouvrir}
@@ -2478,21 +2584,46 @@ function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <p className="text-sm text-secondaire">
-        Toutes les offres sont vérifiées par l’équipe LIGGEEY. Chaque candidature reçoit un statut réel, mis à jour à chaque étape.
-      </p>
+  const nbSauvegardees = sauvegardees.filter((k) => ALL_OFFRES.some((o) => cleOffre(o) === k)).length;
+  const liste = paged.length > 0 ? (
+    <App.ListeGroupee label="Offres d’emploi">
+      {paged.map((o) => (
+        <OfferCard
+          key={cleOffre(o)}
+          offre={o}
+          onOpen={ouvrir}
+          applied={aPostule(o)}
+          saved={estSauvegardee(o)}
+          onToggleSave={() => basculer(o)}
+          actif={large && selected && cleOffre(o) === cleOffre(selected)}
+          compacte={large}
+        />
+      ))}
+    </App.ListeGroupee>
+  ) : (
+    <div className="rounded-lg border border-base bg-surface">
+      <App.EtatVide
+        icone={vue === "sauvegardees" && !q ? Bookmark : Search}
+        titre={vue === "sauvegardees" && !q ? "Aucune offre sauvegardée" : "Aucune offre ne correspond à votre recherche"}
+        texte={vue === "sauvegardees" && !q ? "Touchez l’icône de signet sur une offre pour la retrouver ici." : "Essayez d’autres mots-clés ou retirez un filtre."}
+        action={filtresActifs && <App.Bouton petit variante="neutre" onClick={reinitialiser}>Effacer les filtres</App.Bouton>}
+      />
+    </div>
+  );
 
-      {/* Barre de recherche et filtres */}
-      <BarreFiltres label="Rechercher et filtrer les offres">
+  return (
+    <div className="space-y-5">
+      <App.IntroEcran texte="Toutes les offres sont vérifiées par l’équipe LIGGEEY. Chaque candidature reçoit un statut réel, mis à jour à chaque étape." />
+
+      <section aria-label="Rechercher et filtrer les offres" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <App.ChampRecherche
             variante="carre"
             valeur={query}
             onChange={(v) => { setQuery(v); setPage(1); }}
             placeholder="Poste, entreprise, compétence ou ville…"
             label="Rechercher une offre d’emploi"
-            className="w-full lg:flex-1"
+            className="w-full sm:flex-1 sm:min-w-[260px]"
           />
           <div className="flex flex-wrap items-center gap-2">
             <App.SelecteurPeriode
@@ -2510,41 +2641,58 @@ function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
               options={[{ id: "tous", label: "Tous les contrats" }, ...contrats]}
             />
           </div>
-      </BarreFiltres>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <App.FiltresOnglets
+            label="Afficher"
+            actif={vue}
+            onChange={(v) => { setVue(v); setPage(1); }}
+            options={[
+              { id: "toutes", label: "Toutes", compte: ALL_OFFRES.length },
+              { id: "sauvegardees", label: "Sauvegardées", compte: nbSauvegardees },
+            ]}
+          />
+          <div className="flex items-center gap-3">
+            {filtresActifs && (
+              <button type="button" onClick={reinitialiser} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-secondaire hover:bg-doux hover:text-principal">
+                <X size={14} aria-hidden="true" /> Effacer les filtres
+              </button>
+            )}
+            <CompteResultats n={filtered.length} nom="offre" feminin />
+          </div>
+        </div>
+      </section>
 
-      {/* Résultats */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
-          label="Afficher"
-          actif={vue}
-          onChange={(v) => { setVue(v); setPage(1); }}
-          options={[
-            { id: "toutes", label: `Toutes (${ALL_OFFRES.length})` },
-            { id: "sauvegardees", label: `Sauvegardées (${sauvegardees.filter((k) => ALL_OFFRES.some((o) => cleOffre(o) === k)).length})` },
-          ]}
-        />
-        <CompteResultats n={filtered.length} nom="offre" feminin />
-      </div>
-
-      {paged.length > 0 ? (
-        <div className="space-y-4">
-          {paged.map((o) => (
-            <OfferCard key={cleOffre(o)} offre={o} onOpen={ouvrir} applied={aPostule(o)} saved={estSauvegardee(o)} onToggleSave={() => basculer(o)} />
-          ))}
+      {large ? (
+        <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-5">
+          <div className="min-w-0">
+            {liste}
+            {filtered.length > OFFRES_PAR_PAGE && (
+              <Pagination page={pageCourante} pageSize={OFFRES_PAR_PAGE} totalItems={filtered.length} onPageChange={setPage} />
+            )}
+          </div>
+          {selected ? (
+            <div id="volet-offre" className="sticky top-[88px] max-h-[calc(100vh-112px)] overflow-y-auto rounded-lg border border-base bg-surface" aria-live="polite">
+              <OffreDetail
+                key={cleOffre(selected)}
+                volet
+                offre={selected}
+                onNavigate={onNavigate}
+                saved={estSauvegardee(selected)}
+                onToggleSave={() => basculer(selected)}
+              />
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-base p-10 text-center text-sm text-secondaire">Choisissez une offre pour la lire ici.</div>
+          )}
         </div>
       ) : (
-        <div className="rounded-lg border border-base bg-surface">
-          <App.EtatVide
-            icone={vue === "sauvegardees" && !q ? Bookmark : Search}
-            titre={vue === "sauvegardees" && !q ? "Aucune offre sauvegardée" : "Aucune offre ne correspond à votre recherche"}
-            texte={vue === "sauvegardees" && !q ? "Touchez l’icône de signet sur une offre pour la retrouver ici." : "Essayez d’autres mots-clés ou retirez un filtre."}
-            action={filtresActifs && <App.Bouton petit variante="neutre" onClick={reinitialiser}>Effacer les filtres</App.Bouton>}
-          />
-        </div>
-      )}
-
-      {filtered.length > OFFRES_PAR_PAGE && (
-        <Pagination page={pageCourante} pageSize={OFFRES_PAR_PAGE} totalItems={filtered.length} onPageChange={setPage} />
+        <>
+          {liste}
+          {filtered.length > OFFRES_PAR_PAGE && (
+            <Pagination page={pageCourante} pageSize={OFFRES_PAR_PAGE} totalItems={filtered.length} onPageChange={setPage} />
+          )}
+        </>
       )}
     </div>
   );
@@ -2554,34 +2702,23 @@ function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
 
 const STEP_LABELS = ["Reçue", "Vue", "Entretien", "Réponse"];
 
+/* Avancement d’une candidature (décembre 2026) : 4 segments fins et leurs libellés, l’étape en cours en demi-gras. */
 function CandidatureStepper({ step, negative }) {
-  const lineColor = negative ? COLORS.danger : COLORS.orange;
+  const couleur = negative ? COLORS.danger : COLORS.orange;
+  const courant = Math.min(Math.max(step, 1), STEP_LABELS.length);
   return (
-    <div className="flex items-center mt-4">
-      {STEP_LABELS.map((label, i) => {
-        const n = i + 1;
-        const done = n <= step;
-        return (
-          <React.Fragment key={label}>
-            <div className="flex flex-col items-center">
-              <div
-                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold"
-                style={{
-                  background: done ? lineColor : COLORS.surface,
-                  color: done ? (negative ? COLORS.onDark : COLORS.onOrange) : COLORS.slateLight,
-                  border: done ? "none" : `1px solid ${COLORS.border}`,
-                }}
-              >
-                {n}
-              </div>
-              <span className="text-xs mt-1.5" style={{ color: done ? COLORS.slate : COLORS.slateLight }}>{label}</span>
-            </div>
-            {i < STEP_LABELS.length - 1 && (
-              <div className="flex-1 h-[2px] mx-1 -mt-4" style={{ background: n < step ? lineColor : COLORS.border }} />
-            )}
-          </React.Fragment>
-        );
-      })}
+    <div className="mt-3 max-w-md">
+      <p className="sr-only">Étape {courant} sur {STEP_LABELS.length} : {STEP_LABELS[courant - 1]}{negative ? " (réponse négative)" : ""}</p>
+      <div className="grid grid-cols-4 gap-1" aria-hidden="true">
+        {STEP_LABELS.map((label, i) => (
+          <span key={label} className="h-1 rounded-full" style={{ background: i < step ? couleur : COLORS.border }} />
+        ))}
+      </div>
+      <div className="mt-1.5 grid grid-cols-4 gap-1 text-xs" aria-hidden="true">
+        {STEP_LABELS.map((label, i) => (
+          <span key={label} className={i + 1 === courant ? "font-semibold text-principal" : i < step ? "text-secondaire" : "text-discret"}>{label}</span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -2606,9 +2743,7 @@ function CandidatureCard({ c, onNavigate }) {
         <MetaOffre icone={CalendarDays}>Postulé le {c.date}</MetaOffre>
       </>}
     >
-      <div className="max-w-md">
-        <CandidatureStepper step={c.step} negative={c.negative} />
-      </div>
+      <CandidatureStepper step={c.step} negative={c.negative} />
       {c.negative && (
         <p className="mt-4 rounded-md bg-statut-danger-doux px-4 py-3 text-sm text-statut-danger">
           <span className="font-semibold">Motif communiqué par le recruteur : </span>{c.motif}
@@ -2640,40 +2775,39 @@ function CandidaturesScreen({ onNavigate }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">
-        Suivez l’avancement de vos candidatures : chaque réponse de l’entreprise apparaît ici.
-      </p>
+      <App.IntroEcran
+        texte="Suivez l’avancement de vos candidatures : chaque réponse de l’entreprise apparaît ici."
+        actions={onNavigate && (
+          <App.Bouton petit variante="neutre" onClick={() => onNavigate("offres")}>
+            <Briefcase size={15} aria-hidden="true" /> Voir les offres
+          </App.Bouton>
+        )}
+      />
 
-      <BarreFiltres label="Rechercher dans mes candidatures">
+      <section aria-label="Rechercher et filtrer mes candidatures" className="flex flex-col gap-3">
         <App.ChampRecherche
           variante="carre"
           valeur={query}
           onChange={(v) => { setQuery(v); pagination.setPage(1); }}
           placeholder="Poste, entreprise ou ville…"
           label="Rechercher une candidature"
-          className="w-full lg:flex-1"
+          className="w-full"
         />
-        {onNavigate && (
-          <App.Bouton petit variante="doux" onClick={() => onNavigate("offres")}>
-            <Briefcase size={15} aria-hidden="true" /> Voir les offres
-          </App.Bouton>
-        )}
-      </BarreFiltres>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
-          label="Afficher"
-          actif={groupe}
-          onChange={(v) => { setGroupe(v); pagination.setPage(1); }}
-          options={GROUPES_CANDIDATURE.map((g) => ({ id: g.id, label: `${g.label} (${candidatures.filter(g.test).length})` }))}
-        />
-        <CompteResultats n={filtered.length} nom="candidature" feminin />
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentsListe
+            label="Afficher"
+            actif={groupe}
+            onChange={(v) => { setGroupe(v); pagination.setPage(1); }}
+            options={GROUPES_CANDIDATURE.map((g) => ({ id: g.id, label: `${g.label} (${candidatures.filter(g.test).length})` }))}
+          />
+          <CompteResultats n={filtered.length} nom="candidature" feminin />
+        </div>
+      </section>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((c) => <CandidatureCard key={c.id || c.poste} c={c} onNavigate={onNavigate} />)}
-        </div>
+        </App.ListeGroupee>
       ) : candidatures.length === 0 ? (
         <ListeVide
           icone={ClipboardList}
@@ -2766,44 +2900,30 @@ function VisuelFormation({ taille = "md" }) {
 function FormationCard({ f, onOpen, premium, locked, inscrit = false, progression = 0 }) {
   const terminee = inscrit && progression >= 100;
   return (
-    <article
-      onClick={() => onOpen(f)}
-      className="group flex cursor-pointer flex-col gap-4 rounded-lg border border-base bg-surface p-5 transition-shadow hover:shadow-carte sm:flex-row sm:items-center"
+    <App.LigneListe
+      visuel={<VisuelFormation />}
+      titre={f.nom}
+      labelOuvrir={`${inscrit ? (terminee ? "Voir" : "Continuer") : "Voir"} la formation : ${f.nom}`}
+      onOuvrir={() => onOpen(f)}
+      badges={premium && <PremiumChip locked={locked} />}
+      sousTitre={f.tagline}
+      meta={<>
+        <MetaOffre icone={Layers}>{f.modules} modules</MetaOffre>
+        <MetaOffre icone={Clock}>{f.heures} h</MetaOffre>
+        <MetaOffre icone={CalendarDays}>{dureeFromHeures(f.heures)}</MetaOffre>
+      </>}
+      droite={<>
+        {inscrit && <App.Badge ton={terminee ? "succes" : "marque"} point taille="moyen">{terminee ? "Terminée" : "Inscrit"}</App.Badge>}
+        <ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
+      </>}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <VisuelFormation />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-principal group-hover:text-marque">{f.nom}</h3>
-            {premium && <PremiumChip locked={locked} />}
-          </div>
-          {f.tagline && <p className="mt-0.5 text-sm text-secondaire">{f.tagline}</p>}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <MetaOffre icone={Layers}>{f.modules} modules</MetaOffre>
-            <MetaOffre icone={Clock}>{f.heures} h</MetaOffre>
-            <MetaOffre icone={CalendarDays}>{dureeFromHeures(f.heures)}</MetaOffre>
-          </div>
-          {inscrit && (
-            <div className="mt-3 flex max-w-sm items-center gap-3">
-              <App.BarreProgression valeur={progression} ton={terminee ? "succes" : "marque"} label={`Progression : ${progression} %`} />
-              <span className="shrink-0 text-xs font-semibold text-secondaire">{progression} %</span>
-            </div>
-          )}
+      {inscrit && (
+        <div className="mt-3 flex max-w-sm items-center gap-3">
+          <App.BarreProgression valeur={progression} ton={terminee ? "succes" : "marque"} label={`Progression : ${progression} %`} />
+          <span className="shrink-0 text-xs font-semibold tabular-nums text-secondaire">{progression} %</span>
         </div>
-      </div>
-      <div className="flex items-center gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0">
-        {inscrit && <App.Badge ton={terminee ? "succes" : "marque"} point taille="moyen" className="mr-auto sm:mr-1">{terminee ? "Terminée" : "Inscrit"}</App.Badge>}
-        <App.Bouton
-          petit
-          variante={inscrit ? "neutre" : "principal"}
-          onClick={(e) => { e.stopPropagation(); onOpen(f); }}
-          aria-label={`${inscrit ? "Continuer" : "Voir"} la formation : ${f.nom}`}
-          className={inscrit ? "" : "ml-auto sm:ml-0"}
-        >
-          {inscrit ? (terminee ? "Voir" : "Continuer") : "Voir la formation"}
-        </App.Bouton>
-      </div>
-    </article>
+      )}
+    </App.LigneListe>
   );
 }
 
@@ -2926,9 +3046,9 @@ function FormationDetail({ formation, enrolled, progressCount, onToggleEnroll, o
       {similaires.length > 0 && (
         <section>
           <h2 className="mb-4 text-lg font-semibold text-principal">Autres formations</h2>
-          <div className="space-y-4">
+          <App.ListeGroupee>
             {similaires.map((f) => <FormationCard key={f.id} f={f} onOpen={onOpen} {...carteProps(f)} />)}
-          </div>
+        </App.ListeGroupee>
         </section>
       )}
     </div>
@@ -3113,7 +3233,7 @@ function FormationsScreen({ initialTab, dataset, userName }) {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Afficher"
           actif={tab}
           onChange={(v) => { setTab(v); setPage(1); }}
@@ -3126,9 +3246,9 @@ function FormationsScreen({ initialTab, dataset, userName }) {
       </div>
 
       {paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {paged.map((f) => <FormationCard key={f.id} f={f} onOpen={ouvrir} {...carteProps(f)} />)}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <div className="rounded-lg border border-base bg-surface">
           <App.EtatVide
@@ -3162,42 +3282,28 @@ function MentorCard({ m, onOpen }) {
   const profil = mentorProfile(m);
   const themes = m.competences || profil.themes;
   return (
-    <article
-      onClick={() => onOpen(m)}
-      className="group flex cursor-pointer flex-col gap-4 rounded-lg border border-base bg-surface p-5 transition-shadow hover:shadow-carte sm:flex-row sm:items-center"
+    <App.LigneListe
+      accent={!!m.historique}
+      visuel={<SafeImg src={m.photo} alt={m.nom} className="h-12 w-12 shrink-0 rounded-full object-cover" />}
+      titre={m.nom}
+      labelOuvrir={`Voir le profil de ${m.nom}`}
+      onOuvrir={() => onOpen(m)}
+      badges={m.historique && <App.Badge ton="succes" point taille="moyen">Votre mentor</App.Badge>}
+      sousTitre={`${m.role} · ${m.exp} ans d’expérience`}
+      meta={<>
+        {!m.reel && <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>}
+        {(!m.reel || profil.stats.mentores > 0) && <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>}
+        {profil.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>}
+        {m.reel && <MetaOffre icone={Video}>{profil.formats.join(", ")}</MetaOffre>}
+      </>}
+      droite={<ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <SafeImg src={m.photo} alt={m.nom} className="h-14 w-14 shrink-0 rounded-full object-cover" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-principal group-hover:text-marque">{m.nom}</h3>
-            {m.historique && <App.Badge ton="succes" point taille="moyen">Votre mentor</App.Badge>}
-          </div>
-          <p className="mt-0.5 text-sm text-secondaire">{m.role} · {m.exp} ans d’expérience</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {!m.reel && <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>}
-            {(!m.reel || profil.stats.mentores > 0) && <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>}
-            {profil.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>}
-            {m.reel && <MetaOffre icone={Video}>{profil.formats.join(", ")}</MetaOffre>}
-          </div>
-          {themes.length > 0 && (
-            <div className="mt-3">
-              <Etiquettes items={themes} max={3} />
-            </div>
-          )}
+      {themes.length > 0 && (
+        <div className="mt-3">
+          <Etiquettes items={themes} max={3} />
         </div>
-      </div>
-      <div className="flex items-center justify-end gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0">
-        <App.Bouton
-          petit
-          variante={m.historique ? "neutre" : "principal"}
-          onClick={(e) => { e.stopPropagation(); onOpen(m); }}
-          aria-label={`Voir le profil de ${m.nom}`}
-        >
-          Voir le profil
-        </App.Bouton>
-      </div>
-    </article>
+      )}
+    </App.LigneListe>
   );
 }
 
@@ -3393,9 +3499,9 @@ function MentorsScreen({ initialMentorId, dataset }) {
       </div>
 
       {paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {paged.map((m) => <MentorCard key={m.id} m={m} onOpen={ouvrir} />)}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <div className="rounded-lg border border-base bg-surface">
           <App.EtatVide
@@ -3441,11 +3547,7 @@ function CarteCompletion({ completion, onAction }) {
 }
 
 function ChiffresProfil({ items }) {
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {items.map((s) => <StatCard key={s.label} icon={s.icone} value={s.valeur} label={s.label} detail={s.detail} tone={s.ton} onClick={s.onClick} />)}
-    </div>
-  );
+  return <App.BandeauChiffres label="Chiffres du profil" elements={items.map((s) => ({ libelle: s.label, valeur: s.valeur, detail: s.detail, onClick: s.onClick }))} />;
 }
 
 /* ---------- Chercheur d’emploi ---------- */
@@ -3984,7 +4086,6 @@ function ServiceCard({ s, onOpen, onEdit, onArchive }) {
       actions={<>
         {onEdit && <App.BoutonIcone icone={Pencil} label={`Modifier ${s.nom}`} onClick={() => onEdit(s)} />}
         {onArchive && <App.BoutonIcone icone={Archive} label={`Archiver ${s.nom}`} onClick={() => onArchive(s)} />}
-        <App.Bouton petit variante="neutre" onClick={() => onOpen(s)}>Voir le service</App.Bouton>
       </>}
     />
   );
@@ -4326,7 +4427,7 @@ function ServicesScreen({ creer = false }) {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Disponibilité"
           actif={dispo}
           onChange={(v) => { setDispo(v); pagination.setPage(1); }}
@@ -4336,7 +4437,7 @@ function ServicesScreen({ creer = false }) {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((s) => (
             <ServiceCard
               key={s.id}
@@ -4346,7 +4447,7 @@ function ServicesScreen({ creer = false }) {
               onArchive={(ss) => setToDelete(ss)}
             />
           ))}
-        </div>
+        </App.ListeGroupee>
       ) : services.length === 0 ? (
         <ListeVide icone={Wrench} titre="Aucun service pour le moment" texte="Ajoutez votre premier service pour recevoir des demandes de clients." action={<App.Bouton petit onClick={openCreate}>Ajouter un service</App.Bouton>} />
       ) : (
@@ -4392,9 +4493,7 @@ function MissionCard({ m, onOpen, onAccept, onRefuse }) {
           <App.Bouton petit variante="neutre" onClick={() => onRefuse(m.id)}>Refuser</App.Bouton>
           <App.Bouton petit onClick={() => onAccept(m.id)}>Accepter</App.Bouton>
         </>
-      ) : (
-        <App.Bouton petit variante="neutre" onClick={() => onOpen(m)}>Voir la mission</App.Bouton>
-      )}
+      ) : null}
     />
   );
 }
@@ -4566,7 +4665,7 @@ function MissionsScreen() {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Statut"
           actif={tab}
           onChange={(v) => { setTab(v); pagination.setPage(1); }}
@@ -4576,7 +4675,7 @@ function MissionsScreen() {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((m) => (
             <MissionCard
               key={m.id}
@@ -4586,7 +4685,7 @@ function MissionsScreen() {
               onRefuse={(id) => setStatut(id, "Refusée")}
             />
           ))}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <ListeVide
           icone={ClipboardList}
@@ -5029,11 +5128,11 @@ function OffreEntrepriseCard({ o, onOpen }) {
         {o.dateLimite && <MetaOffre icone={Clock}>Jusqu’au {o.dateLimite}</MetaOffre>}
       </>}
       aside={
-        <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded bg-marque-doux px-3 text-sm font-semibold text-marque-fort">
-          <UsersRound size={15} aria-hidden="true" /> {o.nbCandidatures} candidature{o.nbCandidatures > 1 ? "s" : ""}
+        <span className="inline-flex items-center gap-1.5 text-sm text-secondaire">
+          <UsersRound size={15} className="text-discret" aria-hidden="true" />
+          <span className="font-semibold tabular-nums text-principal">{o.nbCandidatures}</span> candidature{o.nbCandidatures > 1 ? "s" : ""}
         </span>
       }
-      actions={<App.Bouton petit variante="neutre" onClick={() => onOpen(o)}>Gérer</App.Bouton>}
     />
   );
 }
@@ -5373,7 +5472,7 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Statut"
           actif={statutFilter}
           onChange={(v) => { setStatutFilter(v); pagination.setPage(1); }}
@@ -5383,9 +5482,9 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((o) => <OffreEntrepriseCard key={o.id} o={o} onOpen={(oo) => { setSelectedId(oo.id); window.scrollTo(0, 0); }} />)}
-        </div>
+        </App.ListeGroupee>
       ) : offres.length === 0 ? (
         <ListeVide icone={Briefcase} titre="Aucune offre publiée" texte="Publiez votre première offre : l’équipe LIGGEEY la vérifie avant sa mise en ligne." action={<App.Bouton petit onClick={openCreate}>Nouvelle offre</App.Bouton>} />
       ) : (
@@ -5421,7 +5520,6 @@ function CandidatureEntrepriseRow({ c, onOpen }) {
         <MetaOffre icone={MapPin}>{c.localisation}</MetaOffre>
         <MetaOffre icone={CalendarDays}>Reçue le {c.date}</MetaOffre>
       </>}
-      actions={<App.Bouton petit variante="neutre" onClick={() => onOpen(c)}>Voir la candidature</App.Bouton>}
     />
   );
 }
@@ -5583,7 +5681,7 @@ function CandidaturesEntrepriseScreen() {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Statut"
           actif={statutFilter}
           onChange={(v) => { setStatutFilter(v); pagination.setPage(1); }}
@@ -5642,7 +5740,6 @@ function PrestataireSearchCard({ p, onOpen }) {
         <MetaOffre icone={Star}>{noteFr(p.note)}/5</MetaOffre>
         <MetaOffre icone={MapPin}>{p.localisation}</MetaOffre>
       </>}
-      actions={<App.Bouton petit variante="neutre" onClick={() => onOpen(p)}>Voir le profil</App.Bouton>}
     >
       <div className="mt-3">
         <Etiquettes items={p.competences} max={3} />
@@ -5674,7 +5771,7 @@ function PropositionMissionModal({ prestataire, onEnvoyer, onClose }) {
     </Champ>
   );
   return (
-    <ModalFrame onClose={onClose} labelledBy="proposition-mission-titre">
+    <ModalFrame onClose={onClose} labelledBy="proposition-mission-titre" panneau>
       <form onSubmit={f.soumettre(envoyer)} noValidate className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -5886,7 +5983,7 @@ function PrestatairesSearchScreen() {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Disponibilité"
           actif={dispo}
           onChange={(v) => { setDispo(v); pagination.setPage(1); }}
@@ -5896,9 +5993,9 @@ function PrestatairesSearchScreen() {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((p) => <PrestataireSearchCard key={p.id} p={p} onOpen={(pp) => { setSelectedId(pp.id); window.scrollTo(0, 0); }} />)}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <ListeVide
           titre="Aucun prestataire ne correspond"
@@ -6351,45 +6448,73 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
     ...columns.map((c) => ({ cle: c.key, titre: c.label, rendu: c.render ? c.render : (row) => <span className="text-principal">{row[c.key]}</span> })),
     {
       cle: "__actions",
-      titre: "Actions",
+      titre: <span className="sr-only">Détail</span>,
       alignement: "droite",
+      largeur: 56,
       rendu: (row) => (
-        <App.BoutonIcone icone={Eye} label={`Voir le détail`} variante="fantome" taille="sm" onClick={(e) => { e.stopPropagation(); setSelectedId(row.id); }} />
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setSelectedId(row.id); }}
+          aria-label="Voir le détail"
+          title="Voir le détail"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-discret transition-colors hover:bg-doux hover:text-principal group-hover:text-principal"
+        >
+          <ChevronRight size={17} aria-hidden="true" />
+        </button>
       ),
     },
   ];
+  const nbFiltres = filters.filter((f) => filterValues[f.key] !== "all").length + (query.trim() ? 1 : 0);
 
+  /* Mise en page (décembre 2026) : la phrase d’intro et l’export en haut, puis un seul bloc avec la barre
+     d’outils (recherche, filtres, nombre de résultats), le tableau et la pagination. Le titre n’est plus répété :
+     la coquille l’affiche déjà. */
   return (
-    <div>
-      {subtitle && <p className="mb-6 text-sm text-secondaire">{subtitle}</p>}
+    <div className="space-y-5">
+      <App.IntroEcran texte={subtitle} actions={<ExportAdmin titre={title} colonnes={colonnesExport} lignes={filtered} filtres={filtresActifs} />} />
 
-      <App.Carte titre={title} sousTitre={chargement ? "Chargement…" : `${filtered.length} ${filtered.length > 1 ? "éléments" : "élément"}`} flush>
-        <div className="flex flex-wrap items-center gap-3 px-6 pb-4 pt-2">
+      <section aria-label={title} className="overflow-hidden rounded-lg border border-base bg-surface">
+        <div className="flex flex-col gap-3 border-b border-base px-5 py-3 lg:flex-row lg:items-center">
           <App.ChampRecherche
             variante="carre"
             valeur={query}
             onChange={(v) => { setQuery(v); setPage(1); }}
             placeholder="Rechercher…"
             label={`Rechercher dans ${title.toLowerCase()}`}
-            className="w-full max-w-xs"
+            className="w-full lg:max-w-xs"
           />
-          {filters.map((f) => (
-            <App.SelecteurPeriode
-              key={f.key}
-              icone={null}
-              label={f.label}
-              valeur={filterValues[f.key]}
-              onChange={(v) => { setFilterValues((fv) => ({ ...fv, [f.key]: v })); setPage(1); }}
-              options={[{ id: "all", label: f.label }, ...(typeof f.options === "function" ? f.options(data) : f.options).map((o) => ({ id: o, label: o }))]}
-            />
-          ))}
-          <ExportAdmin titre={title} colonnes={colonnesExport} lignes={filtered} filtres={filtresActifs} className="ml-auto" />
+          <div className="flex flex-wrap items-center gap-2">
+            {filters.map((f) => (
+              <App.SelecteurPeriode
+                key={f.key}
+                icone={null}
+                label={f.label}
+                valeur={filterValues[f.key]}
+                onChange={(v) => { setFilterValues((fv) => ({ ...fv, [f.key]: v })); setPage(1); }}
+                options={[{ id: "all", label: f.label }, ...(typeof f.options === "function" ? f.options(data) : f.options).map((o) => ({ id: o, label: o }))]}
+              />
+            ))}
+            {nbFiltres > 0 && (
+              <button
+                type="button"
+                onClick={() => { setQuery(""); setFilterValues(Object.fromEntries(filters.map((f) => [f.key, "all"]))); setPage(1); }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-secondaire hover:bg-doux hover:text-principal"
+              >
+                <X size={14} aria-hidden="true" /> Effacer
+              </button>
+            )}
+          </div>
+          <p className="text-sm text-secondaire lg:ml-auto" aria-live="polite">
+            {chargement ? "Chargement…" : <><span className="font-semibold tabular-nums text-principal">{filtered.length}</span> {filtered.length > 1 ? "résultats" : "résultat"}</>}
+          </p>
         </div>
-        <App.Tableau colonnes={colonnes} lignes={paged} onLigne={(row) => setSelectedId(row.id)} vide={chargement ? "Chargement…" : erreurChargement || (data.length === 0 ? "Aucun compte pour le moment." : "Aucun résultat pour cette recherche.")} legende={title} className="px-6" />
-        <div className="px-6 py-4">
-          <App.PaginationApp page={page} total={filtered.length} parPage={ADMIN_PAGE_SIZE} onChange={setPage} />
-        </div>
-      </App.Carte>
+        <App.Tableau variante="liste" colonnes={colonnes} lignes={paged} onLigne={(row) => setSelectedId(row.id)} vide={chargement ? "Chargement…" : erreurChargement || (data.length === 0 ? "Aucun compte pour le moment." : "Aucun résultat pour cette recherche.")} legende={title} />
+        {filtered.length > ADMIN_PAGE_SIZE && (
+          <div className="border-t border-base px-5 py-3">
+            <App.PaginationApp page={page} total={filtered.length} parPage={ADMIN_PAGE_SIZE} onChange={setPage} />
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -7873,7 +7998,7 @@ function VerificationCVScreen() {
       </BarreFiltres>
 
       <div className="my-4 flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Filtrer les documents"
           options={["Tous", "En attente", "Validés", "Rejetés"].map((t) => ({ id: t, label: `${t} (${counts[t]})` }))}
           actif={tab}
@@ -8300,7 +8425,7 @@ function EventForm({ defaultDate, onSave, onCancel }) {
   const changerDebut = (e) => { const val = e.target.value; f.setV((s) => ({ ...s, debut: val, ...(s.fin < val ? { fin: val } : {}) })); };
 
   return (
-    <ModalFrame onClose={onCancel} labelledBy="event-form-title">
+    <ModalFrame onClose={onCancel} labelledBy="event-form-title" panneau>
       <form onSubmit={f.soumettre((val) => onSave({ ...val, titre: val.titre.trim(), id: `e${Date.now()}` }))} noValidate className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -9109,7 +9234,20 @@ function UsageMeter({ label, used, limit }) {
   );
 }
 
-function ModalFrame({ onClose, children, labelledBy, maxWidth = "max-w-md" }) {
+/* panneau : les formulaires (modifier le profil, proposer une mission, ajouter un évènement, session du catalogue)
+   s’ouvrent dans un panneau latéral (décembre 2026) ; les confirmations et le paiement restent au centre. */
+function ModalFrame({ onClose, children, labelledBy, maxWidth = "max-w-md", panneau = false }) {
+  if (panneau) {
+    return (
+      <App.PanneauLateral onFermer={onClose} sansEnTete sansFermer labelledBy={labelledBy} largeur={maxWidth === "max-w-2xl" ? "lg" : "md"}>
+        {children}
+      </App.PanneauLateral>
+    );
+  }
+  return <ModaleCentree onClose={onClose} labelledBy={labelledBy} maxWidth={maxWidth}>{children}</ModaleCentree>;
+}
+
+function ModaleCentree({ onClose, children, labelledBy, maxWidth }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -9550,14 +9688,14 @@ function AbonnementsAdminScreen() {
     <div>
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Suivez les revenus, gérez les abonnés et ajustez les formules de chaque espace.</p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <GrilleChiffres className="mb-6">
         <StatCard icon={CreditCard} value={fcfa(mrr)} label="Revenu mensuel récurrent" />
         <StatCard icon={Crown} value={actifs.length} label="Abonnés payants actifs" />
         {demo
           ? <StatCard icon={TrendingUp} value="6,8 %" label="Passage Essentiel → Premium" />
           : <StatCard icon={Receipt} value={payesCeMois} label="Paiements reçus ce mois-ci" />}
         <StatCard icon={AlertCircle} value={echecs} label="Paiements échoués" />
-      </div>
+      </GrilleChiffres>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.6fr,1fr] gap-4 mb-8">
         <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
@@ -10747,12 +10885,12 @@ function SuiviRecruesScreen({ recrues, setRecrues, onSignal, actions = null }) {
   return (
     <div>
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Accompagnez vos nouvelles recrues jusqu’à la fin de leur période d’essai et au-delà.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <GrilleChiffres className="mb-6">
         <StatCard icon={Users2} value={recrues.length} label="Recrues suivies" />
         <StatCard icon={UserCheck} value={recrues.filter((r) => r.statut === "Confirmé").length} label="Embauches confirmées" />
         <StatCard icon={AlertCircle} value={recrues.filter((r) => r.statut === "À risque").length} label="Recrues à risque" />
         <StatCard icon={ClipboardCheck} value={aEvaluer} label="Évaluations à faire" />
-      </div>
+      </GrilleChiffres>
       <div className="flex flex-col gap-3">
         {recrues.length === 0 && (
           <App.Carte>
@@ -10796,14 +10934,14 @@ function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues, 
   return (
     <div>
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Suivez les personnes placées via LIGGEEY et traitez les signalements des recrues et des employeurs.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <GrilleChiffres className="mb-6">
         <StatCard icon={HeartHandshake} value={placements.length} label="Placements suivis" />
         {modeDemo
           ? <StatCard icon={TrendingUp} value="87 %" label="Toujours en poste à 3 mois" />
           : <StatCard icon={UserCheck} value={placements.filter((p) => p.statut === "Confirmé").length} label="Embauches confirmées" />}
         <StatCard icon={AlertCircle} value={placements.filter((p) => p.statut === "À risque").length} label="Placements à risque" />
         <StatCard icon={Flag} value={ouverts.length} label="Signalements ouverts" />
-      </div>
+      </GrilleChiffres>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold" style={{ color: COLORS.slate }}>Signalements</h2>
@@ -11371,7 +11509,7 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
           ]}
         />
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+      <GrilleChiffres className="mb-6">
         <StatCard icon={FileCheck2} value={demandes.length} label="Justificatifs à vérifier" />
         {modeDemo ? <>
           <StatCard icon={BadgeCheck} value="38 %" label="Prestataires régularisés" />
@@ -11380,7 +11518,7 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
           <StatCard icon={BadgeCheck} value={traitees.filter((o) => o.statut === "Validé").length} label="Justificatifs validés" />
           <StatCard icon={AlertCircle} value={traitees.filter((o) => o.statut === "Refusé").length} label="Justificatifs refusés" />
         </>}
-      </div>
+      </GrilleChiffres>
 
       <div className="flex flex-col gap-3 mb-6">
         {demandes.length === 0 && <div className="rounded-lg border bg-surface p-6 text-sm" style={{ borderColor: COLORS.border, color: COLORS.slateLight }}>Aucun justificatif en attente. Les nouveaux envois apparaîtront ici.</div>}
@@ -11452,7 +11590,7 @@ function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
     onClose();
   }
   return (
-    <ModalFrame onClose={onClose} labelledBy="edit-profil-title">
+    <ModalFrame onClose={onClose} labelledBy="edit-profil-title" panneau>
       <form onSubmit={f.soumettre(save)} noValidate className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -11871,7 +12009,7 @@ function CapAteliersScreen() {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Afficher"
           actif={vue}
           onChange={(v) => { setVue(v); pagination.setPage(1); }}
@@ -11884,7 +12022,7 @@ function CapAteliersScreen() {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((a) => {
             const inscrit = inscrits.includes(a.id);
             return (
@@ -11909,7 +12047,7 @@ function CapAteliersScreen() {
               </CarteListe>
             );
           })}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <ListeVide
           icone={GraduationCap}
@@ -12496,7 +12634,7 @@ function MentoresScreen({ initialId }) {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Type de parcours"
           actif={filtre}
           onChange={(v) => { setFiltre(v); pagination.setPage(1); }}
@@ -12506,7 +12644,7 @@ function MentoresScreen({ initialId }) {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((m) => (
             <CarteListe
               key={m.id}
@@ -12523,10 +12661,9 @@ function MentoresScreen({ initialId }) {
                 {m.chercheur && <MetaOffre icone={ClipboardList}>{m.chercheur.candidatures.length} candidature{m.chercheur.candidatures.length > 1 ? "s" : ""}</MetaOffre>}
                 {!m.mineur && (m.jeune || m.chercheur)?.ville && <MetaOffre icone={MapPin}>{(m.jeune || m.chercheur).ville}</MetaOffre>}
               </>}
-              actions={<App.Bouton petit variante="neutre" onClick={() => setSelectedId(m.id)}>Voir le suivi</App.Bouton>}
             />
           ))}
-        </div>
+        </App.ListeGroupee>
       ) : (
         mentores.length === 0
           ? <ListeVide icone={Users2} titre="Aucun mentoré pour l’instant" texte="L’équipe LIGGEEY vous attribue vos premiers mentorés une fois votre profil validé. Vous serez prévenu(e) dans vos messages." />
@@ -12568,7 +12705,7 @@ function SeancesMentorScreen() {
       <MiseEnPageFiche
         principal={<>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <App.Segments
+            <SegmentsListe
               label="Séances"
               actif={onglet}
               onChange={(v) => { setOnglet(v); pagination.setPage(1); }}
@@ -12578,7 +12715,7 @@ function SeancesMentorScreen() {
           </div>
 
           {pagination.paged.length > 0 ? (
-            <div className="space-y-4">
+            <App.ListeGroupee>
               {pagination.paged.map((s) => {
                 const m = mentores.find((x) => x.id === s.mentoreId);
                 return (
@@ -12605,7 +12742,7 @@ function SeancesMentorScreen() {
                   </CarteListe>
                 );
               })}
-            </div>
+            </App.ListeGroupee>
           ) : (
             <ListeVide
               icone={CalendarDays}
@@ -12937,15 +13074,15 @@ function CapMetierAdminScreen() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-secondaire">Les jeunes sans métier accompagnés par LIGGEEY, dès 15 ans. Attribuez un mentor à chacun, après l’accord du parent ou tuteur pour les mineurs.</p>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <GrilleChiffres className="">
         <StatCard icon={Compass} value={jeunes.length} label="Jeunes suivis" detail="Parcours Cap Métier" onClick={() => setFiltre("tous")} />
         <StatCard icon={ShieldCheck} value={compte("mineurs")} label="Mineurs" detail="15 à 17 ans" tone="info" onClick={() => setFiltre("mineurs")} />
         <StatCard icon={UsersRound} value={compte("attribuer")} label="Mentor à attribuer" detail="Demandes en attente" tone="alerte" onClick={() => setFiltre("attribuer")} />
         <StatCard icon={Phone} value={compte("accord")} label="Accords parentaux" detail="En attente de réponse" tone="danger" onClick={() => setFiltre("accord")} />
-      </div>
+      </GrilleChiffres>
       <App.Carte flush>
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <App.Segments
+          <SegmentsListe
             label="Filtrer les jeunes"
             actif={filtre}
             onChange={setFiltre}
@@ -13066,7 +13203,7 @@ function FormulaireSession({ initial = null, dateParDefaut = "", onEnregistre, o
   });
 
   return (
-    <ModalFrame onClose={onFermer} labelledBy="session-titre" maxWidth="max-w-2xl">
+    <ModalFrame onClose={onFermer} labelledBy="session-titre" panneau maxWidth="max-w-2xl">
       <form onSubmit={envoyer(initial ? null : "Publiée")} noValidate className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -13369,7 +13506,7 @@ function CatalogueAdminScreen() {
             <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder="Titre, thème, lieu…" label="Rechercher une session" className="w-full lg:flex-1" />
           </BarreFiltres>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <App.Segments
+            <SegmentsListe
               label="Filtrer les sessions"
               actif={filtre}
               onChange={setFiltre}
@@ -13520,7 +13657,7 @@ function CatalogueScreen({ type = "formation" }) {
             <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder={atelier ? "Métier, thème…" : "Titre, thème, intervenant…"} label={atelier ? "Rechercher un atelier" : "Rechercher une formation"} className="w-full lg:flex-1" />
           </BarreFiltres>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <App.Segments
+            <SegmentsListe
               label="Choisir la liste"
               actif={vue}
               onChange={setVue}
