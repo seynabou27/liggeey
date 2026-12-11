@@ -8,7 +8,7 @@ import { X } from 'lucide-react';
    Briques communes à tous les écrans autres que le tableau de bord, pour une structure plus calme :
    - IntroEcran : une phrase qui dit à quoi sert l’écran, et l’action principale à droite ;
    - BarreOutils : filtres, recherche et actions sur une seule ligne, sans cadre ;
-   - FiltresOnglets : filtres d’une liste en onglets soulignés, avec leur compte ;
+   - FiltresOnglets : filtres d’une liste en onglets compacts, avec leur compte (l’onglet actif est plein) ;
    - ListeGroupee : les éléments d’une liste en lignes séparées par un filet, dans un seul bloc ;
    - PanneauLateral : détail ou formulaire qui glisse depuis la droite (en bas sur mobile), sans quitter la liste ;
    - ListeDefinitions : « intitulé · valeur » en lignes (aperçu d’une offre, informations d’un profil) ;
@@ -41,7 +41,7 @@ export function BarreOutils({ gauche, droite, label = 'Filtres', className = '' 
 }
 
 /**
- * Filtres d’une liste en onglets soulignés. options : [{ id, label, compte? }].
+ * Filtres d’une liste en onglets compacts, l’actif plein. options : [{ id, label, compte? }].
  * Ce sont des boutons à bascule (aria-pressed) : ils filtrent la liste, ils ne changent pas de page.
  */
 export function FiltresOnglets({ options, actif, onChange, label = 'Afficher' }) {
@@ -106,7 +106,7 @@ export function ListeDefinitions({ elements, colonnes = 1 }) {
 /** Section de réglage : titre et explication à gauche (1/3), contenu à droite (2/3) ; empilés sur mobile. */
 export function SectionReglage({ titre, description, actions, children, id }) {
   return (
-    <section id={id} className="grid grid-cols-1 gap-4 border-b border-base py-8 first:pt-2 last:border-b-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
+    <section id={id} className="grid grid-cols-1 gap-4 border-b border-base py-7 last:border-b-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
       <div className="min-w-0">
         <h2 className="text-base font-semibold text-principal">{titre}</h2>
         {description && <p className="mt-1 text-sm leading-relaxed text-secondaire">{description}</p>}
@@ -221,7 +221,7 @@ function BoutonFermer({ onClick }) {
 /** Ligne d’une liste groupée : visuel, titre, sous-titre, informations, et contenu à droite. Cliquable si onOuvrir. */
 export function LigneListe({ visuel, titre, badges, sousTitre, meta, droite, onOuvrir, actif = false, accent = false, children, labelOuvrir }) {
   return (
-    <div className={`group relative flex gap-4 px-4 py-4 transition-colors sm:px-5 ${onOuvrir ? 'hover:bg-doux/70' : ''} ${actif ? 'bg-marque-doux/60' : ''}`}>
+    <div className={`group relative flex gap-4 px-4 py-4 transition-colors sm:px-5 ${onOuvrir ? 'hover:bg-doux/70' : ''} ${actif ? 'bg-doux' : ''}`}>
       {(actif || accent) && <span className="absolute inset-y-0 left-0 w-[3px] bg-marque" aria-hidden="true" />}
       {visuel}
       <div className="min-w-0 flex-1">

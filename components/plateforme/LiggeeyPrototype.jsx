@@ -3209,9 +3209,7 @@ function FormationsScreen({ initialTab, dataset, userName }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">
-        Développez vos compétences avec des formations pensées pour le marché sénégalais. Chaque formation terminée vous donne un certificat LIGGEEY.
-      </p>
+      <App.IntroEcran texte="Développez vos compétences avec des formations pensées pour le marché sénégalais. Chaque formation terminée vous donne un certificat LIGGEEY." />
       {estPrestataire && <NoteDomaine metier={metier} domaine={domaine} texte="Formations choisies" />}
 
       <BarreFiltres label="Rechercher et filtrer les formations">
@@ -4651,7 +4649,7 @@ function MissionsScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Suivez les demandes de prestations reçues de vos clients.</p>
+      <App.IntroEcran texte="Suivez les demandes de prestations reçues de vos clients." />
 
       <BarreFiltres label="Rechercher dans mes missions">
         <App.ChampRecherche
@@ -5660,7 +5658,7 @@ function CandidaturesEntrepriseScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Visualisez et gérez toutes les candidatures reçues pour vos offres d’emploi.</p>
+      <App.IntroEcran texte="Visualisez et gérez toutes les candidatures reçues pour vos offres d’emploi." />
 
       <BarreFiltres label="Rechercher et filtrer les candidatures">
         <App.ChampRecherche
@@ -5962,7 +5960,7 @@ function PrestatairesSearchScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Trouvez des artisans et techniciens qualifiés, vérifiés par LIGGEEY, pour vos besoins.</p>
+      <App.IntroEcran texte="Trouvez des artisans et techniciens qualifiés, vérifiés par LIGGEEY, pour vos besoins." />
 
       <BarreFiltres label="Rechercher et filtrer les prestataires">
         <App.ChampRecherche
@@ -9118,67 +9116,55 @@ function ParametresScreen() {
     setSaved(false);
   }
 
+  const notifications = [
+    { key: "notifNouveauProfil", label: "Nouveau profil en attente de vérification" },
+    { key: "notifSignalement", label: "Signalement reçu sur une offre ou un profil" },
+    { key: "notifFormation", label: "Formation complétée par des participants" },
+  ];
+  /* Paramètres en sections (décembre 2026) : intitulé et explication à gauche, réglages à droite, dans un seul bloc à filets. */
   return (
-    <div>
-      <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Gérez votre compte administrateur et les préférences de la plateforme LIGGEEY.</p>
+    <div className="space-y-5">
+      <App.IntroEcran texte="Gérez votre compte administrateur et les préférences de la plateforme LIGGEEY." />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-        <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
-          <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Compte administrateur</h3>
-          {demo ? (
-            <>
-              <Row label="Nom" value="Admin LIGGEEY" /><div className="h-2" />
-              <Row label="Rôle" value="Administrateur" /><div className="h-2" />
-              <Row label="E-mail" value="admin@liggeey.sn" />
-            </>
-          ) : (
-            <>
-              <Row label="Nom" value={compte.nom} /><div className="h-2" />
-              <Row label="Rôle" value={compte.role || "Administrateur"} /><div className="h-2" />
-              <Row label="E-mail" value={compte.email || "—"} />
-            </>
-          )}
-        </div>
-        <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
-          <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Sécurité</h3>
-          {demo ? (
-            <label className="flex items-center justify-between py-1.5 cursor-pointer">
-              <span className="text-sm" style={{ color: COLORS.slate }}>Authentification à deux facteurs</span>
-              <input type="checkbox" checked={toggles.doubleAuth} onChange={() => toggle("doubleAuth")} className="w-4 h-4 accent-primaire-500" />
-            </label>
-          ) : (
-            <p className="text-sm text-secondaire">Choisissez un mot de passe d’au moins 12 caractères, que vous n’utilisez nulle part ailleurs.</p>
+      <div className="rounded-lg border border-base bg-surface px-5 sm:px-8">
+        <App.SectionReglage titre="Compte administrateur" description="Les informations du compte connecté.">
+          <App.ListeDefinitions
+            elements={demo
+              ? [{ libelle: "Nom", valeur: "Admin LIGGEEY" }, { libelle: "Rôle", valeur: "Administrateur" }, { libelle: "E-mail", valeur: "admin@liggeey.sn" }]
+              : [{ libelle: "Nom", valeur: compte.nom }, { libelle: "Rôle", valeur: compte.role || "Administrateur" }, { libelle: "E-mail", valeur: compte.email || "—" }]}
+          />
+        </App.SectionReglage>
+
+        <App.SectionReglage
+          titre="Sécurité"
+          description={demo ? "Protégez l’accès à l’administration." : "Choisissez un mot de passe d’au moins 12 caractères, que vous n’utilisez nulle part ailleurs."}
+        >
+          {demo && (
+            <App.Interrupteur actif={toggles.doubleAuth} onChange={() => toggle("doubleAuth")} label="Authentification à deux facteurs" />
           )}
           <PasswordChanger minimum={demo ? 8 : 12} />
-        </div>
+        </App.SectionReglage>
+
+        <App.SectionReglage titre="Apparence" description="Le thème s’applique tout de suite et reste mémorisé sur cet appareil.">
+          <App.ChoixTheme label="Thème de la plateforme" />
+        </App.SectionReglage>
+
+        {demo && (
+          <App.SectionReglage titre="Notifications administrateur" description="Choisissez les alertes que vous recevez.">
+            <div className="divide-y divide-base">
+              {notifications.map((n) => (
+                <App.Interrupteur key={n.key} actif={toggles[n.key]} onChange={() => toggle(n.key)} label={n.label} />
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <App.Bouton petit onClick={() => setSaved(true)}>Enregistrer les modifications</App.Bouton>
+              {saved && <span className="text-sm text-statut-succes" role="status">Préférences enregistrées.</span>}
+            </div>
+          </App.SectionReglage>
+        )}
       </div>
 
       <EquipeAdmins />
-
-      <App.Carte titre="Apparence" sousTitre="Le thème s’applique tout de suite et reste mémorisé sur cet appareil." className="mb-4">
-        <App.ChoixTheme label="Thème de la plateforme" />
-      </App.Carte>
-
-      {demo && (<>
-      <div className="rounded-lg border bg-surface p-6 mb-4" style={{ borderColor: COLORS.border }}>
-        <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Notifications administrateur</h3>
-        {[
-          { key: "notifNouveauProfil", label: "Nouveau profil en attente de vérification" },
-          { key: "notifSignalement", label: "Signalement reçu sur une offre ou un profil" },
-          { key: "notifFormation", label: "Formation complétée par des participants" },
-        ].map((n) => (
-          <label key={n.key} className="flex items-center justify-between py-2 cursor-pointer" style={{ borderTop: `1px solid ${COLORS.border}` }}>
-            <span className="text-sm" style={{ color: COLORS.slate }}>{n.label}</span>
-            <input type="checkbox" checked={toggles[n.key]} onChange={() => toggle(n.key)} className="w-4 h-4 accent-primaire-500" />
-          </label>
-        ))}
-      </div>
-
-      <button type="button" onClick={() => setSaved(true)} className="rounded px-5 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange }}>
-        Enregistrer les modifications
-      </button>
-      {saved && <span className="ml-3 text-sm" style={{ color: COLORS.success }}>Préférences enregistrées.</span>}
-      </>)}
     </div>
   );
 }
@@ -12025,7 +12011,7 @@ function CapOrientationScreen({ onNavigate }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Il n’y a pas de bonne ou de mauvaise réponse. Choisissez ce qui vous plaît vraiment : nous vous proposons des pistes métier.</p>
+      <App.IntroEcran texte="Il n’y a pas de bonne ou de mauvaise réponse. Choisissez ce qui vous plaît vraiment : nous vous proposons des pistes métier." />
 
       <App.Carte titre="Ce que vous aimez" sousTitre="Plusieurs choix possibles">
         <div className="flex flex-wrap gap-2">
@@ -12108,7 +12094,7 @@ function CapAteliersScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Des ateliers courts pour découvrir un métier avant de vous lancer, avec des professionnels.</p>
+      <App.IntroEcran texte="Des ateliers courts pour découvrir un métier avant de vous lancer, avec des professionnels." />
 
       <BarreFiltres label="Rechercher un atelier">
         <App.ChampRecherche
@@ -12733,7 +12719,7 @@ function MentoresScreen({ initialId }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Les jeunes que l’équipe LIGGEEY vous a confiés.</p>
+      <App.IntroEcran texte="Les jeunes que l’équipe LIGGEEY vous a confiés." />
 
       <BarreFiltres label="Rechercher un mentoré">
         <App.ChampRecherche
@@ -12813,7 +12799,7 @@ function SeancesMentorScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Acceptez les demandes de vos mentorés et retrouvez vos séances à venir.</p>
+      <App.IntroEcran texte="Acceptez les demandes de vos mentorés et retrouvez vos séances à venir." />
 
       <MiseEnPageFiche
         principal={<>
@@ -13186,7 +13172,7 @@ function CapMetierAdminScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Les jeunes sans métier accompagnés par LIGGEEY, dès 15 ans. Attribuez un mentor à chacun, après l’accord du parent ou tuteur pour les mineurs.</p>
+      <App.IntroEcran texte="Les jeunes sans métier accompagnés par LIGGEEY, dès 15 ans. Attribuez un mentor à chacun, après l’accord du parent ou tuteur pour les mineurs." />
       <GrilleChiffres className="">
         <StatCard icon={Compass} value={jeunes.length} label="Jeunes suivis" detail="Parcours Cap Métier" onClick={() => setFiltre("tous")} />
         <StatCard icon={ShieldCheck} value={compte("mineurs")} label="Mineurs" detail="15 à 17 ans" tone="info" onClick={() => setFiltre("mineurs")} />
