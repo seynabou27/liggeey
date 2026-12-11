@@ -300,25 +300,27 @@ const PASTILLE_VARIATION = {
 
 /**
  * Chiffre clé teinté de la couleur de sa série, comme les graphiques voisins.
+ * Disposition : libellé et variation en haut ; valeur (et son unité en petit) à gauche de la courbe ; détail en bas.
  * - serie : orange | bleu | sarcelle | violet (la même couleur que la série dans les graphiques)
+ * - unite : texte court après la valeur (« FCFA »)
  * - variation : { sens: hausse | baisse | stable, texte } (voir variationPct), comparaison : texte lu avec la variation
  * - courbe : valeurs des derniers mois ; labelCourbe : sa description pour les lecteurs d’écran
  * - onClick : rend la carte cliquable (ouvre la liste correspondante)
  */
-export function CarteTendance({ libelle, valeur, detail, serie = 'orange', variation, comparaison, courbe, labelCourbe, onClick }) {
+export function CarteTendance({ libelle, valeur, unite, detail, serie = 'orange', variation, comparaison, courbe, labelCourbe, onClick }) {
   const Balise = onClick ? 'button' : 'div';
   const pastille = variation ? PASTILLE_VARIATION[variation.sens] || PASTILLE_VARIATION.stable : null;
   return (
     <Balise
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`group flex min-w-0 flex-col rounded-lg border p-5 text-left ${onClick ? 'transition-shadow hover:shadow-[0_8px_20px_rgb(var(--neutre-800)/0.08)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : ''}`}
+      className={`group flex h-full min-w-0 flex-col rounded-lg border px-5 pb-4 pt-5 text-left ${onClick ? 'transition-shadow hover:shadow-[0_8px_20px_rgb(var(--neutre-800)/0.08)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : ''}`}
       style={{ background: couleurSerie(serie, 0.07), borderColor: couleurSerie(serie, 0.3) }}
     >
       <span className="flex items-start justify-between gap-3">
-        <span className="flex items-center gap-2 text-sm font-medium text-secondaire">
+        <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-secondaire">
           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: couleurSerie(serie) }} aria-hidden="true" />
-          {libelle}
+          <span className="truncate">{libelle}</span>
         </span>
         {pastille && (
           <span className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${pastille.classe}`} title={comparaison}>
@@ -328,11 +330,14 @@ export function CarteTendance({ libelle, valeur, detail, serie = 'orange', varia
           </span>
         )}
       </span>
-      <span className="mt-3 block text-[28px] font-semibold leading-none tracking-tight text-principal tabular-nums">{valeur}</span>
-      <span className="mt-3 flex items-end justify-between gap-4">
-        {detail && <span className="min-w-0 flex-1 text-xs leading-snug text-secondaire">{detail}</span>}
-        {courbe && <MiniCourbe valeurs={courbe} serie={serie} label={labelCourbe} largeur={96} hauteur={36} />}
+      <span className="mt-3 flex items-end justify-between gap-3">
+        <span className="min-w-0 whitespace-nowrap leading-none">
+          <span className="text-[26px] font-semibold tracking-tight text-principal tabular-nums">{valeur}</span>
+          {unite && <span className="ml-1 text-sm font-medium text-secondaire">{unite}</span>}
+        </span>
+        {courbe && <MiniCourbe valeurs={courbe} serie={serie} label={labelCourbe} largeur={84} hauteur={36} />}
       </span>
+      {detail && <span className="mt-3 block text-xs leading-snug text-secondaire">{detail}</span>}
     </Balise>
   );
 }

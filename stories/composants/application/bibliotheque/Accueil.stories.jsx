@@ -163,7 +163,7 @@ export const Tendances = {
       <CarteTendance libelle="Utilisateurs" valeur="65" serie="orange" detail="9 inscriptions ce mois-ci" courbe={[0, 6, 13, 17, 20, 9]} variation={variationPct(9, 10)} comparaison={COMPARAISON} onClick={rien} />
       <CarteTendance libelle="Offres actives" valeur="11" serie="sarcelle" detail="9 offres publiées ce mois-ci" courbe={[0, 1, 3, 5, 3, 9]} variation={variationPct(9, 1)} comparaison={COMPARAISON} onClick={rien} />
       <CarteTendance libelle="Candidatures" valeur="3 421" serie="bleu" detail="705 candidatures envoyées ce mois-ci" courbe={[410, 455, 520, 580, 640, 705]} variation={variationPct(705, 613)} comparaison={COMPARAISON} onClick={rien} />
-      <CarteTendance libelle="Revenus du mois" valeur={fcfa(102500)} serie="violet" detail="Formules payées par Wave et Orange Money" courbe={[0, 47500, 133500, 190000, 205000, 102500]} variation={variationPct(102500, 104000, { seuil: 1, format: fcfa })} comparaison={COMPARAISON} onClick={rien} />
+      <CarteTendance libelle="Revenus du mois" valeur="102 500" unite="FCFA" serie="violet" detail="Formules payées par Wave et Orange Money" courbe={[0, 47500, 133500, 190000, 205000, 102500]} variation={variationPct(102500, 104000, { seuil: 1, format: fcfa })} comparaison={COMPARAISON} onClick={rien} />
     </div>
   ),
 };

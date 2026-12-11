@@ -132,6 +132,15 @@ const SIMULATION = {
       entreprise: "Ndiambour Télécom",
       date: "10 décembre 2026",
       statut: "Nouveau"
+    },
+    {
+      id: "feed0000-0000-4000-a000-0000000000aa",
+      nom: "Ramatoulaye Diop",
+      metier: "Caissière",
+      offre: "Développeur full stack",
+      entreprise: "Ndiambour Télécom",
+      date: "10 décembre 2026",
+      statut: "En cours"
     }
   ],
   offresDemandees: [
@@ -264,6 +273,13 @@ const VIDE = {
 
 const rien = () => {};
 
+/* Tâches « À faire » cohérentes avec la simulation (2 offres en vérification, 1 signalement ouvert, 1 mentor à valider). */
+const TACHES_SIMULATION = [
+  { label: "Vérifier 2 offres d’emploi avant publication", to: "offres", urgent: true },
+  { label: "Traiter 1 signalement post-embauche", to: "suivi", urgent: true },
+  { label: "Valider 1 mentor", to: "mentorat" },
+];
+
 export default {
   title: "Composants/Application/Tableau de bord de l’admin",
   component: TableauDeBordAdmin,
@@ -273,7 +289,7 @@ export default {
 
 export const Simulation = {
   name: "Simulation de la soutenance",
-  render: () => <TableauDeBordAdmin t={tableauAdminReel(SIMULATION)} demo={false} onNavigate={rien} todos={[]} />,
+  render: () => <TableauDeBordAdmin t={tableauAdminReel(SIMULATION)} demo={false} onNavigate={rien} todos={TACHES_SIMULATION} />,
 };
 
 export const BaseVide = {

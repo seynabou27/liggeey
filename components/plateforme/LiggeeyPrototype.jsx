@@ -6449,6 +6449,7 @@ const TABLEAU_ADMIN_DEMO = {
     { id: "dc3", nom: "Ibrahima Sarr", metier: "Soudeur", offre: "Soudeur TIG/MIG", entreprise: "Senegal Construction SARL", date: "13 octobre 2026", statut: "Retenu" },
     { id: "dc4", nom: "Fatou Ndiaye", metier: "Comptable", offre: "Assistante comptable", entreprise: "Siggil Capital", date: "13 octobre 2026", statut: "Nouveau" },
     { id: "dc5", nom: "Ousmane Ba", metier: "Développeur web", offre: "Développeur full stack", entreprise: "Ndiambour Télécom", date: "12 octobre 2026", statut: "Rejeté" },
+    { id: "dc6", nom: "Aminata Faye", metier: "Carreleuse", offre: "Carreleur expérimenté", entreprise: "Senegal Construction SARL", date: "11 octobre 2026", statut: "En cours" },
   ],
   offresDemandees: [
     { id: "od1", titre: "Soudeur TIG/MIG", entreprise: "Senegal Construction SARL", ville: "Thiès", contrat: "CDI", statut: "Active", candidatures: 15 },
@@ -6459,8 +6460,11 @@ const TABLEAU_ADMIN_DEMO = {
   ],
   activite: [
     { id: "a1", type: "candidature", titre: "Amadou Diallo", detail: "A postulé · Chef d’équipe électricité", date: "14 octobre 2026", heure: "17 h 54" },
-    { id: "a2", type: "paiement", titre: "Senegal Construction SARL", detail: "Formule Entreprise · Wave", montant: 40000, date: "3 octobre 2026", heure: "16 h 10" },
+    { id: "a2", type: "candidature", titre: "Marième Diop", detail: "A postulé · Technicienne plomberie", date: "14 octobre 2026", heure: "11 h 20" },
     { id: "a3", type: "inscription", titre: "Amadou Diallo", detail: "Nouveau compte · Chercheur d’emploi", date: "13 octobre 2026", heure: "9 h 12" },
+    { id: "a4", type: "paiement", titre: "Fatou Ndiaye", detail: "Formule Premium · Orange Money", montant: 3000, date: "12 octobre 2026", heure: "18 h 05" },
+    { id: "a5", type: "inscription", titre: "Ousmane Ba", detail: "Nouveau compte · Chercheur d’emploi", date: "11 octobre 2026", heure: "10 h 40" },
+    { id: "a6", type: "paiement", titre: "Senegal Construction SARL", detail: "Formule Entreprise · Wave", montant: 40000, date: "3 octobre 2026", heure: "16 h 10" },
   ],
   vigilance: [23, 7, 4, null],
 };
@@ -6492,7 +6496,7 @@ function InfoBulleGraphique({ active, payload, label, unite = "", series }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-md border border-base bg-surface px-3 py-2 text-sm shadow-carte">
-      <p className="text-discret">{label}</p>
+      <p className="text-discret">{label ?? payload[0].name}</p>
       {series ? (
         <ul className="mt-1 space-y-1">
           {series.map((s) => {
@@ -6525,14 +6529,20 @@ const TYPES_ACTIVITE = {
 };
 const LIBELLES_ESPACE = { entreprise: "Entreprises", chercheur: "Chercheurs d’emploi", prestataire: "Prestataires" };
 
-/* Graphique principal : inscriptions et candidatures par mois, sur 3 ou 6 mois. */
-function ActivitePlateforme({ evolution, repartition }) {
+/* Montants : sur un axe, « 200 k » ou « 1,2 M » ; dans une carte, la valeur seule (l’unité est affichée à part). */
+const montantAxe = (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M` : v >= 1000 ? `${Math.round(v / 1000)} k` : `${v}`);
+const montantCarte = (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} M` : v.toLocaleString("fr-FR"));
+const pourcent = (part, total) => (total ? `${noteFr(Math.round((part * 1000) / total) / 10)} %` : "0 %");
+
+/* Rangée 2 : inscriptions et candidatures par mois, sur 3 ou 6 mois. */
+function ActivitePlateforme({ evolution }) {
   const [periode, setPeriode] = useState("6");
   const donnees = evolution.slice(-Number(periode));
   const vide = donnees.every((m) => !m.inscriptions && !m.candidatures);
   const total = (cle) => donnees.reduce((t, m) => t + (m[cle] || 0), 0).toLocaleString("fr-FR");
   return (
     <App.Carte
+      className="h-full"
       titre="Activité de la plateforme"
       sousTitre="Nouveaux comptes et candidatures envoyées, par mois"
       actions={<App.Segments label="Période" actif={periode} onChange={setPeriode} options={[{ id: "3", label: "3 mois" }, { id: "6", label: "6 mois" }]} />}
@@ -6542,20 +6552,20 @@ function ActivitePlateforme({ evolution, repartition }) {
       ) : (
         <>
           <App.LegendeSeries series={SERIES_ACTIVITE.map((s) => ({ ...s, valeur: total(s.cle) }))} />
-          <div className="mt-4" style={{ width: "100%", height: 250 }}>
+          <div className="mt-4 h-[260px] w-full xl:h-[330px]">
             <ResponsiveContainer>
-              <AreaChart data={donnees} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+              <AreaChart data={donnees} margin={{ top: 8, right: 28, left: -8, bottom: 0 }}>
                 <defs>
                   {SERIES_ACTIVITE.map((s) => (
                     <linearGradient key={s.cle} id={`aire-${s.cle}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: 0.22 }} />
+                      <stop offset="0%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: 0.2 }} />
                       <stop offset="100%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: 0 }} />
                     </linearGradient>
                   ))}
                 </defs>
                 <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
-                <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
-                <YAxis tick={AXE} axisLine={false} tickLine={false} allowDecimals={false} width={44} />
+                <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={4} padding={{ left: 12, right: 12 }} />
+                <YAxis tick={AXE} axisLine={false} tickLine={false} allowDecimals={false} width={40} />
                 <Tooltip content={<InfoBulleGraphique series={SERIES_ACTIVITE} />} cursor={{ stroke: "rgb(var(--bordure-forte))", strokeDasharray: "4 4" }} />
                 {SERIES_ACTIVITE.map((s) => (
                   <Area
@@ -6566,8 +6576,8 @@ function ActivitePlateforme({ evolution, repartition }) {
                     stroke={App.couleurSerie(s.serie)}
                     strokeWidth={2}
                     fill={`url(#aire-${s.cle})`}
-                    dot={false}
-                    activeDot={{ r: 4, strokeWidth: 2, stroke: "rgb(var(--fond-surface))", fill: App.couleurSerie(s.serie) }}
+                    dot={{ r: 3, strokeWidth: 2, stroke: "rgb(var(--fond-surface))", fill: App.couleurSerie(s.serie) }}
+                    activeDot={{ r: 5, strokeWidth: 2, stroke: "rgb(var(--fond-surface))", fill: App.couleurSerie(s.serie) }}
                     isAnimationActive={false}
                   />
                 ))}
@@ -6576,107 +6586,212 @@ function ActivitePlateforme({ evolution, repartition }) {
           </div>
         </>
       )}
-      {repartition.length > 0 && (
-        <div className="mt-5 border-t border-base pt-5">
-          <h3 className="mb-3 text-sm font-semibold text-principal">Répartition des profils</h3>
-          <App.BarreRepartition
-            segments={repartition.map((p) => ({ libelle: p.name, valeur: p.nombre !== undefined ? p.nombre : p.value, couleur: p.color }))}
-            format={(v) => (repartition.some((p) => p.nombre !== undefined) ? v.toLocaleString("fr-FR") : `${noteFr(v)} %`)}
-          />
+    </App.Carte>
+  );
+}
+
+/* Rangée 2, à droite : ce que l’équipe doit faire. Les 4 compteurs de vigilance, puis les tâches. */
+function ATraiter({ alertes, todos, onNavigate }) {
+  const MAX = 5;
+  const TONS = { danger: "bg-statut-danger", alerte: "bg-statut-alerte", info: "bg-statut-info", neutre: "bg-neutre-400" };
+  return (
+    <App.Carte
+      className="h-full"
+      titre="À traiter"
+      actions={todos.length > 0 ? <span className="rounded bg-marque-doux px-2 py-0.5 text-xs font-semibold text-marque-fort">{nb(todos.length, "tâche")}</span> : null}
+      flush
+    >
+      <ul className="grid grid-cols-2 gap-2 px-6 pt-1">
+        {alertes.map((a) => (
+          <li key={a.label}>
+            <button type="button" onClick={() => onNavigate(a.target)} className="flex h-full w-full flex-col rounded-md border border-base px-3 py-2.5 text-left transition-colors hover:bg-doux">
+              <span className="flex items-center gap-2">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${a.value > 0 ? TONS[a.ton] : "bg-doux-fort"}`} aria-hidden="true" />
+                <span className="text-xl font-semibold leading-none text-principal tabular-nums">{a.value}</span>
+              </span>
+              <span className="mt-1.5 text-xs leading-snug text-secondaire">{a.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {todos.length === 0 ? (
+        <p className="flex items-center gap-2 px-6 pb-5 pt-4 text-sm text-secondaire">
+          <CheckCircle2 size={16} className="shrink-0 text-statut-succes" aria-hidden="true" />
+          Rien d’urgent pour le moment. Vous êtes à jour.
+        </p>
+      ) : (
+        <ul className="px-3 pb-3 pt-2">
+          {todos.slice(0, MAX).map((it) => {
+            const Icone = it.icon || AlertCircle;
+            return (
+              <li key={it.label}>
+                <button type="button" onClick={() => onNavigate(it.to, it.data)} className="group flex min-h-[44px] w-full items-center gap-3 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-doux">
+                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${it.urgent ? "bg-statut-danger-doux text-statut-danger" : "bg-doux text-secondaire"}`} aria-hidden="true">
+                    <Icone size={14} strokeWidth={1.75} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm leading-snug text-principal">{it.label}</span>
+                  <ChevronRight size={16} className="shrink-0 text-discret" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+          {todos.length > MAX && <li className="px-3 pt-1 text-xs text-discret">{nb(todos.length - MAX, "autre tâche", "autres tâches")} dans les notifications.</li>}
+        </ul>
+      )}
+    </App.Carte>
+  );
+}
+
+/* Rangée 3 : revenus des formules, barres par mois, et à côté le total, le mois en cours et la part de chaque espace. */
+function RevenusFormules({ evolution, parEspace, onVoir }) {
+  const mois = evolution.slice(-6);
+  const total = mois.reduce((t, m) => t + (m.revenus || 0), 0);
+  const dernier = mois[mois.length - 1]?.revenus || 0;
+  const espaces = Object.entries(parEspace).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const totalEspaces = espaces.reduce((t, [, v]) => t + v, 0);
+  return (
+    <App.Carte className="h-full" titre="Revenus des formules" sousTitre="Paiements confirmés par Wave et Orange Money, par mois" actions={<App.LienCarte onClick={onVoir}>Abonnements</App.LienCarte>}>
+      {total === 0 ? (
+        <App.EtatVide icone={Wallet} titre="Aucun paiement confirmé" texte="Les paiements des formules apparaîtront ici, mois par mois." />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_220px]">
+          <div style={{ width: "100%", height: 260 }}>
+            <ResponsiveContainer>
+              <BarChart data={mois} margin={{ top: 8, right: 4, left: -4, bottom: 0 }}>
+                <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
+                <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={4} />
+                <YAxis tick={AXE} axisLine={false} tickLine={false} tickFormatter={montantAxe} width={48} />
+                <Tooltip content={<InfoBulleGraphique unite=" FCFA" />} cursor={{ fill: "rgb(var(--fond-doux))" }} />
+                <Bar dataKey="revenus" name="Revenus" fill={App.couleurSerie("violet")} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <dl className="flex flex-col gap-4 border-t border-base pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+            <div>
+              <dt className="text-xs text-secondaire">Sur les 6 derniers mois</dt>
+              <dd className="mt-1 text-[22px] font-semibold leading-none text-principal tabular-nums">{fcfa(total)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-secondaire">Ce mois-ci</dt>
+              <dd className="mt-1 text-base font-semibold text-principal tabular-nums">{fcfa(dernier)}</dd>
+            </div>
+            {espaces.length > 0 && (
+              <div>
+                <dt className="text-xs text-secondaire">Par espace</dt>
+                <dd>
+                  <ul className="mt-2 space-y-2.5">
+                    {espaces.map(([e, v]) => (
+                      <li key={e} className="text-[13px]">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="text-secondaire">{LIBELLES_ESPACE[e] || e}</span>
+                          <span className="font-semibold text-principal tabular-nums">{pourcent(v, totalEspaces)}</span>
+                        </span>
+                        <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-doux" aria-hidden="true">
+                          <span className="block h-full rounded-full" style={{ width: `${(v / totalEspaces) * 100}%`, background: App.couleurSerie("violet") }} />
+                        </span>
+                        <span className="mt-0.5 block text-xs text-discret tabular-nums">{fcfa(v)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+          </dl>
         </div>
       )}
     </App.Carte>
   );
 }
 
-/* Revenus des formules : barres horizontales par mois (noms de mois entiers, lisibles sur téléphone), puis par espace. */
-function RevenusFormules({ evolution, parEspace, onVoir }) {
-  const mois = evolution.slice(-6);
-  const total = mois.reduce((t, m) => t + (m.revenus || 0), 0);
-  const max = Math.max(...mois.map((m) => m.revenus || 0), 1);
-  const espaces = Object.entries(parEspace).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+/* Rangée 3, à droite : répartition des comptes par profil, en anneau, avec le total au centre. */
+function RepartitionProfils({ repartition, total }) {
+  const avecNombres = repartition.some((p) => p.nombre !== undefined);
+  const donnees = repartition.map((p) => ({ name: p.name, value: avecNombres ? p.nombre : p.value, color: p.color }));
+  const somme = donnees.reduce((t, d) => t + d.value, 0);
   return (
-    <App.Carte titre="Revenus des formules" sousTitre="Paiements confirmés" actions={<App.LienCarte onClick={onVoir}>Détail</App.LienCarte>}>
-      {total === 0 ? (
-        <p className="text-sm text-secondaire">Aucun paiement confirmé sur la période.</p>
+    <App.Carte className="h-full" titre="Répartition des profils" sousTitre="Comptes inscrits, hors équipe LIGGEEY">
+      {somme === 0 ? (
+        <p className="text-sm text-secondaire">Aucun compte pour l’instant.</p>
       ) : (
         <>
-          <p className="text-[26px] font-semibold leading-none tracking-tight text-principal tabular-nums">{fcfa(total)}</p>
-          <p className="mt-1.5 text-xs text-discret">Sur les 6 derniers mois</p>
-          <ul className="mt-5 space-y-2.5" aria-label="Revenus par mois">
-            {mois.map((m) => (
-              <li key={`${m.mois}-${m.annee || ""}`} className="grid grid-cols-[76px_1fr_auto] items-center gap-3 text-[13px]">
-                <span className="text-secondaire">{m.mois}</span>
-                <span className="h-2.5 overflow-hidden rounded-full bg-doux" aria-hidden="true">
-                  <span className="block h-full rounded-full" style={{ width: `${((m.revenus || 0) / max) * 100}%`, background: App.couleurSerie("violet") }} />
-                </span>
-                <span className="text-right font-medium text-principal tabular-nums">{fcfa(m.revenus || 0)}</span>
+          <div className="relative mx-auto" style={{ width: 196, height: 196 }}>
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie data={donnees} dataKey="value" nameKey="name" innerRadius={64} outerRadius={94} startAngle={90} endAngle={-270} stroke="rgb(var(--fond-surface))" strokeWidth={2} isAnimationActive={false}>
+                  {donnees.map((d) => <Cell key={d.name} fill={d.color} />)}
+                </Pie>
+                <Tooltip content={<InfoBulleGraphique unite={avecNombres ? " comptes" : " %"} />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-2xl font-semibold leading-none text-principal tabular-nums">{total.toLocaleString("fr-FR")}</span>
+              <span className="mt-1 text-xs text-secondaire">comptes</span>
+            </div>
+          </div>
+          <ul className="mt-5 space-y-2 text-[13px]">
+            {donnees.map((d) => (
+              <li key={d.name} className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: d.color }} aria-hidden="true" />
+                <span className="flex-1 text-secondaire">{d.name}</span>
+                {avecNombres && <span className="font-semibold text-principal tabular-nums">{d.value.toLocaleString("fr-FR")}</span>}
+                <span className="w-14 text-right text-discret tabular-nums">{pourcent(d.value, somme)}</span>
               </li>
             ))}
           </ul>
-          {espaces.length > 0 && (
-            <dl className="mt-5 space-y-2 border-t border-base pt-4 text-[13px]">
-              {espaces.map(([e, v]) => (
-                <div key={e} className="flex items-center justify-between gap-3">
-                  <dt className="text-secondaire">{LIBELLES_ESPACE[e] || e}</dt>
-                  <dd className="font-semibold text-principal tabular-nums">{fcfa(v)}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
         </>
       )}
     </App.Carte>
   );
 }
 
-/* Offres les plus demandées : nombre de candidatures, avec une barre à l’échelle de la première. */
-function OffresDemandees({ offres, onVoir }) {
-  const max = Math.max(...offres.map((o) => o.candidatures), 1);
+/* Rangée 4 : dernières candidatures, tableau sur ordinateur, lignes compactes sur téléphone. */
+function DernieresCandidaturesAdmin({ lignes, onVoir }) {
   return (
-    <App.Carte titre="Offres les plus demandées" sousTitre="Classées par nombre de candidatures" actions={<App.LienCarte onClick={onVoir}>Toutes les offres</App.LienCarte>} flush>
-      {offres.length === 0 ? (
-        <p className="px-6 pb-6 pt-1 text-sm text-secondaire">Aucune candidature reçue pour l’instant.</p>
-      ) : (
-        <ol className="divide-y divide-base px-6 pb-3">
-          {offres.map((o) => (
-            <li key={o.id} className="flex items-center gap-4 py-3.5">
-              <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-md bg-doux text-secondaire sm:inline-flex" aria-hidden="true">
-                <Briefcase size={18} strokeWidth={1.75} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-principal">{o.titre}</span>
-                <span className="block truncate text-[13px] text-secondaire">{[o.entreprise, o.ville, o.contrat].filter(Boolean).join(" · ")}</span>
-              </span>
-              <span className="hidden shrink-0 sm:block"><StatusBadge status={o.statut} /></span>
-              <span className="w-[104px] shrink-0 text-right sm:w-28">
-                <span className="block text-sm font-semibold text-principal tabular-nums">{nb(o.candidatures, "candidature")}</span>
-                <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-doux" aria-hidden="true">
-                  <span className="ml-auto block h-full rounded-full" style={{ width: `${(o.candidatures / max) * 100}%`, background: App.couleurSerie("bleu") }} />
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+    <App.Carte className="h-full" titre="Dernières candidatures" actions={<App.LienCarte onClick={onVoir}>Tout voir</App.LienCarte>} flush>
+      <div className="md:hidden">
+        <App.ListeActivite
+          label="Dernières candidatures"
+          vide="Aucune candidature pour l’instant."
+          onElement={onVoir}
+          elements={lignes.map((l) => ({ id: l.id, visuel: <App.Avatar nom={l.nom} taille="sm" />, titre: l.nom, sousTitre: `${l.offre} · ${l.entreprise}`, meta: l.date, badge: <StatusBadge status={l.statut} /> }))}
+        />
+      </div>
+      <App.Tableau
+        legende="Dernières candidatures"
+        className="hidden px-6 pb-4 md:block"
+        lignes={lignes}
+        onLigne={onVoir}
+        vide="Aucune candidature pour l’instant."
+        colonnes={[
+          { cle: "nom", titre: "Candidat", rendu: (l) => <App.CelluleIdentite visuel={<App.Avatar nom={l.nom} taille="sm" />} titre={l.nom} sousTitre={l.metier} /> },
+          { cle: "offre", titre: "Offre", rendu: (l) => (
+            <span className="block min-w-0 max-w-[220px]">
+              <span className="block truncate text-principal">{l.offre}</span>
+              <span className="block truncate text-[13px] text-discret">{l.entreprise}</span>
+            </span>
+          ) },
+          { cle: "date", titre: "Date" },
+          { cle: "statut", titre: "Statut", rendu: (l) => <StatusBadge status={l.statut} /> },
+        ]}
+      />
     </App.Carte>
   );
 }
 
-/* Activité récente : inscriptions, candidatures et paiements mêlés, du plus récent au plus ancien. */
+/* Rangée 4, à droite : inscriptions, candidatures et paiements mêlés, du plus récent au plus ancien. */
 function ActiviteRecente({ elements }) {
   return (
-    <App.Carte titre="Activité récente" flush>
+    <App.Carte className="h-full" titre="Activité récente" flush>
       {elements.length === 0 ? (
         <p className="px-6 pb-6 pt-1 text-sm text-secondaire">Rien de nouveau pour l’instant.</p>
       ) : (
-        <ul className="space-y-1 px-3 pb-3">
+        <ul className="divide-y divide-base px-6 pb-3">
           {elements.map((a) => {
             const type = TYPES_ACTIVITE[a.type] || TYPES_ACTIVITE.inscription;
             const Icone = type.icone;
             return (
-              <li key={a.id} className="flex items-start gap-3 rounded-md px-3 py-2.5">
-                <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md" style={{ background: App.couleurSerie(type.serie, 0.12), color: App.couleurSerie(type.serie) }} aria-hidden="true">
+              <li key={a.id} className="flex items-start gap-3 py-3">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md" style={{ background: App.couleurSerie(type.serie, 0.12), color: App.couleurSerie(type.serie) }} aria-hidden="true">
                   <Icone size={16} strokeWidth={1.9} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -6692,6 +6807,51 @@ function ActiviteRecente({ elements }) {
           })}
         </ul>
       )}
+    </App.Carte>
+  );
+}
+
+/* Rangée 5 : offres les plus demandées, en tableau pleine largeur (lignes compactes sur téléphone). */
+function OffresDemandees({ offres, onVoir }) {
+  const max = Math.max(...offres.map((o) => o.candidatures), 1);
+  const nombre = (o) => (
+    <span className="flex items-center justify-end gap-3">
+      <span className="hidden h-1.5 w-28 overflow-hidden rounded-full bg-doux lg:block" aria-hidden="true">
+        <span className="block h-full rounded-full" style={{ width: `${(o.candidatures / max) * 100}%`, background: App.couleurSerie("bleu") }} />
+      </span>
+      <span className="w-8 text-right font-semibold text-principal tabular-nums">{o.candidatures}</span>
+    </span>
+  );
+  return (
+    <App.Carte titre="Offres les plus demandées" sousTitre="Classées par nombre de candidatures reçues" actions={<App.LienCarte onClick={onVoir}>Toutes les offres</App.LienCarte>} flush>
+      <div className="md:hidden">
+        <App.ListeActivite
+          label="Offres les plus demandées"
+          vide="Aucune candidature reçue pour l’instant."
+          onElement={onVoir}
+          elements={offres.map((o) => ({ id: o.id, visuel: <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-doux text-secondaire" aria-hidden="true"><Briefcase size={16} strokeWidth={1.75} /></span>, titre: o.titre, sousTitre: [o.entreprise, o.ville].filter(Boolean).join(" · "), meta: nb(o.candidatures, "candidature"), badge: <StatusBadge status={o.statut} /> }))}
+        />
+      </div>
+      <App.Tableau
+        legende="Offres les plus demandées"
+        className="hidden px-6 pb-4 md:block"
+        lignes={offres}
+        onLigne={onVoir}
+        vide="Aucune candidature reçue pour l’instant."
+        colonnes={[
+          { cle: "titre", titre: "Offre", rendu: (o) => (
+            <App.CelluleIdentite
+              visuel={<span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-doux text-secondaire" aria-hidden="true"><Briefcase size={16} strokeWidth={1.75} /></span>}
+              titre={o.titre}
+              sousTitre={o.entreprise}
+            />
+          ) },
+          { cle: "ville", titre: "Lieu" },
+          { cle: "contrat", titre: "Contrat" },
+          { cle: "statut", titre: "Statut", rendu: (o) => <StatusBadge status={o.statut} /> },
+          { cle: "candidatures", titre: "Candidatures", alignement: "droite", rendu: nombre },
+        ]}
+      />
     </App.Carte>
   );
 }
@@ -6725,7 +6885,14 @@ function AdminDashboardScreen({ onNavigate, todos }) {
   return <TableauDeBordAdmin t={demo ? TABLEAU_ADMIN_DEMO : tableauAdminReel(stats)} demo={demo} onNavigate={onNavigate} todos={todos} />;
 }
 
-/* Affichage du tableau de bord de l’admin, à partir des chiffres déjà préparés (démo ou base). Exporté pour Storybook. */
+/* Affichage du tableau de bord de l’admin, à partir des chiffres déjà préparés (démo ou base). Exporté pour Storybook.
+   Structure, en rangées alignées (même hauteur de cartes) :
+   1. les 4 chiffres clés ;
+   2. activité de la plateforme (2/3) et « À traiter » (1/3) ;
+   3. revenus des formules (2/3) et répartition des profils (1/3) ;
+   4. dernières candidatures (2/3) et activité récente (1/3) ;
+   5. offres les plus demandées (pleine largeur).
+   Sur téléphone, tout passe sur une colonne, « À traiter » juste après les chiffres. */
 function TableauDeBordAdmin({ t, demo, onNavigate, todos }) {
   const n = (x) => x.toLocaleString("fr-FR");
   const ev = t.evolution;
@@ -6735,24 +6902,20 @@ function TableauDeBordAdmin({ t, demo, onNavigate, todos }) {
   const courbe = (cle, unite) => ({ courbe: ev.map((m) => m[cle] || 0), labelCourbe: `Par mois : ${ev.map((m) => `${m.mois} ${unite ? unite(m[cle] || 0) : n(m[cle] || 0)}`).join(", ")}` });
   const kpis = [
     { libelle: "Utilisateurs", valeur: n(t.totaux.utilisateurs), serie: "orange", cible: "utilisateurs", ...courbe("inscriptions"),
-      detail: `${nb(dernier.inscriptions, "inscription")} ce mois\u2011ci`, variation: c && App.variationPct(dernier.inscriptions, c.inscriptions) },
+      detail: `${nb(dernier.inscriptions, "inscription")} ce mois‑ci`, variation: c && App.variationPct(dernier.inscriptions, c.inscriptions) },
     { libelle: "Offres actives", valeur: n(t.totaux.offresActives), serie: "sarcelle", cible: "offres", ...courbe("offres"),
-      detail: `${nb(dernier.offres, "offre publiée", "offres publiées")} ce mois\u2011ci`, variation: c && App.variationPct(dernier.offres, c.offres) },
+      detail: `${nb(dernier.offres, "offre publiée", "offres publiées")} ce mois‑ci`, variation: c && App.variationPct(dernier.offres, c.offres) },
     { libelle: "Candidatures", valeur: n(t.totaux.candidatures), serie: "bleu", cible: "candidatures", ...courbe("candidatures"),
-      detail: `${nb(dernier.candidatures, "candidature envoyée", "candidatures envoyées")} ce mois\u2011ci`, variation: c && App.variationPct(dernier.candidatures, c.candidatures) },
-    { libelle: "Revenus du mois", valeur: fcfa(dernier.revenus), serie: "violet", cible: "abonnements", ...courbe("revenus", fcfa),
-      detail: "Payées par Wave et Orange Money", variation: c && App.variationPct(dernier.revenus, c.revenus, { seuil: 1, format: fcfa }) },
+      detail: `${nb(dernier.candidatures, "envoyée", "envoyées")} ce mois‑ci`, variation: c && App.variationPct(dernier.candidatures, c.candidatures) },
+    { libelle: "Revenus du mois", valeur: montantCarte(dernier.revenus), unite: "FCFA", serie: "violet", cible: "abonnements", ...courbe("revenus", fcfa),
+      detail: "Formules payées ce mois‑ci", variation: c && App.variationPct(dernier.revenus, c.revenus, { seuil: 1, format: fcfa }) },
   ];
   const alertes = [
-    { label: "Documents à vérifier", value: t.vigilance[0], target: "verifications", icon: ShieldCheck, ton: "alerte" },
-    { label: "Signalements post-embauche ouverts", value: t.vigilance[1], target: "suivi", icon: Flag, ton: "danger" },
-    { label: "Utilisateurs suspendus", value: t.vigilance[2], target: "utilisateurs", icon: Users2, ton: "neutre" },
-    { label: "Mentors à valider", value: t.vigilance[3], target: "mentorat", icon: UserCheck, ton: "info" },
+    { label: demo ? "Profils à vérifier" : "Documents à vérifier", value: t.vigilance[0], target: "verifications", ton: "alerte" },
+    { label: demo ? "Signalements en cours" : "Signalements ouverts", value: t.vigilance[1], target: "suivi", ton: "danger" },
+    { label: "Comptes suspendus", value: t.vigilance[2], target: "utilisateurs", ton: "neutre" },
+    { label: "Mentors à valider", value: t.vigilance[3], target: "mentorat", ton: "info" },
   ].filter((a) => a.value !== null);
-  if (demo) {
-    alertes[0].label = "Profils en attente de vérification";
-    alertes[1].label = "Signalements en cours";
-  }
   const aTraiter = alertes.filter((a) => a.value > 0);
   const phrase = phrases(
     todos.length ? `${nb(todos.length, "action attend", "actions attendent")} l’équipe aujourd’hui.` : "Aucune action en attente pour l’équipe.",
@@ -6771,68 +6934,18 @@ function TableauDeBordAdmin({ t, demo, onNavigate, todos }) {
         {c && <p className="mt-2 text-xs text-discret">Variations : mois en cours comparé à la même période du mois précédent ({c.periode}).</p>}
       </section>
 
-      <App.GrilleAccueil
-        taches={<TachesAccueil items={todos} onNavigate={onNavigate} />}
-        principal={<>
-          <ActivitePlateforme evolution={ev} repartition={t.repartition} />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="min-w-0 xl:col-span-2"><ActivitePlateforme evolution={ev} /></div>
+        <div className="order-first min-w-0 xl:order-none"><ATraiter alertes={alertes} todos={todos} onNavigate={onNavigate} /></div>
 
-          <App.Carte titre="Dernières candidatures" actions={<App.LienCarte onClick={() => onNavigate("candidatures")}>Tout voir</App.LienCarte>} flush>
-            <div className="md:hidden">
-              <App.ListeActivite
-                label="Dernières candidatures"
-                vide="Aucune candidature pour l’instant."
-                onElement={() => onNavigate("candidatures")}
-                elements={t.dernieresCandidatures.map((l) => ({
-                  id: l.id,
-                  visuel: <App.Avatar nom={l.nom} taille="sm" />,
-                  titre: l.nom,
-                  sousTitre: `${l.offre} · ${l.entreprise}`,
-                  meta: l.date,
-                  badge: <StatusBadge status={l.statut} />,
-                }))}
-              />
-            </div>
-            <App.Tableau
-              legende="Dernières candidatures"
-              className="hidden px-6 pb-4 md:block"
-              lignes={t.dernieresCandidatures}
-              onLigne={() => onNavigate("candidatures")}
-              vide="Aucune candidature pour l’instant."
-              colonnes={[
-                { cle: "nom", titre: "Candidat", rendu: (l) => <App.CelluleIdentite visuel={<App.Avatar nom={l.nom} taille="sm" />} titre={l.nom} sousTitre={l.metier} /> },
-                { cle: "offre", titre: "Offre", rendu: (l) => (
-                  <span className="block min-w-0">
-                    <span className="block truncate text-principal">{l.offre}</span>
-                    <span className="block truncate text-[13px] text-discret">{l.entreprise}</span>
-                  </span>
-                ) },
-                { cle: "date", titre: "Date", masqueMobile: true },
-                { cle: "statut", titre: "Statut", rendu: (l) => <StatusBadge status={l.statut} /> },
-              ]}
-            />
-          </App.Carte>
+        <div className="min-w-0 xl:col-span-2"><RevenusFormules evolution={ev} parEspace={t.revenusParEspace} onVoir={() => onNavigate("abonnements")} /></div>
+        <div className="min-w-0"><RepartitionProfils repartition={t.repartition} total={t.totaux.utilisateurs} /></div>
 
-          <OffresDemandees offres={t.offresDemandees} onVoir={() => onNavigate("offres")} />
-        </>}
-        cote={<>
-          <App.Carte titre="Points de vigilance" flush>
-            <ul className="px-3 pb-3">
-              {alertes.map((a) => (
-                <li key={a.label}>
-                  <button type="button" onClick={() => onNavigate(a.target)} className="flex min-h-[48px] w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors hover:bg-doux">
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${a.value > 0 ? (a.ton === "danger" ? "bg-statut-danger" : a.ton === "alerte" ? "bg-statut-alerte" : a.ton === "info" ? "bg-statut-info" : "bg-neutre-400") : "bg-doux-fort"}`} aria-hidden="true" />
-                    <span className="min-w-0 flex-1 text-sm text-secondaire">{a.label}</span>
-                    <span className="text-base font-semibold text-principal tabular-nums">{a.value}</span>
-                    <ChevronRight size={16} className="shrink-0 text-discret" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </App.Carte>
-          <RevenusFormules evolution={ev} parEspace={t.revenusParEspace} onVoir={() => onNavigate("abonnements")} />
-          <ActiviteRecente elements={t.activite} />
-        </>}
-      />
+        <div className="min-w-0 xl:col-span-2"><DernieresCandidaturesAdmin lignes={t.dernieresCandidatures} onVoir={() => onNavigate("candidatures")} /></div>
+        <div className="min-w-0"><ActiviteRecente elements={t.activite} /></div>
+
+        <div className="min-w-0 xl:col-span-3"><OffresDemandees offres={t.offresDemandees} onVoir={() => onNavigate("offres")} /></div>
+      </div>
     </div>
   );
 }
