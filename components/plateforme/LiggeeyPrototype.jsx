@@ -3395,6 +3395,10 @@ function MentorsScreen({ initialMentorId, dataset }) {
   const ouvrir = (m) => { setSelected(m); window.scrollTo(0, 0); };
   const serveur = React.useContext(ServeurContext);
   const planApi = usePlan();
+  /* Le mentor attitré : celui qui a un historique de séances (démonstration) ; pour un vrai compte, le mentor avec
+     qui la personne a des coachings (passés ou à venir). */
+  const aDesCoachings = (m) => !!coachings[m.id] && (coachings[m.id].history.length > 0 || coachings[m.id].upcoming.length > 0);
+  const attitre = ALL.find((m) => m.historique) || (demo ? undefined : ALL.find(aDesCoachings));
 
   if (selected) {
     const current = coachings[selected.id] || defaultCoachings(selected);
@@ -3416,6 +3420,7 @@ function MentorsScreen({ initialMentorId, dataset }) {
       <MentorDetail
         key={selected.id}
         mentor={selected}
+        attitre={attitre?.id === selected.id}
         coachings={current}
         onUpdate={(fn) => setCoachings((c) => ({ ...c, [selected.id]: fn(c[selected.id] || defaultCoachings(selected)) }))}
         onAction={onAction}
@@ -3445,7 +3450,6 @@ function MentorsScreen({ initialMentorId, dataset }) {
   }
 
   // Le mentor attitré est mis en avant à part ; la liste montre les autres mentors à découvrir.
-  const attitre = ALL.find((m) => m.historique);
   const autres = attitre ? ALL.filter((m) => m.id !== attitre.id) : ALL;
   const q = sansAccents(query.trim());
   const filtered = autres.filter((m) => {
@@ -10319,8 +10323,9 @@ function defaultCoachings(m) {
   return { upcoming, history };
 }
 
-/* Coachings enregistrés par le serveur : changements par mentor ({ ajouts, annules, deplaces, notes }),
-   appliqués aux séances de démonstration du mentor (defaultCoachings). */
+/* Coachings enregistrés par le serveur : changements par mentor ({ ajouts, annules, deplaces, notes, historique }),
+   appliqués aux séances de démonstration du mentor (defaultCoachings). historique : séances déjà faites avec un vrai
+   mentor ({ id, date, theme, compteRendu, duree, format }), les plus récentes d’abord. */
 function coachingsFusionnes(m, ch = {}) {
   const base = defaultCoachings(m);
   const annules = new Set(ch.annules || []);
@@ -10329,7 +10334,8 @@ function coachingsFusionnes(m, ch = {}) {
   const avenir = [...base.upcoming, ...(ch.ajouts || []).map(({ id, date, theme, format }) => ({ id, date, theme, format }))]
     .filter((u) => !annules.has(u.id))
     .map((u) => (deplaces[u.id] ? { ...u, date: deplaces[u.id] } : u));
-  return { upcoming: avenir, history: base.history.map((h) => (notes[h.id] ? { ...h, note: notes[h.id] } : h)) };
+  const history = [...(ch.historique || []).map((h) => ({ duree: "1 h", note: null, ...h })), ...base.history];
+  return { upcoming: avenir, history: history.map((h) => (notes[h.id] ? { ...h, note: notes[h.id] } : h)) };
 }
 
 /** { [mentorId]: { upcoming, history } } pour les mentors qui ont des changements. */
@@ -10415,7 +10421,7 @@ function BookingPanel({ profile, title, submitLabel, onConfirm, onCancel, depuis
   );
 }
 
-function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, depuis = demoNow() }) {
+function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, depuis = demoNow(), attitre = !!mentor.historique }) {
   const planApi = usePlan();
   const profile = React.useMemo(() => mentorProfile(mentor), [mentor]);
   const [tab, setTab] = useState(coachings.upcoming.length ? "avenir" : "profil");
@@ -10471,7 +10477,7 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
         visuel={<SafeImg src={mentor.photo} alt={mentor.nom} className="h-16 w-16 shrink-0 rounded-full object-cover" />}
         badges={<>
           <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Mentor vérifié</App.Badge>
-          {mentor.historique && <App.Badge ton="marque" point taille="moyen">Votre mentor</App.Badge>}
+          {attitre && <App.Badge ton="marque" point taille="moyen">Votre mentor</App.Badge>}
         </>}
         titre={mentor.nom}
         sousTitre={`${mentor.role} · ${mentor.exp} ans d’expérience`}
