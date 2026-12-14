@@ -1,5 +1,5 @@
 import { fn } from 'storybook/test';
-import { Toaster, notify, ModalFrame, ArchiveConfirm, OffreDetail, FormationDetail, MentorDetail, defaultCoachings, FORMATIONS_ALL, MENTORS, UpgradeModal, PaymentModal, ProfilInfoModal, OFFRES_DATA, UPGRADE_REASONS, COLORS } from '../../../components/plateforme/LiggeeyPrototype';
+import { Toaster, notify, ModalFrame, ArchiveConfirm, OffreDetail, FormationDetail, MentorDetail, defaultCoachings, FORMATIONS_ALL, MENTORS, UpgradeModal, PaymentModal, ProfilInfoModal, BlocPhoto, OFFRES_DATA, UPGRADE_REASONS, COLORS } from '../../../components/plateforme/LiggeeyPrototype';
 import { AvecPlateforme, policeApp } from './_outils';
 
 const grand = { docs: { story: { inline: false, height: '680px' } } };
@@ -130,8 +130,30 @@ export const ModificationProfil = {
   parameters: grand,
 };
 
+export const ModificationProfilAvecPhoto = {
+  name: 'ProfilInfoModal, vrai compte (photo de profil)',
+  render: (a) => <ProfilInfoModal {...a} />,
+  args: {
+    ...ModificationProfil.args,
+    photo: { valeur: '/images/plateforme/portraits/absatou-diallo.jpg', onChange: fn() },
+  },
+  parameters: { ...grand, docs: { ...grand.docs, description: { story: 'Avec le serveur, chercheur et prestataire changent leur photo ici (le mentor dans « Modifier mon profil de mentor »). Pas de photo pour une entreprise (logo) ni pour un jeune de Cap Métier.' } } },
+};
+
+export const PhotoDeProfil = {
+  name: 'BlocPhoto',
+  render: (a) => <div className="max-w-xl"><BlocPhoto {...a} /></div>,
+  args: { nom: 'Absatou Diallo', photo: '/images/plateforme/portraits/absatou-diallo.jpg', onChange: fn() },
+};
+
+export const PhotoDeProfilAbsente = {
+  name: 'BlocPhoto, sans photo',
+  render: (a) => <div className="max-w-xl"><BlocPhoto {...a} /></div>,
+  args: { nom: 'Absatou Diallo', photo: null, onChange: fn() },
+};
+
 export default {
   title: 'Composants/Application/Retours et fenêtres',
   decorators: [policeApp],
-  parameters: { docs: { description: { component: 'Notifications (Toaster), cadre de fenêtre modale et fenêtres : archivage, détail d’offre, incitation à passer Premium, paiement (Wave, Orange Money…), modification du profil.' } } },
+  parameters: { docs: { description: { component: 'Notifications (Toaster), cadre de fenêtre modale et fenêtres : archivage, détail d’offre, incitation à passer Premium, paiement (Wave, Orange Money…), modification du profil et photo de profil.' } } },
 };

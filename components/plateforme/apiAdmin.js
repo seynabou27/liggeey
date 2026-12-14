@@ -99,8 +99,11 @@ export const apiProfil = () => appeler('/api/espace/profil');
 /** Modifier son profil. → { ok, profil } */
 export const apiModifierProfil = (modif) => appeler('/api/espace/profil', { method: 'PATCH', corps: { modif } });
 
+/** Photo de profil (chercheur, prestataire, mentor) : adresse d’une photo envoyée (apiEnvoyerFichier « photo »), ou null. → { ok, photo } */
+export const apiChangerPhoto = (photo) => appeler('/api/compte/photo', { method: 'PATCH', corps: { photo } });
+
 /** Taille maximale d’un fichier envoyé (vérifiée aussi par le serveur). */
-export const TAILLE_MAX_FICHIER = { cv: 4, justificatif: 4, logo: 1 };
+export const TAILLE_MAX_FICHIER = { cv: 4, justificatif: 4, logo: 1, photo: 1 };
 
 /**
  * Envoyer un fichier : type « cv », « justificatif » ou « logo ». → { ok, document: { id, nom, date, url }, verification? }

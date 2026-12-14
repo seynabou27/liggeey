@@ -132,7 +132,7 @@ import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, ap
   apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
   apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor,
   apiAbonnement, apiResilier, apiPayer, apiPaiement, apiAbonnementsAdmin, apiModifierAbonne, apiModifierTransaction, apiEnregistrerFormules,
-  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin, apiStatistiques, apiChangerMotDePasse, apiReinitialiserMotDePasse, apiMentors, apiProfilMentor,
+  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin, apiStatistiques, apiChangerMotDePasse, apiReinitialiserMotDePasse, apiMentors, apiProfilMentor, apiChangerPhoto,
   apiFormations, apiInscriptionFormation, apiFormationsAdmin, apiFormationAdmin, apiCreerFormation, apiModifierFormation, apiSupprimerFormation } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
@@ -3684,6 +3684,7 @@ function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
           nom={user.name}
           values={info}
           fields={[{ key: "profession", label: "Métier recherché" }, { key: "email", label: "E-mail", type: "email" }, { key: "telephone", label: "Téléphone", type: "tel" }, { key: "ville", label: "Ville" }]}
+          photo={serveur ? { valeur: info.photo, onChange: (p) => setInfo((x) => ({ ...x, photo: p })) } : undefined}
           onSave={enregistrer}
           onClose={() => setEditing(false)}
         />
@@ -4804,6 +4805,7 @@ function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire
           nom={user.name}
           values={info}
           fields={[{ key: "metier", label: "Métier" }, { key: "email", label: "E-mail", type: "email" }, { key: "telephone", label: "Téléphone", type: "tel" }, { key: "localisation", label: "Localisation" }]}
+          photo={serveur ? { valeur: info.photo, onChange: (p) => setInfo((x) => ({ ...x, photo: p })) } : undefined}
           onSave={enregistrer}
           onClose={() => setEditing(false)}
         />
@@ -11781,7 +11783,51 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
    ===================================================================== */
 
 
-function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
+/* ---------- Photo de profil (chercheur, prestataire, mentor ; avec le serveur seulement) ----------
+   Envoyée dès qu’elle est choisie, réduite à 400 px (légère en 4G). Une entreprise garde son logo, un jeune de
+   Cap Métier n’a jamais de photo (protection des mineurs). onChange reçoit la nouvelle adresse, ou null. */
+function BlocPhoto({ nom, photo, onChange }) {
+  const [envoi, setEnvoi] = useState(false);
+  const lire = (fichier) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(fichier); });
+  async function choisir(fichier) {
+    setEnvoi(true);
+    try {
+      let image;
+      try { image = await reduireImage(await lire(fichier), 400); } catch { notify("Cette image ne peut pas être lue. Choisissez un fichier JPG ou PNG.", "info"); return; }
+      const r = await apiEnvoyerFichier("photo", image, `photo.${image.type === "image/png" ? "png" : "jpg"}`);
+      if (!r.ok) { notify(r.erreur || "Envoi de la photo impossible pour le moment.", "info"); return; }
+      const c = await apiChangerPhoto(r.document.url);
+      if (!c.ok) { notify(c.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+      onChange(c.photo);
+      notify("Photo de profil mise à jour.");
+    } finally { setEnvoi(false); }
+  }
+  async function retirer() {
+    setEnvoi(true);
+    const c = await apiChangerPhoto(null);
+    setEnvoi(false);
+    if (!c.ok) { notify(c.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+    onChange(null);
+    notify("Photo de profil retirée.");
+  }
+  return (
+    <div className="flex items-center gap-4 rounded-lg bg-doux p-4">
+      <AvatarListe nom={nom} photo={photo || undefined} taille="lg" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-principal">Photo de profil</p>
+        <p className="text-sm text-discret" aria-live="polite">{envoi ? "Envoi en cours…" : "Une photo de vous, de face (JPG ou PNG)."}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <FilePickerButton accept="image/jpeg,image/png,image/webp" onPick={(f) => !envoi && choisir(f)} className={FORM.fichier}>
+            <Upload size={15} aria-hidden="true" /> {photo ? "Changer la photo" : "Ajouter une photo"}
+          </FilePickerButton>
+          {photo && <App.Bouton variante="neutre" disabled={envoi} onClick={retirer}>Retirer</App.Bouton>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProfilInfoModal({ nom, fields, values, onSave, onClose, photo }) {
   const f = useFormulaire(values, (v) => Object.fromEntries(fields.map((c) => {
     const val = String(v[c.key] || "").trim();
     if (!val) return [c.key, `Indiquez : ${c.label.toLowerCase()}.`];
@@ -11808,6 +11854,7 @@ function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
           <App.BoutonIcone icone={X} label="Fermer" onClick={onClose} />
         </div>
         <div className="space-y-5">
+          {photo && <BlocPhoto nom={nom} photo={photo.valeur} onChange={photo.onChange} />}
           {fields.map((c) => (
             <Champ key={c.key} id={`profil-${c.key}`} label={c.label} requis erreur={f.err(c.key)}>
               <input {...f.attrs(`profil-${c.key}`, c.key, { requis: true })} type={c.type || "text"} className={FORM.champ(f.err(c.key))} />
@@ -13024,6 +13071,7 @@ function FormulaireProfilMentor({ mentor, onFermer }) {
   return (
     <App.Carte titre="Modifier mon profil de mentor" sousTitre="Ces informations sont visibles par les personnes que vous pouvez accompagner.">
       <form onSubmit={enregistrer} noValidate className="space-y-5">
+        <BlocPhoto nom={mentor.nom} photo={mentor.photo} onChange={(p) => setMoi((m) => (m ? { ...m, photo: p } : m))} />
         <Champ id="mentor-bio" label="À propos de vous" requis erreur={f.err("bio")} aide="Votre métier, ce que vous aimez transmettre, les personnes que vous accompagnez.">
           <textarea {...f.attrs("mentor-bio", "bio", { requis: true, aide: true })} rows={5} maxLength={1200} className={FORM.zone(f.err("bio"))} />
         </Champ>
@@ -14849,7 +14897,7 @@ export {
   // Données
   Row, InfoField, BorderedField, LockedRow, AdminInfoCard, AdminSubListCard, SafeImg, ProfileTierCard,
   // Retours et fenêtres
-  Toaster, ModalFrame, ArchiveConfirm, OffreDetail, FormationDetail, MentorDetail, defaultCoachings, UpgradeModal, PaymentModal, ProfilInfoModal,
+  Toaster, ModalFrame, ArchiveConfirm, OffreDetail, FormationDetail, MentorDetail, defaultCoachings, UpgradeModal, PaymentModal, ProfilInfoModal, BlocPhoto,
   // Tableau de bord de l’admin (affichage seul, avec des chiffres de la base)
   TableauDeBordAdmin, tableauAdminReel,
 };
