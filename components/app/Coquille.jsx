@@ -405,11 +405,12 @@ export function EnTetePage({ titre, filAriane = [], onNaviguer, racine = 'LIGGEE
   return (
     <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold text-principal">{titre}</h1>
+        <h1 className="text-[22px] font-semibold leading-tight text-principal sm:text-[26px]">{titre}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-secondaire">{description}</p>}
       </div>
       <div className="flex flex-col gap-3 md:items-end">
-        {filAriane.length > 0 && (
+        {/* Un seul niveau (« LIGGEEY › Tableau de bord ») : le fil répète le titre, il n’est pas affiché. */}
+        {filAriane.length > 1 && (
           <nav aria-label="Fil d’Ariane" className="order-first md:order-none">
             <ol className="flex flex-wrap items-center gap-1.5 text-sm">
               <li className="flex items-center gap-1.5">
@@ -452,7 +453,7 @@ export function EnTetePage({ titre, filAriane = [], onNaviguer, racine = 'LIGGEE
 // Sobre : le slogan n’est pas répété au bas de chaque écran (décembre 2026).
 export function PiedApp({ gauche = `© ${new Date().getFullYear()} LIGGEEY`, droite = null }) {
   return (
-    <footer className="mt-8 flex flex-col gap-1 rounded-t-lg border border-b-0 border-base bg-surface px-6 py-5 text-sm text-discret sm:flex-row sm:justify-between">
+    <footer className="mt-10 flex flex-col gap-1 border-t border-base py-5 text-[13px] text-discret sm:flex-row sm:justify-between">
       <p>{gauche}</p>
       {droite && <p>{droite}</p>}
     </footer>
@@ -516,7 +517,7 @@ export function Coquille({
   const propsMenu = { elements, actif, onNaviguer: naviguer, compteurs, logo, logoReduit, encart, habillage };
 
   return (
-    <div className="flex min-h-screen w-full bg-page font-sans text-principal">
+    <div className="app-titres flex min-h-screen w-full bg-page font-sans text-principal">
       <div className="sticky top-0 hidden h-screen shrink-0 lg:flex">
         {rail}
         <BarreLaterale {...propsMenu} replie={replie} />

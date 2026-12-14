@@ -28,9 +28,25 @@ export function BarreProgression({ valeur, ton = 'marque', label, hauteur = 'fin
 /**
  * Liste classée : visuel, libellé, barre et pourcentage, valeur à droite.
  * elements : [{ id, libelle, pourcentage, valeur, visuel? }]
+ * compacte : libellé et valeur sur la même ligne, barre dessous, sans pourcentage écrit (tableaux de bord).
  */
-export function ListeClassee({ elements, vide = null }) {
+export function ListeClassee({ elements, vide = null, compacte = false }) {
   if (!elements.length && vide) return <p className="py-6 text-center text-sm text-secondaire">{vide}</p>;
+  if (compacte) {
+    return (
+      <ul className="space-y-4">
+        {elements.map((e) => (
+          <li key={e.id || e.libelle}>
+            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 truncate text-principal">{e.libelle}</span>
+              {e.valeur !== undefined && <span className="shrink-0 font-semibold text-principal tabular-nums">{e.valeur}</span>}
+            </div>
+            <BarreProgression valeur={e.pourcentage} label={`${e.libelle} : ${e.valeur ?? `${e.pourcentage} %`}`} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <ul className="divide-y divide-dashed divide-base">
       {elements.map((e) => (

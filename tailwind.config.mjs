@@ -24,6 +24,7 @@ export default {
         sombre: v('fond-sombre'), // dégradés sur photo (from-sombre/90)
         whatsapp: '#25D366',
         statut: groupe('statut'), // badges : bg-statut-succes-doux text-statut-succes, danger, alerte, info
+        graphique: groupe('graphique'), // séries des graphiques : bg-graphique-bleu, stroke via rgb(var(--graphique-bleu))
       },
       backgroundColor: groupe('fond'), // bg-page, bg-surface, bg-doux, bg-sombre, bg-marque, bg-marque-survol…
       textColor: groupe('texte'), // text-principal, text-secondaire, text-discret, text-sur-marque, text-marque…
@@ -32,6 +33,7 @@ export default {
       outlineColor: { focus: v('etat-focus') },
       fontFamily: {
         sans: ['var(--font-jakarta)', 'system-ui', 'sans-serif'], // interface (Plus Jakarta Sans, comme JobStock)
+        titre: ['var(--font-titre)', 'var(--font-jakarta)', 'system-ui', 'sans-serif'], // titres de la plateforme (essai : Bricolage Grotesque)
         serif: ['Georgia', '"Times New Roman"', 'serif'], // contenus éditoriaux
       },
       boxShadow: { carte: '0 14px 34px rgb(var(--neutre-800) / 0.16)' },

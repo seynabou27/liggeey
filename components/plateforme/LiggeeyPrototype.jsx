@@ -114,7 +114,7 @@ import {
   Compass,
   LogOut,
 } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, PieChart, Pie, Cell, Tooltip, AreaChart, Area, CartesianGrid } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, PieChart, Pie, Cell, Tooltip, AreaChart, Area, CartesianGrid, ReferenceLine, LabelList } from "recharts";
 // Bibliothèque de l’application (components/app) : coquille, cartes, badges, tableaux… sur les tokens LIGGEEY.
 import * as App from "../app";
 import { site } from "@/lib/site";
@@ -540,7 +540,7 @@ function SSLNote({ masqueeMobile = false }) {
 
 function Pagination({ page, pageSize, totalItems, onPageChange }) {
   return (
-    <div className="mt-6 rounded-lg border border-base bg-surface px-5 py-3">
+    <div className="mt-4 px-1">
       <App.PaginationApp page={page} total={totalItems} parPage={pageSize} onChange={onPageChange} />
     </div>
   );
@@ -1569,11 +1569,11 @@ function EncartFormule({ onNavigate }) {
   if (!currentPlan) return null;
   const upgradeTo = planApi.nextPlan();
   return (
-    <div className="rounded-lg border border-sur-sombre bg-sombre-doux p-4 text-center">
-      <span className="mx-auto mb-3 inline-flex h-11 w-11 items-center justify-center rounded-full bg-marque text-sur-marque" aria-hidden="true">
-        <Crown size={20} />
-      </span>
-      <p className="text-sm font-semibold text-sur-sombre">{planApi.sansFormule ? currentPlan.nom : `Formule ${currentPlan.nom}`}</p>
+    <div className="rounded-lg border border-sur-sombre p-4">
+      <p className="flex items-center gap-2 text-sm font-semibold text-sur-sombre">
+        <Crown size={16} className="shrink-0 text-marque-vif" aria-hidden="true" />
+        {planApi.sansFormule ? currentPlan.nom : `Formule ${currentPlan.nom}`}
+      </p>
       <p className="mb-3 mt-1 text-xs text-sur-sombre-secondaire">
         {planApi.sansFormule ? `Passez à la formule ${upgradeTo?.nom} pour publier sans limite.` : upgradeTo ? `Passez ${upgradeTo.nom} pour être vu en priorité par les recruteurs.` : "Toutes les fonctions sont ouvertes."}
       </p>
@@ -1699,10 +1699,65 @@ function TodoPanel({ items, onNavigate }) {
   );
 }
 
+/* ----- Tableaux de bord (décembre 2026) -----
+   Plus sobres et plus parlants : la date et une phrase qui résume la situation de la personne, calculée sur
+   ses données (App.ResumeAccueil), les chiffres dans un seul bandeau (App.BandeauChiffres), « À faire » en tête
+   de la colonne de côté, avant le reste sur mobile (App.GrilleAccueil, App.ListeTaches), des lignes compactes
+   à la place des tableaux (App.ListeActivite). Même données qu’avant : seule la présentation change. */
+
+const JOURS_LONGS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+function dateAccueil() {
+  const d = demoNow();
+  const j = JOURS_LONGS[d.getDay()];
+  return `${j.charAt(0).toUpperCase()}${j.slice(1)} ${dateFr(d)}`;
+}
+/** « 1 candidature », « 3 candidatures » (pluriel régulier par défaut). */
+const nb = (n, mot, pluriel = `${mot}s`) => `${n} ${n > 1 ? pluriel : mot}`;
+/** « Vendredi 16 octobre » au milieu d’une phrase : « vendredi 16 octobre ». */
+const minusculeInitiale = (t) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/* Barre « Où en sont mes candidatures » : une couleur distincte par étape (les badges gardent STATUT_TONS). */
+const TONS_PARCOURS = {
+  "Candidature reçue": "neutre",
+  "Vue par le recruteur": "info",
+  "Entretien programmé": "marque",
+  "Candidature retenue": "succes",
+  "Réponse négative": "danger",
+};
+/** Assemble les phrases retenues (les vides sont ignorées). */
+const phrases = (...p) => p.filter(Boolean).join(" ");
+
+function TachesAccueil({ items = [], onNavigate }) {
+  return (
+    <App.ListeTaches
+      elements={items.map((it) => ({ label: it.label, icone: it.icon || AlertCircle, urgent: it.urgent, onClick: () => onNavigate(it.to, it.data) }))}
+    />
+  );
+}
+
 /* ---------- Screen 5 : Dashboard (Chercheur d’emploi) ---------- */
 
 function StatCard({ icon, value, label, detail, tone = "marque", onClick }) {
   return <App.CarteStat icone={icon} ton={tone} titre={label} detail={detail} valeur={value} onClick={onClick} />;
+}
+
+/* Chiffres d’un écran (décembre 2026) : les StatCard enfants sont regroupés dans un seul bandeau à filets,
+   comme sur les tableaux de bord (App.BandeauChiffres). Les conditions et fragments sont acceptés. */
+function GrilleChiffres({ children, className = "", label }) {
+  const elements = [];
+  const parcourir = (enfants) => React.Children.forEach(enfants, (e) => {
+    if (!React.isValidElement(e)) return;
+    if (e.type === React.Fragment) { parcourir(e.props.children); return; }
+    if (e.type === StatCard) {
+      const p = e.props;
+      elements.push({ libelle: p.label, valeur: p.value, detail: p.detail, onClick: p.onClick });
+    }
+  });
+  parcourir(children);
+  return (
+    <div className={className}>
+      <App.BandeauChiffres elements={elements} label={label} />
+    </div>
+  );
 }
 
 /* Ton de badge de chaque statut (App.Badge : succes, alerte, danger, info, marque, neutre). */
@@ -1793,101 +1848,99 @@ function DashboardScreen({ user, onNavigate, todos }) {
   const entretiens = candidatures.filter((c) => c.statut === "Entretien programmé").length;
   const COMPLETION = useCompletionChercheur().valeur;
 
-  /* Où en sont les candidatures : part de chaque statut */
+  /* Où en sont les candidatures : nombre par statut, du plus fréquent au plus rare */
   const parStatut = Object.entries(candidatures.reduce((acc, c) => ({ ...acc, [c.statut]: (acc[c.statut] || 0) + 1 }), {}))
     .sort((x, y) => y[1] - x[1])
-    .map(([statut, n]) => ({
-      id: statut,
-      libelle: statut,
-      pourcentage: Math.round((n / candidatures.length) * 100),
-      valeur: `${n} ${n > 1 ? "candidatures" : "candidature"}`,
-      visuel: <App.PastilleIcone icone={ClipboardList} ton={STATUT_TONS[statut] || "neutre"} taille="sm" />,
-    }));
+    .map(([statut, n]) => ({ libelle: statut, valeur: n, ton: TONS_PARCOURS[statut] || STATUT_TONS[statut] || "neutre" }));
+
+  const phrase = candidatures.length === 0
+    ? "Vous n’avez pas encore postulé. Les offres sont vérifiées par LIGGEEY avant d’être publiées."
+    : phrases(
+      entretiens ? `Vous avez ${nb(entretiens, "entretien programmé", "entretiens programmés")}.` : null,
+      enAttente ? `${nb(enAttente, "candidature attend", "candidatures attendent")} une réponse.` : "Aucune candidature n’attend de réponse.",
+      prochainCoaching ? `Prochain coaching : ${minusculeInitiale(prochainCoaching.date)}.` : null,
+    );
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">{demo || embauche ? "Voici un aperçu de votre recherche d’emploi et de votre nouveau poste." : "Voici un aperçu de votre recherche d’emploi."}</p>
+      <App.ResumeAccueil
+        date={dateAccueil()}
+        phrase={phrase}
+        actions={<App.Bouton petit onClick={() => onNavigate("offres")}>Voir les offres</App.Bouton>}
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={FileText} value={candidatures.length} label="Candidatures envoyées" detail="Depuis votre inscription" onClick={() => onNavigate("candidatures")} />
-        <StatCard icon={CalendarCheck} value={entretiens} label="Entretiens programmés" detail={entretiens ? "Préparez-vous avec votre mentor" : "Aucun pour le moment"} tone="info" />
-        <StatCard icon={Clock} value={enAttente} label="En attente de retour" detail={demo ? "Les recruteurs répondent sous 15 jours" : "Candidatures sans réponse pour l’instant"} tone="alerte" />
-        <App.CarteStat
-          icone={UserCircle2}
-          ton="succes"
-          titre="Profil complété"
-          detail="Un profil complet est vu plus souvent"
-          valeur={`${COMPLETION} %`}
-          visuel={<App.Anneau valeur={COMPLETION} taille={56} epaisseur={6} label={`Profil complété à ${COMPLETION} %`}>{" "}</App.Anneau>}
-          onClick={() => onNavigate("profil")}
-        />
-      </div>
+      <App.BandeauChiffres
+        elements={[
+          { libelle: "Candidatures envoyées", valeur: candidatures.length, detail: "Depuis votre inscription", onClick: () => onNavigate("candidatures") },
+          { libelle: "Entretiens programmés", valeur: entretiens, detail: entretiens ? "Préparez-vous avec votre mentor" : "Aucun pour le moment" },
+          { libelle: "En attente de retour", valeur: enAttente, detail: demo ? "Les recruteurs répondent sous 15 jours" : "Sans réponse pour l’instant", onClick: () => onNavigate("candidatures") },
+          { libelle: "Profil complété", valeur: `${COMPLETION} %`, progression: COMPLETION, detail: COMPLETION < 100 ? "Un profil complet est vu plus souvent" : "Votre profil est complet", onClick: () => onNavigate("profil") },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte
-          titre="Candidatures récentes"
-          className="xl:col-span-2"
-          actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("candidatures")}>Tout voir</App.Bouton>}
-        >
-          <App.Tableau
-            legende="Candidatures récentes"
-            cleLigne="poste"
-            lignes={candidatures.slice(0, 5)}
-            onLigne={() => onNavigate("candidatures")}
-            colonnes={[
-              { cle: "poste", titre: "Poste", rendu: (c) => <App.CelluleIdentite visuel={<App.Avatar nom={c.entreprise} taille="sm" ton="neutre" />} titre={c.poste} sousTitre={c.entreprise} /> },
-              { cle: "ville", titre: "Ville" },
-              { cle: "date", titre: "Envoyée le", masqueMobile: true },
-              { cle: "statut", titre: "Statut", rendu: (c) => <StatusBadge status={c.statut} /> },
-            ]}
-          />
-        </App.Carte>
-
-        {!mentor ? (
-          <App.Carte titre="Être accompagné">
-            <App.EtatVide
-              icone={UsersRound}
-              titre="Un mentor pour vous préparer"
-              texte="Des professionnels validés par LIGGEEY vous aident pour votre CV, vos entretiens et votre orientation."
-              action={<App.Bouton petit variante="neutre" onClick={() => onNavigate("mentors")}>Découvrir les mentors</App.Bouton>}
-            />
+      <App.GrilleAccueil
+        taches={<TachesAccueil items={todos} onNavigate={onNavigate} />}
+        principal={
+          <App.Carte titre="Mes candidatures" actions={candidatures.length > 0 && <App.LienCarte onClick={() => onNavigate("candidatures")}>Tout voir</App.LienCarte>} flush>
+            {parStatut.length > 0 && (
+              <div className="px-6 pb-4 pt-2">
+                <App.BarreRepartition segments={parStatut} label={`Où en sont mes candidatures : ${parStatut.map((p) => `${p.libelle} ${p.valeur}`).join(", ")}`} />
+              </div>
+            )}
+            {candidatures.length ? (
+              <App.ListeActivite
+                label="Candidatures récentes"
+                elements={candidatures.slice(0, 5).map((c, i) => ({
+                  id: `${c.poste}-${i}`,
+                  visuel: <App.Avatar nom={c.entreprise} taille="sm" ton="neutre" />,
+                  titre: c.poste,
+                  sousTitre: `${c.entreprise} · ${c.ville}`,
+                  meta: c.date,
+                  badge: <StatusBadge status={c.statut} />,
+                }))}
+                onElement={() => onNavigate("candidatures")}
+              />
+            ) : (
+              <App.EtatVide
+                icone={ClipboardList}
+                titre="Pas encore de candidature"
+                texte="Dès votre première candidature, vous verrez ici où en est chacune."
+                action={<App.Bouton petit onClick={() => onNavigate("offres")}>Voir les offres</App.Bouton>}
+              />
+            )}
           </App.Carte>
-        ) : (
-        <App.Carte titre={demo ? "Mon mentor" : "Mon prochain coaching"}>
-          <div className="flex flex-col items-center text-center">
-            {mentor.photo ? <SafeImg src={mentor.photo} alt={mentor.nom} className="mb-3 h-20 w-20 rounded-full object-cover" /> : <div className="mb-3"><App.Avatar nom={mentor.nom} taille="lg" /></div>}
-            <p className="font-semibold text-principal">{mentor.nom}</p>
-            <p className="text-sm text-discret">{mentor.role}</p>
-          </div>
-          <div className="my-5 flex items-center gap-3 rounded-md bg-doux px-4 py-3.5 text-sm">
-            <App.PastilleIcone icone={CalendarDays} taille="sm" />
-            <span className="min-w-0">
-              <span className="block text-xs text-discret">Prochain coaching</span>
-              <span className="block font-semibold text-principal">{prochainCoaching ? prochainCoaching.date : "Aucun coaching prévu"}</span>
-            </span>
-          </div>
-          <App.Bouton pleineLargeur variante="neutre" onClick={() => onNavigate("mentors", { mentorId: mentor.id })}>
-            {demo ? "Voir mon mentor" : "Voir le mentor"}
-          </App.Bouton>
-        </App.Carte>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte titre="Où en sont mes candidatures" sousTitre="Répartition par statut" className="xl:col-span-2">
-          {parStatut.length ? (
-            <App.ListeClassee elements={parStatut} />
+        }
+        cote={
+          !mentor ? (
+            <App.Carte titre="Être accompagné">
+              <p className="text-sm text-secondaire">Des professionnels validés par LIGGEEY vous aident pour votre CV, vos entretiens et votre orientation.</p>
+              <div className="mt-4">
+                <App.Bouton petit variante="neutre" onClick={() => onNavigate("mentors")}>Découvrir les mentors</App.Bouton>
+              </div>
+            </App.Carte>
           ) : (
-            <App.EtatVide
-              icone={ClipboardList}
-              titre="Pas encore de candidature"
-              texte="Dès votre première candidature, vous verrez ici où en est chacune."
-              action={<App.Bouton petit onClick={() => onNavigate("offres")}>Voir les offres</App.Bouton>}
-            />
-          )}
-        </App.Carte>
-        <TodoPanel items={todos} onNavigate={onNavigate} />
-      </div>
+            <App.Carte titre={demo ? "Mon mentor" : "Mon prochain coaching"}>
+              <div className="flex items-center gap-3">
+                {mentor.photo ? <SafeImg src={mentor.photo} alt={mentor.nom} className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <App.Avatar nom={mentor.nom} taille="md" />}
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-principal">{mentor.nom}</p>
+                  <p className="truncate text-sm text-discret">{mentor.role}</p>
+                </div>
+              </div>
+              <p className="mt-4 flex items-start gap-2 border-t border-base pt-4 text-sm">
+                <CalendarDays size={16} className="mt-0.5 shrink-0 text-discret" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block text-discret">Prochain coaching</span>
+                  <span className="block font-medium text-principal">{prochainCoaching ? prochainCoaching.date : "Aucun coaching prévu"}</span>
+                </span>
+              </p>
+              <div className="mt-4">
+                <App.LienCarte onClick={() => onNavigate("mentors", { mentorId: mentor.id })}>{demo ? "Voir mon mentor" : "Voir le mentor"}</App.LienCarte>
+              </div>
+            </App.Carte>
+          )
+        }
+      />
       <PubTableauDeBord espace="chercheur" />
     </div>
   );
@@ -1956,12 +2009,24 @@ function BoutonRetour({ onClick, children }) {
   );
 }
 
+/* Barre de recherche et de filtres d’une liste : une ligne sans cadre (décembre 2026). */
 function BarreFiltres({ label, children }) {
   return (
-    <section className="rounded-lg border border-base bg-surface p-4" aria-label={label}>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">{children}</div>
+    <section aria-label={label}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">{children}</div>
     </section>
   );
+}
+
+/* Filtres d’une liste (décembre 2026) : onglets à compte (App.FiltresOnglets) à la place des pastilles.
+   Accepte les options des anciens App.Segments : un libellé « Toutes (4) » donne « Toutes » et le compte 4. */
+function SegmentsListe({ options, actif, onChange, label }) {
+  const opts = options.map((o) => {
+    const { id, label: texte } = typeof o === "string" ? { id: o, label: o } : o;
+    const m = String(texte).match(/^(.*?)\s*\((\d+)\)$/);
+    return m ? { id, label: m[1], compte: Number(m[2]) } : { id, label: texte };
+  });
+  return <App.FiltresOnglets options={opts} actif={actif} onChange={onChange} label={label} />;
 }
 
 function CompteResultats({ n, nom, feminin = false }) {
@@ -1973,22 +2038,25 @@ function CompteResultats({ n, nom, feminin = false }) {
   );
 }
 
+/* En-tête de fiche à plat (décembre 2026) : pas de cadre ni de bandeau, un filet en dessous.
+   Le visuel, le titre et le sous-titre à gauche ; les badges et les informations en dessous ; les actions à droite. */
 function EnTeteFiche({ visuel, badges, titre, sousTitre, meta, actions }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-base bg-surface">
-      <div className="h-2 bg-marque" aria-hidden="true" />
-      <div className="flex flex-col gap-5 p-6 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          {visuel}
-          <div className="min-w-0">
-            {badges && <div className="mb-2 flex flex-wrap items-center gap-2">{badges}</div>}
-            <h2 className="text-xl font-semibold leading-snug text-principal sm:text-2xl">{titre}</h2>
-            {sousTitre && <p className="mt-0.5 text-secondaire">{sousTitre}</p>}
-            {meta && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{meta}</div>}
-          </div>
+    <section className="flex flex-col gap-5 border-b border-base pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex min-w-0 flex-1 items-start gap-4">
+        {visuel}
+        <div className="min-w-0">
+          <h2 className="text-[22px] font-semibold leading-tight tracking-tight text-principal sm:text-[26px]">{titre}</h2>
+          {sousTitre && <p className="mt-1 text-[15px] text-secondaire">{sousTitre}</p>}
+          {(badges || meta) && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {badges && <span className="flex flex-wrap items-center gap-2">{badges}</span>}
+              {meta}
+            </div>
+          )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </section>
   );
 }
@@ -2007,17 +2075,9 @@ function MiseEnPageFiche({ principal, cote }) {
 function ApercuFiche({ titre, items }) {
   return (
     <App.Carte titre={titre}>
-      <dl className="space-y-4">
-        {items.filter((i) => i.valeur !== undefined && i.valeur !== null && i.valeur !== "").map(({ icone, libelle, valeur }) => (
-          <div key={libelle} className="flex items-start gap-3">
-            <App.PastilleIcone icone={icone} ton="marque" forme="carre" />
-            <div className="min-w-0">
-              <dt className="text-xs font-medium text-discret">{libelle}</dt>
-              <dd className="text-sm font-semibold text-principal">{valeur}</dd>
-            </div>
-          </div>
-        ))}
-      </dl>
+      <div className="-my-3">
+        <App.ListeDefinitions elements={items.map(({ icone, libelle, valeur }) => ({ icone, libelle, valeur }))} />
+      </div>
     </App.Carte>
   );
 }
@@ -2075,31 +2135,28 @@ function ListeVide({ icone = Search, titre, texte, action }) {
 
 /* Carte horizontale des listes : visuel, titre et badges, sous-titre, informations, contenu libre, actions à droite.
    Toute la carte ouvre la fiche (onOpen) ; les actions de droite ne la déclenchent pas. */
-function CarteListe({ visuel, titre, badges, sousTitre, meta, children, aside, actions, onOpen, accent = false }) {
+function CarteListe({ visuel, titre, badges, sousTitre, meta, children, aside, actions, onOpen, accent = false, labelOuvrir }) {
+  const droite = (aside || actions || onOpen) ? (
+    <>
+      {aside}
+      {actions}
+      {onOpen && <ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />}
+    </>
+  ) : null;
   return (
-    <article
-      onClick={onOpen}
-      className={`group flex flex-col gap-4 rounded-lg border bg-surface p-5 transition-shadow hover:shadow-carte sm:flex-row sm:items-center ${onOpen ? "cursor-pointer" : ""} ${accent ? "border-marque" : "border-base"}`}
+    <App.LigneListe
+      visuel={visuel}
+      titre={titre}
+      badges={badges}
+      sousTitre={sousTitre}
+      meta={meta}
+      droite={droite}
+      onOuvrir={onOpen}
+      labelOuvrir={labelOuvrir}
+      accent={accent}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        {visuel}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className={`text-base font-semibold text-principal ${onOpen ? "group-hover:text-marque" : ""}`}>{titre}</h3>
-            {badges}
-          </div>
-          {sousTitre && <p className="mt-0.5 text-sm text-secondaire">{sousTitre}</p>}
-          {meta && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{meta}</div>}
-          {children}
-        </div>
-      </div>
-      {(aside || actions) && (
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0" onClick={(e) => e.stopPropagation()}>
-          {aside}
-          {actions}
-        </div>
-      )}
-    </article>
+      {children}
+    </App.LigneListe>
   );
 }
 
@@ -2172,43 +2229,32 @@ function FriseParcours({ etapes }) {
   );
 }
 
-function OfferCard({ offre, onOpen, applied, saved, onToggleSave }) {
+/* Ligne d’offre (décembre 2026) : toute la ligne ouvre l’offre ; signet et statut à droite.
+   actif : offre ouverte dans le volet de droite (vue en deux volets). */
+function OfferCard({ offre, onOpen, applied, saved, onToggleSave, actif = false, compacte = false }) {
   const publiee = publieeIlYa(offre.publieeLe);
   return (
-    <article
-      onClick={() => onOpen(offre)}
-      className="group flex cursor-pointer flex-col gap-4 rounded-lg border border-base bg-surface p-5 transition-shadow hover:shadow-carte sm:flex-row sm:items-center"
-    >
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <LogoEntreprise nom={offre.entreprise} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-principal group-hover:text-marque">{offre.titre}</h3>
-            {offre.sponsorisee && <PremiumChip label="Sponsorisée" />}
-          </div>
-          <p className="mt-0.5 text-sm text-secondaire">{offre.entreprise} · {offre.secteur}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <App.Badge ton="info" taille="moyen">{offre.contrat}</App.Badge>
-            <MetaOffre icone={MapPin}>{offre.localisation}</MetaOffre>
-            {offre.experience && <MetaOffre icone={Briefcase}>{offre.experience}</MetaOffre>}
-            {publiee && <MetaOffre icone={Clock}>{publiee}</MetaOffre>}
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0">
-        {applied && <App.Badge ton="succes" point taille="moyen" className="mr-auto sm:mr-1">Déjà postulé</App.Badge>}
+    <App.LigneListe
+      actif={actif}
+      visuel={<LogoEntreprise nom={offre.entreprise} />}
+      titre={offre.titre}
+      labelOuvrir={`Voir l’offre : ${offre.titre}, ${offre.entreprise}`}
+      onOuvrir={() => onOpen(offre)}
+      badges={offre.sponsorisee && <PremiumChip label="Sponsorisée" />}
+      sousTitre={compacte ? offre.entreprise : `${offre.entreprise} · ${offre.secteur}`}
+      meta={<>
+        <App.Badge ton="info" taille="moyen">{offre.contrat}</App.Badge>
+        <MetaOffre icone={MapPin}>{offre.localisation}</MetaOffre>
+        {!compacte && offre.experience && <MetaOffre icone={Briefcase}>{offre.experience}</MetaOffre>}
+        {publiee && <MetaOffre icone={Clock}>{publiee}</MetaOffre>}
+        {compacte && applied && <App.Badge ton="succes" point taille="moyen">Déjà postulé</App.Badge>}
+      </>}
+      droite={<>
+        {!compacte && applied && <App.Badge ton="succes" point taille="moyen">Déjà postulé</App.Badge>}
         {onToggleSave && <BoutonSauvegarde saved={saved} onToggle={onToggleSave} titre={offre.titre} />}
-        <App.Bouton
-          petit
-          variante={applied ? "neutre" : "principal"}
-          onClick={(e) => { e.stopPropagation(); onOpen(offre); }}
-          aria-label={`Voir l’offre : ${offre.titre}`}
-          className={applied ? "" : "ml-auto sm:ml-0"}
-        >
-          Voir l’offre
-        </App.Bouton>
-      </div>
-    </article>
+        {!compacte && <ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />}
+      </>}
+    />
   );
 }
 
@@ -2240,7 +2286,8 @@ function messagePartageOffre(o) {
   return `Offre vérifiée sur LIGGEEY : ${o.titre} chez ${o.entreprise} (${o.localisation}). Créez votre compte pour postuler.`;
 }
 
-function OffreDetail({ offre, similaires = [], onOpen, onBack, onNavigate, saved, onToggleSave }) {
+/* volet : affichée dans le volet de droite de la vue en deux volets (une seule colonne, sans retour ni offres similaires). */
+function OffreDetail({ offre, similaires = [], onOpen, onBack, onNavigate, saved, onToggleSave, volet = false }) {
   const { existing, restantes, planApi, postuler } = usePostuler(offre);
   const [candidatures] = useStore("candidatures-chercheur", CANDIDATURES);
   const publiee = publieeIlYa(offre.publieeLe);
@@ -2253,6 +2300,92 @@ function OffreDetail({ offre, similaires = [], onOpen, onBack, onNavigate, saved
     { icone: Wallet, libelle: "Salaire", valeur: offre.salaire },
     { icone: Clock, libelle: "Date limite", valeur: offre.dateLimite },
   ].filter((i) => i.valeur);
+
+  const lienPartage = (
+    <a
+      href={lienPartageWhatsApp(messagePartageOffre(offre))}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Partager « ${offre.titre} » sur WhatsApp`}
+      title="Partager sur WhatsApp"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-base text-secondaire transition-colors hover:border-forte hover:text-principal"
+    >
+      <Share2 size={18} strokeWidth={1.75} aria-hidden="true" />
+    </a>
+  );
+  const quota = restantes !== UNLIMITED && !existing && (
+    <p className={`text-sm ${restantes > 0 ? "text-discret" : "text-statut-danger"}`}>
+      {restantes > 0
+        ? `Il vous reste ${restantes} candidature${restantes > 1 ? "s" : ""} ce mois-ci avec la formule ${planApi.plan.nom}.`
+        : `Vous avez utilisé toutes vos candidatures du mois avec la formule ${planApi.plan.nom}.`}
+    </p>
+  );
+
+  if (volet) {
+    return (
+      <article className="divide-y divide-base" aria-labelledby={`offre-${cleOffre(offre)}`}>
+        <header className="space-y-4 p-6">
+          <div className="flex items-start gap-4">
+            <LogoEntreprise nom={offre.entreprise} />
+            <div className="min-w-0">
+              <h2 id={`offre-${cleOffre(offre)}`} className="text-xl font-semibold leading-snug text-principal">{offre.titre}</h2>
+              <p className="mt-0.5 text-[15px] text-secondaire">{offre.entreprise} · {offre.localisation}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <App.Badge ton="succes" taille="moyen"><BadgeCheck size={13} aria-hidden="true" /> Offre vérifiée</App.Badge>
+            <App.Badge ton="info" taille="moyen">{offre.contrat}</App.Badge>
+            {offre.sponsorisee && <PremiumChip label="Sponsorisée" />}
+            {publiee && <span className="text-[13px] text-discret">{publiee}</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {existing ? (
+              <>
+                <StatusBadge status={existing.statut} />
+                {onNavigate && <App.Bouton petit variante="neutre" onClick={() => onNavigate("candidatures")}>Suivre ma candidature</App.Bouton>}
+              </>
+            ) : (
+              <App.Bouton onClick={postuler}>
+                <Send size={16} aria-hidden="true" /> Postuler
+              </App.Bouton>
+            )}
+            <BoutonSauvegarde saved={saved} onToggle={onToggleSave} titre={offre.titre} />
+            {lienPartage}
+          </div>
+          {existing ? <p className="text-sm text-secondaire">Vous avez postulé le {existing.date}. Nous vous informons à chaque étape.</p> : quota}
+        </header>
+
+        <section className="p-6">
+          <h3 className="mb-3 text-sm font-semibold text-principal">Description du poste</h3>
+          <p className="text-[15px] leading-[1.7] text-secondaire">{offre.description}</p>
+        </section>
+
+        {offre.missions?.length > 0 && (
+          <section className="p-6">
+            <h3 className="mb-3 text-sm font-semibold text-principal">Vos missions</h3>
+            <ListeCoches items={offre.missions} />
+          </section>
+        )}
+
+        {offre.competences?.length > 0 && (
+          <section className="p-6">
+            <h3 className="mb-3 text-sm font-semibold text-principal">Compétences recherchées</h3>
+            <Etiquettes items={offre.competences} />
+          </section>
+        )}
+
+        <section className="px-6 py-3">
+          <h3 className="sr-only">Aperçu de l’offre</h3>
+          <App.ListeDefinitions elements={apercu} />
+        </section>
+
+        <p className="flex items-start gap-2 p-6 text-sm text-secondaire">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-marque" aria-hidden="true" />
+          Entreprise et offre vérifiées par l’équipe LIGGEEY. Votre profil est transmis au recruteur quand vous postulez.
+        </p>
+      </article>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -2363,11 +2496,11 @@ function OffreDetail({ offre, similaires = [], onOpen, onBack, onNavigate, saved
       {similaires.length > 0 && (
         <section>
           <h2 className="mb-4 text-lg font-semibold text-principal">Offres similaires</h2>
-          <div className="space-y-4">
+          <App.ListeGroupee>
             {similaires.map((o) => (
               <OfferCard key={cleOffre(o)} offre={o} onOpen={onOpen} applied={candidatures.some((c) => c.poste === o.titre && c.entreprise === o.entreprise)} />
             ))}
-          </div>
+        </App.ListeGroupee>
         </section>
       )}
     </div>
@@ -2424,16 +2557,22 @@ function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
   const filtresActifs = q || secteur !== "tous" || contrat !== "tous" || vue !== "toutes";
   const reinitialiser = () => { setQuery(""); setSecteur("tous"); setContrat("tous"); setVue("toutes"); setPage(1); };
 
-  const selected = ALL_OFFRES.find((o) => cleOffre(o) === selectedKey);
-  const ouvrir = (o) => { setSelectedKey(cleOffre(o)); window.scrollTo(0, 0); };
+  const large = App.useEcranLarge(1280);
+  // Vue en deux volets (≥ 1 280 px) : la première offre de la liste s’ouvre d’office à droite.
+  const selected = ALL_OFFRES.find((o) => cleOffre(o) === selectedKey) || (large ? filtered[0] : null);
+  const ouvrir = (o) => {
+    setSelectedKey(cleOffre(o));
+    if (!large) window.scrollTo(0, 0);
+    else document.getElementById("volet-offre")?.scrollTo?.(0, 0);
+  };
 
-  if (selected) {
+  if (selected && !large) {
     const similaires = ALL_OFFRES
-      .filter((o) => cleOffre(o) !== selectedKey && (o.secteur === selected.secteur || o.contrat === selected.contrat))
+      .filter((o) => cleOffre(o) !== cleOffre(selected) && (o.secteur === selected.secteur || o.contrat === selected.contrat))
       .slice(0, 3);
     return (
       <OffreDetail
-        key={selectedKey}
+        key={cleOffre(selected)}
         offre={selected}
         similaires={similaires}
         onOpen={ouvrir}
@@ -2445,21 +2584,46 @@ function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <p className="text-sm text-secondaire">
-        Toutes les offres sont vérifiées par l’équipe LIGGEEY. Chaque candidature reçoit un statut réel, mis à jour à chaque étape.
-      </p>
+  const nbSauvegardees = sauvegardees.filter((k) => ALL_OFFRES.some((o) => cleOffre(o) === k)).length;
+  const liste = paged.length > 0 ? (
+    <App.ListeGroupee label="Offres d’emploi">
+      {paged.map((o) => (
+        <OfferCard
+          key={cleOffre(o)}
+          offre={o}
+          onOpen={ouvrir}
+          applied={aPostule(o)}
+          saved={estSauvegardee(o)}
+          onToggleSave={() => basculer(o)}
+          actif={large && selected && cleOffre(o) === cleOffre(selected)}
+          compacte={large}
+        />
+      ))}
+    </App.ListeGroupee>
+  ) : (
+    <div className="rounded-lg border border-base bg-surface">
+      <App.EtatVide
+        icone={vue === "sauvegardees" && !q ? Bookmark : Search}
+        titre={vue === "sauvegardees" && !q ? "Aucune offre sauvegardée" : "Aucune offre ne correspond à votre recherche"}
+        texte={vue === "sauvegardees" && !q ? "Touchez l’icône de signet sur une offre pour la retrouver ici." : "Essayez d’autres mots-clés ou retirez un filtre."}
+        action={filtresActifs && <App.Bouton petit variante="neutre" onClick={reinitialiser}>Effacer les filtres</App.Bouton>}
+      />
+    </div>
+  );
 
-      {/* Barre de recherche et filtres */}
-      <BarreFiltres label="Rechercher et filtrer les offres">
+  return (
+    <div className="space-y-5">
+      <App.IntroEcran texte="Toutes les offres sont vérifiées par l’équipe LIGGEEY. Chaque candidature reçoit un statut réel, mis à jour à chaque étape." />
+
+      <section aria-label="Rechercher et filtrer les offres" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <App.ChampRecherche
             variante="carre"
             valeur={query}
             onChange={(v) => { setQuery(v); setPage(1); }}
             placeholder="Poste, entreprise, compétence ou ville…"
             label="Rechercher une offre d’emploi"
-            className="w-full lg:flex-1"
+            className="w-full sm:flex-1 sm:min-w-[260px]"
           />
           <div className="flex flex-wrap items-center gap-2">
             <App.SelecteurPeriode
@@ -2477,41 +2641,58 @@ function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
               options={[{ id: "tous", label: "Tous les contrats" }, ...contrats]}
             />
           </div>
-      </BarreFiltres>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <App.FiltresOnglets
+            label="Afficher"
+            actif={vue}
+            onChange={(v) => { setVue(v); setPage(1); }}
+            options={[
+              { id: "toutes", label: "Toutes", compte: ALL_OFFRES.length },
+              { id: "sauvegardees", label: "Sauvegardées", compte: nbSauvegardees },
+            ]}
+          />
+          <div className="flex items-center gap-3">
+            {filtresActifs && (
+              <button type="button" onClick={reinitialiser} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-secondaire hover:bg-doux hover:text-principal">
+                <X size={14} aria-hidden="true" /> Effacer les filtres
+              </button>
+            )}
+            <CompteResultats n={filtered.length} nom="offre" feminin />
+          </div>
+        </div>
+      </section>
 
-      {/* Résultats */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
-          label="Afficher"
-          actif={vue}
-          onChange={(v) => { setVue(v); setPage(1); }}
-          options={[
-            { id: "toutes", label: `Toutes (${ALL_OFFRES.length})` },
-            { id: "sauvegardees", label: `Sauvegardées (${sauvegardees.filter((k) => ALL_OFFRES.some((o) => cleOffre(o) === k)).length})` },
-          ]}
-        />
-        <CompteResultats n={filtered.length} nom="offre" feminin />
-      </div>
-
-      {paged.length > 0 ? (
-        <div className="space-y-4">
-          {paged.map((o) => (
-            <OfferCard key={cleOffre(o)} offre={o} onOpen={ouvrir} applied={aPostule(o)} saved={estSauvegardee(o)} onToggleSave={() => basculer(o)} />
-          ))}
+      {large ? (
+        <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-5">
+          <div className="min-w-0">
+            {liste}
+            {filtered.length > OFFRES_PAR_PAGE && (
+              <Pagination page={pageCourante} pageSize={OFFRES_PAR_PAGE} totalItems={filtered.length} onPageChange={setPage} />
+            )}
+          </div>
+          {selected ? (
+            <div id="volet-offre" className="sticky top-[88px] max-h-[calc(100vh-112px)] overflow-y-auto rounded-lg border border-base bg-surface" aria-live="polite">
+              <OffreDetail
+                key={cleOffre(selected)}
+                volet
+                offre={selected}
+                onNavigate={onNavigate}
+                saved={estSauvegardee(selected)}
+                onToggleSave={() => basculer(selected)}
+              />
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-base p-10 text-center text-sm text-secondaire">Choisissez une offre pour la lire ici.</div>
+          )}
         </div>
       ) : (
-        <div className="rounded-lg border border-base bg-surface">
-          <App.EtatVide
-            icone={vue === "sauvegardees" && !q ? Bookmark : Search}
-            titre={vue === "sauvegardees" && !q ? "Aucune offre sauvegardée" : "Aucune offre ne correspond à votre recherche"}
-            texte={vue === "sauvegardees" && !q ? "Touchez l’icône de signet sur une offre pour la retrouver ici." : "Essayez d’autres mots-clés ou retirez un filtre."}
-            action={filtresActifs && <App.Bouton petit variante="neutre" onClick={reinitialiser}>Effacer les filtres</App.Bouton>}
-          />
-        </div>
-      )}
-
-      {filtered.length > OFFRES_PAR_PAGE && (
-        <Pagination page={pageCourante} pageSize={OFFRES_PAR_PAGE} totalItems={filtered.length} onPageChange={setPage} />
+        <>
+          {liste}
+          {filtered.length > OFFRES_PAR_PAGE && (
+            <Pagination page={pageCourante} pageSize={OFFRES_PAR_PAGE} totalItems={filtered.length} onPageChange={setPage} />
+          )}
+        </>
       )}
     </div>
   );
@@ -2521,34 +2702,23 @@ function OffresScreen({ extraOffres = [], offres = null, onNavigate }) {
 
 const STEP_LABELS = ["Reçue", "Vue", "Entretien", "Réponse"];
 
+/* Avancement d’une candidature (décembre 2026) : 4 segments fins et leurs libellés, l’étape en cours en demi-gras. */
 function CandidatureStepper({ step, negative }) {
-  const lineColor = negative ? COLORS.danger : COLORS.orange;
+  const couleur = negative ? COLORS.danger : COLORS.orange;
+  const courant = Math.min(Math.max(step, 1), STEP_LABELS.length);
   return (
-    <div className="flex items-center mt-4">
-      {STEP_LABELS.map((label, i) => {
-        const n = i + 1;
-        const done = n <= step;
-        return (
-          <React.Fragment key={label}>
-            <div className="flex flex-col items-center">
-              <div
-                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold"
-                style={{
-                  background: done ? lineColor : COLORS.surface,
-                  color: done ? (negative ? COLORS.onDark : COLORS.onOrange) : COLORS.slateLight,
-                  border: done ? "none" : `1px solid ${COLORS.border}`,
-                }}
-              >
-                {n}
-              </div>
-              <span className="text-xs mt-1.5" style={{ color: done ? COLORS.slate : COLORS.slateLight }}>{label}</span>
-            </div>
-            {i < STEP_LABELS.length - 1 && (
-              <div className="flex-1 h-[2px] mx-1 -mt-4" style={{ background: n < step ? lineColor : COLORS.border }} />
-            )}
-          </React.Fragment>
-        );
-      })}
+    <div className="mt-3 max-w-md">
+      <p className="sr-only">Étape {courant} sur {STEP_LABELS.length} : {STEP_LABELS[courant - 1]}{negative ? " (réponse négative)" : ""}</p>
+      <div className="grid grid-cols-4 gap-1" aria-hidden="true">
+        {STEP_LABELS.map((label, i) => (
+          <span key={label} className="h-1 rounded-full" style={{ background: i < step ? couleur : COLORS.border }} />
+        ))}
+      </div>
+      <div className="mt-1.5 grid grid-cols-4 gap-1 text-xs" aria-hidden="true">
+        {STEP_LABELS.map((label, i) => (
+          <span key={label} className={i + 1 === courant ? "font-semibold text-principal" : i < step ? "text-secondaire" : "text-discret"}>{label}</span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -2573,9 +2743,7 @@ function CandidatureCard({ c, onNavigate }) {
         <MetaOffre icone={CalendarDays}>Postulé le {c.date}</MetaOffre>
       </>}
     >
-      <div className="max-w-md">
-        <CandidatureStepper step={c.step} negative={c.negative} />
-      </div>
+      <CandidatureStepper step={c.step} negative={c.negative} />
       {c.negative && (
         <p className="mt-4 rounded-md bg-statut-danger-doux px-4 py-3 text-sm text-statut-danger">
           <span className="font-semibold">Motif communiqué par le recruteur : </span>{c.motif}
@@ -2607,40 +2775,39 @@ function CandidaturesScreen({ onNavigate }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">
-        Suivez l’avancement de vos candidatures : chaque réponse de l’entreprise apparaît ici.
-      </p>
+      <App.IntroEcran
+        texte="Suivez l’avancement de vos candidatures : chaque réponse de l’entreprise apparaît ici."
+        actions={onNavigate && (
+          <App.Bouton petit variante="neutre" onClick={() => onNavigate("offres")}>
+            <Briefcase size={15} aria-hidden="true" /> Voir les offres
+          </App.Bouton>
+        )}
+      />
 
-      <BarreFiltres label="Rechercher dans mes candidatures">
+      <section aria-label="Rechercher et filtrer mes candidatures" className="flex flex-col gap-3">
         <App.ChampRecherche
           variante="carre"
           valeur={query}
           onChange={(v) => { setQuery(v); pagination.setPage(1); }}
           placeholder="Poste, entreprise ou ville…"
           label="Rechercher une candidature"
-          className="w-full lg:flex-1"
+          className="w-full"
         />
-        {onNavigate && (
-          <App.Bouton petit variante="doux" onClick={() => onNavigate("offres")}>
-            <Briefcase size={15} aria-hidden="true" /> Voir les offres
-          </App.Bouton>
-        )}
-      </BarreFiltres>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
-          label="Afficher"
-          actif={groupe}
-          onChange={(v) => { setGroupe(v); pagination.setPage(1); }}
-          options={GROUPES_CANDIDATURE.map((g) => ({ id: g.id, label: `${g.label} (${candidatures.filter(g.test).length})` }))}
-        />
-        <CompteResultats n={filtered.length} nom="candidature" feminin />
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentsListe
+            label="Afficher"
+            actif={groupe}
+            onChange={(v) => { setGroupe(v); pagination.setPage(1); }}
+            options={GROUPES_CANDIDATURE.map((g) => ({ id: g.id, label: `${g.label} (${candidatures.filter(g.test).length})` }))}
+          />
+          <CompteResultats n={filtered.length} nom="candidature" feminin />
+        </div>
+      </section>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((c) => <CandidatureCard key={c.id || c.poste} c={c} onNavigate={onNavigate} />)}
-        </div>
+        </App.ListeGroupee>
       ) : candidatures.length === 0 ? (
         <ListeVide
           icone={ClipboardList}
@@ -2733,44 +2900,30 @@ function VisuelFormation({ taille = "md" }) {
 function FormationCard({ f, onOpen, premium, locked, inscrit = false, progression = 0 }) {
   const terminee = inscrit && progression >= 100;
   return (
-    <article
-      onClick={() => onOpen(f)}
-      className="group flex cursor-pointer flex-col gap-4 rounded-lg border border-base bg-surface p-5 transition-shadow hover:shadow-carte sm:flex-row sm:items-center"
+    <App.LigneListe
+      visuel={<VisuelFormation />}
+      titre={f.nom}
+      labelOuvrir={`${inscrit ? (terminee ? "Voir" : "Continuer") : "Voir"} la formation : ${f.nom}`}
+      onOuvrir={() => onOpen(f)}
+      badges={premium && <PremiumChip locked={locked} />}
+      sousTitre={f.tagline}
+      meta={<>
+        <MetaOffre icone={Layers}>{f.modules} modules</MetaOffre>
+        <MetaOffre icone={Clock}>{f.heures} h</MetaOffre>
+        <MetaOffre icone={CalendarDays}>{dureeFromHeures(f.heures)}</MetaOffre>
+      </>}
+      droite={<>
+        {inscrit && <App.Badge ton={terminee ? "succes" : "marque"} point taille="moyen">{terminee ? "Terminée" : "Inscrit"}</App.Badge>}
+        <ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
+      </>}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <VisuelFormation />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-principal group-hover:text-marque">{f.nom}</h3>
-            {premium && <PremiumChip locked={locked} />}
-          </div>
-          {f.tagline && <p className="mt-0.5 text-sm text-secondaire">{f.tagline}</p>}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <MetaOffre icone={Layers}>{f.modules} modules</MetaOffre>
-            <MetaOffre icone={Clock}>{f.heures} h</MetaOffre>
-            <MetaOffre icone={CalendarDays}>{dureeFromHeures(f.heures)}</MetaOffre>
-          </div>
-          {inscrit && (
-            <div className="mt-3 flex max-w-sm items-center gap-3">
-              <App.BarreProgression valeur={progression} ton={terminee ? "succes" : "marque"} label={`Progression : ${progression} %`} />
-              <span className="shrink-0 text-xs font-semibold text-secondaire">{progression} %</span>
-            </div>
-          )}
+      {inscrit && (
+        <div className="mt-3 flex max-w-sm items-center gap-3">
+          <App.BarreProgression valeur={progression} ton={terminee ? "succes" : "marque"} label={`Progression : ${progression} %`} />
+          <span className="shrink-0 text-xs font-semibold tabular-nums text-secondaire">{progression} %</span>
         </div>
-      </div>
-      <div className="flex items-center gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0">
-        {inscrit && <App.Badge ton={terminee ? "succes" : "marque"} point taille="moyen" className="mr-auto sm:mr-1">{terminee ? "Terminée" : "Inscrit"}</App.Badge>}
-        <App.Bouton
-          petit
-          variante={inscrit ? "neutre" : "principal"}
-          onClick={(e) => { e.stopPropagation(); onOpen(f); }}
-          aria-label={`${inscrit ? "Continuer" : "Voir"} la formation : ${f.nom}`}
-          className={inscrit ? "" : "ml-auto sm:ml-0"}
-        >
-          {inscrit ? (terminee ? "Voir" : "Continuer") : "Voir la formation"}
-        </App.Bouton>
-      </div>
-    </article>
+      )}
+    </App.LigneListe>
   );
 }
 
@@ -2893,9 +3046,9 @@ function FormationDetail({ formation, enrolled, progressCount, onToggleEnroll, o
       {similaires.length > 0 && (
         <section>
           <h2 className="mb-4 text-lg font-semibold text-principal">Autres formations</h2>
-          <div className="space-y-4">
+          <App.ListeGroupee>
             {similaires.map((f) => <FormationCard key={f.id} f={f} onOpen={onOpen} {...carteProps(f)} />)}
-          </div>
+        </App.ListeGroupee>
         </section>
       )}
     </div>
@@ -3056,9 +3209,7 @@ function FormationsScreen({ initialTab, dataset, userName }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">
-        Développez vos compétences avec des formations pensées pour le marché sénégalais. Chaque formation terminée vous donne un certificat LIGGEEY.
-      </p>
+      <App.IntroEcran texte="Développez vos compétences avec des formations pensées pour le marché sénégalais. Chaque formation terminée vous donne un certificat LIGGEEY." />
       {estPrestataire && <NoteDomaine metier={metier} domaine={domaine} texte="Formations choisies" />}
 
       <BarreFiltres label="Rechercher et filtrer les formations">
@@ -3080,7 +3231,7 @@ function FormationsScreen({ initialTab, dataset, userName }) {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Afficher"
           actif={tab}
           onChange={(v) => { setTab(v); setPage(1); }}
@@ -3093,9 +3244,9 @@ function FormationsScreen({ initialTab, dataset, userName }) {
       </div>
 
       {paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {paged.map((f) => <FormationCard key={f.id} f={f} onOpen={ouvrir} {...carteProps(f)} />)}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <div className="rounded-lg border border-base bg-surface">
           <App.EtatVide
@@ -3129,42 +3280,28 @@ function MentorCard({ m, onOpen }) {
   const profil = mentorProfile(m);
   const themes = m.competences || profil.themes;
   return (
-    <article
-      onClick={() => onOpen(m)}
-      className="group flex cursor-pointer flex-col gap-4 rounded-lg border border-base bg-surface p-5 transition-shadow hover:shadow-carte sm:flex-row sm:items-center"
+    <App.LigneListe
+      accent={!!m.historique}
+      visuel={<SafeImg src={m.photo} alt={m.nom} className="h-12 w-12 shrink-0 rounded-full object-cover" />}
+      titre={m.nom}
+      labelOuvrir={`Voir le profil de ${m.nom}`}
+      onOuvrir={() => onOpen(m)}
+      badges={m.historique && <App.Badge ton="succes" point taille="moyen">Votre mentor</App.Badge>}
+      sousTitre={`${m.role} · ${m.exp} ans d’expérience`}
+      meta={<>
+        {!m.reel && <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>}
+        {(!m.reel || profil.stats.mentores > 0) && <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>}
+        {profil.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>}
+        {m.reel && <MetaOffre icone={Video}>{profil.formats.join(", ")}</MetaOffre>}
+      </>}
+      droite={<ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <SafeImg src={m.photo} alt={m.nom} className="h-14 w-14 shrink-0 rounded-full object-cover" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-principal group-hover:text-marque">{m.nom}</h3>
-            {m.historique && <App.Badge ton="succes" point taille="moyen">Votre mentor</App.Badge>}
-          </div>
-          <p className="mt-0.5 text-sm text-secondaire">{m.role} · {m.exp} ans d’expérience</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {!m.reel && <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>}
-            {(!m.reel || profil.stats.mentores > 0) && <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>}
-            {profil.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>}
-            {m.reel && <MetaOffre icone={Video}>{profil.formats.join(", ")}</MetaOffre>}
-          </div>
-          {themes.length > 0 && (
-            <div className="mt-3">
-              <Etiquettes items={themes} max={3} />
-            </div>
-          )}
+      {themes.length > 0 && (
+        <div className="mt-3">
+          <Etiquettes items={themes} max={3} />
         </div>
-      </div>
-      <div className="flex items-center justify-end gap-2 border-t border-base pt-4 sm:border-0 sm:pt-0">
-        <App.Bouton
-          petit
-          variante={m.historique ? "neutre" : "principal"}
-          onClick={(e) => { e.stopPropagation(); onOpen(m); }}
-          aria-label={`Voir le profil de ${m.nom}`}
-        >
-          Voir le profil
-        </App.Bouton>
-      </div>
-    </article>
+      )}
+    </App.LigneListe>
   );
 }
 
@@ -3360,9 +3497,9 @@ function MentorsScreen({ initialMentorId, dataset }) {
       </div>
 
       {paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {paged.map((m) => <MentorCard key={m.id} m={m} onOpen={ouvrir} />)}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <div className="rounded-lg border border-base bg-surface">
           <App.EtatVide
@@ -3408,11 +3545,7 @@ function CarteCompletion({ completion, onAction }) {
 }
 
 function ChiffresProfil({ items }) {
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {items.map((s) => <StatCard key={s.label} icon={s.icone} value={s.valeur} label={s.label} detail={s.detail} tone={s.ton} onClick={s.onClick} />)}
-    </div>
-  );
+  return <App.BandeauChiffres label="Chiffres du profil" elements={items.map((s) => ({ libelle: s.label, valeur: s.valeur, detail: s.detail, onClick: s.onClick }))} />;
 }
 
 /* ---------- Chercheur d’emploi ---------- */
@@ -3744,65 +3877,66 @@ function PrestataireDashboardScreen({ user, onNavigate, todos }) {
   const demandes = demo
     ? DEMANDES_RECENTES
     : missions.filter((m) => m.statut === "En attente").slice(0, 5).map((m) => ({ id: m.id, titre: m.titre, client: m.client, ville: m.ville, prix: m.budget || "À définir", date: m.dateDemande, priorite: "En attente" }));
+  const phrase = phrases(
+    demandes.length ? `${nb(demandes.length, "demande de mission attend", "demandes de mission attendent")} votre réponse.` : "Aucune demande de mission en attente.",
+    missionsEnCours ? `${nb(missionsEnCours, "mission", "missions")} en cours.` : null,
+    REVIEWS_DATA.length ? `Vos clients vous donnent ${noteFr(AVG_NOTE)}/5.` : null,
+  );
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Voici un aperçu de votre activité de prestataire.</p>
+      <App.ResumeAccueil
+        date={dateAccueil()}
+        phrase={phrase}
+        actions={<App.Bouton petit onClick={() => onNavigate("missions")}>Voir mes missions</App.Bouton>}
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={ClipboardList} value={missionsEnCours} label="Missions en cours" detail="Acceptées ou en cours" onClick={() => onNavigate("missions")} />
-        <StatCard icon={ClipboardCheck} value={missionsTerminees} label="Missions terminées" detail="Voir mes missions" tone="succes" onClick={() => onNavigate("missions")} />
-        <StatCard icon={Star} value={REVIEWS_DATA.length ? `${noteFr(AVG_NOTE)}/5` : "—"} label="Note moyenne" detail={REVIEWS_DATA.length ? `${REVIEWS_DATA.length} avis de vos clients` : "Pas encore d’avis"} tone="alerte" onClick={() => onNavigate("evaluations")} />
-        <App.CarteStat
-          icone={UserCircle2}
-          ton="info"
-          titre="Profil complété"
-          detail="Un profil vérifié rassure vos clients"
-          valeur={`${COMPLETION} %`}
-          visuel={<App.Anneau valeur={COMPLETION} taille={56} epaisseur={6} label={`Profil complété à ${COMPLETION} %`}>{" "}</App.Anneau>}
-          onClick={() => onNavigate("profil")}
-        />
-      </div>
+      <App.BandeauChiffres
+        elements={[
+          { libelle: "Missions en cours", valeur: missionsEnCours, detail: "Acceptées ou en cours", onClick: () => onNavigate("missions") },
+          { libelle: "Missions terminées", valeur: missionsTerminees, detail: "Depuis votre inscription", onClick: () => onNavigate("missions") },
+          { libelle: "Note moyenne", valeur: REVIEWS_DATA.length ? `${noteFr(AVG_NOTE)}/5` : "—", detail: REVIEWS_DATA.length ? `${nb(REVIEWS_DATA.length, "avis", "avis")} de vos clients` : "Pas encore d’avis", onClick: () => onNavigate("evaluations") },
+          { libelle: "Profil complété", valeur: `${COMPLETION} %`, progression: COMPLETION, detail: COMPLETION < 100 ? "Un profil vérifié rassure vos clients" : "Votre profil est complet", onClick: () => onNavigate("profil") },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte
-          titre="Dernières demandes"
-          className="xl:col-span-2"
-          actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("missions")}>Tout voir</App.Bouton>}
-        >
-          <App.Tableau
-            legende="Dernières demandes de mission"
-            cleLigne={demo ? "titre" : "id"}
-            lignes={demandes}
-            vide="Aucune demande pour l’instant. Les entreprises vous proposent des missions à partir de vos services publiés."
-            onLigne={() => onNavigate("missions")}
-            colonnes={[
-              { cle: "titre", titre: "Demande", rendu: (d) => <App.CelluleIdentite visuel={<App.Avatar nom={d.client} taille="sm" />} titre={d.titre} sousTitre={`${d.client} · ${d.ville}`} /> },
-              { cle: "prix", titre: "Budget", rendu: (d) => <span className="font-medium text-principal">{d.prix}</span> },
-              { cle: "date", titre: "Reçue", masqueMobile: true },
-              { cle: "priorite", titre: demo ? "Priorité" : "Statut", rendu: (d) => <App.Badge ton={d.priorite === "Urgent" ? "danger" : d.priorite === "En attente" ? "alerte" : "neutre"} taille="moyen">{d.priorite}</App.Badge> },
-            ]}
-          />
-        </App.Carte>
-
-        <App.Carte
-          titre="Mes services actifs"
-          sousTitre="Missions réalisées par service"
-          actions={<App.BoutonIcone icone={Plus} label="Ajouter un service" variante="doux" taille="sm" onClick={() => onNavigate("services", { creer: true })} />}
-        >
-          <App.ListeClassee
-            elements={services.slice(0, 5).map((sv) => ({
-              id: sv.id,
-              libelle: sv.nom,
-              pourcentage: Math.round((sv.missions / maxMissions) * 100),
-              valeur: `${sv.missions} missions`,
-              visuel: <App.PastilleIcone icone={Wrench} taille="sm" />,
-            }))}
-            vide="Aucun service publié. Ajoutez un service pour que les entreprises vous trouvent."
-          />
-        </App.Carte>
-      </div>
-
-      <TodoPanel items={todos} onNavigate={onNavigate} />
+      <App.GrilleAccueil
+        taches={<TachesAccueil items={todos} onNavigate={onNavigate} />}
+        principal={
+          <App.Carte titre="Dernières demandes" actions={<App.LienCarte onClick={() => onNavigate("missions")}>Tout voir</App.LienCarte>} flush>
+            <App.ListeActivite
+              label="Dernières demandes de mission"
+              vide="Aucune demande pour l’instant. Les entreprises vous proposent des missions à partir de vos services publiés."
+              elements={demandes.map((d, i) => ({
+                id: d.id || `${d.titre}-${i}`,
+                visuel: <App.Avatar nom={d.client} taille="sm" />,
+                titre: d.titre,
+                sousTitre: `${d.client} · ${d.ville} · ${d.prix}`,
+                meta: d.date,
+                badge: <App.Badge ton={d.priorite === "Urgent" ? "danger" : d.priorite === "En attente" ? "alerte" : "neutre"} taille="moyen">{d.priorite}</App.Badge>,
+              }))}
+              onElement={() => onNavigate("missions")}
+            />
+          </App.Carte>
+        }
+        cote={
+          <App.Carte
+            titre="Mes services actifs"
+            sousTitre="Missions réalisées par service"
+            actions={<App.BoutonIcone icone={Plus} label="Ajouter un service" variante="doux" taille="sm" onClick={() => onNavigate("services", { creer: true })} />}
+          >
+            <App.ListeClassee
+              elements={services.slice(0, 5).map((sv) => ({
+                id: sv.id,
+                libelle: sv.nom,
+                pourcentage: Math.round((sv.missions / maxMissions) * 100),
+                valeur: nb(sv.missions, "mission", "missions"),
+              }))}
+              vide="Aucun service publié. Ajoutez un service pour que les entreprises vous trouvent."
+              compacte
+            />
+          </App.Carte>
+        }
+      />
       <PubTableauDeBord espace="prestataire" />
     </div>
   );
@@ -3950,7 +4084,6 @@ function ServiceCard({ s, onOpen, onEdit, onArchive }) {
       actions={<>
         {onEdit && <App.BoutonIcone icone={Pencil} label={`Modifier ${s.nom}`} onClick={() => onEdit(s)} />}
         {onArchive && <App.BoutonIcone icone={Archive} label={`Archiver ${s.nom}`} onClick={() => onArchive(s)} />}
-        <App.Bouton petit variante="neutre" onClick={() => onOpen(s)}>Voir le service</App.Bouton>
       </>}
     />
   );
@@ -4292,7 +4425,7 @@ function ServicesScreen({ creer = false }) {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Disponibilité"
           actif={dispo}
           onChange={(v) => { setDispo(v); pagination.setPage(1); }}
@@ -4302,7 +4435,7 @@ function ServicesScreen({ creer = false }) {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((s) => (
             <ServiceCard
               key={s.id}
@@ -4312,7 +4445,7 @@ function ServicesScreen({ creer = false }) {
               onArchive={(ss) => setToDelete(ss)}
             />
           ))}
-        </div>
+        </App.ListeGroupee>
       ) : services.length === 0 ? (
         <ListeVide icone={Wrench} titre="Aucun service pour le moment" texte="Ajoutez votre premier service pour recevoir des demandes de clients." action={<App.Bouton petit onClick={openCreate}>Ajouter un service</App.Bouton>} />
       ) : (
@@ -4358,9 +4491,7 @@ function MissionCard({ m, onOpen, onAccept, onRefuse }) {
           <App.Bouton petit variante="neutre" onClick={() => onRefuse(m.id)}>Refuser</App.Bouton>
           <App.Bouton petit onClick={() => onAccept(m.id)}>Accepter</App.Bouton>
         </>
-      ) : (
-        <App.Bouton petit variante="neutre" onClick={() => onOpen(m)}>Voir la mission</App.Bouton>
-      )}
+      ) : null}
     />
   );
 }
@@ -4518,7 +4649,7 @@ function MissionsScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Suivez les demandes de prestations reçues de vos clients.</p>
+      <App.IntroEcran texte="Suivez les demandes de prestations reçues de vos clients." />
 
       <BarreFiltres label="Rechercher dans mes missions">
         <App.ChampRecherche
@@ -4532,7 +4663,7 @@ function MissionsScreen() {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Statut"
           actif={tab}
           onChange={(v) => { setTab(v); pagination.setPage(1); }}
@@ -4542,7 +4673,7 @@ function MissionsScreen() {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((m) => (
             <MissionCard
               key={m.id}
@@ -4552,7 +4683,7 @@ function MissionsScreen() {
               onRefuse={(id) => setStatut(id, "Refusée")}
             />
           ))}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <ListeVide
           icone={ClipboardList}
@@ -4907,66 +5038,71 @@ function EntrepriseDashboardScreen({ user, offres, onNavigate, todos }) {
   const actives = offres.filter((o) => o.statut === "Active");
   const COMPLETION = useCompletionEntreprise().valeur;
   const maxCand = Math.max(...actives.map((o) => o.nbCandidatures || 0), 1);
+  const nouvelles = candidaturesRecues.filter((c) => c.statut === "Nouveau").length;
+  const phrase = actives.length === 0 && enVerification === 0
+    ? "Publiez votre première offre : LIGGEEY la vérifie avant sa mise en ligne, puis les candidatures arrivent ici."
+    : phrases(
+      nouvelles ? `${nb(nouvelles, "nouvelle candidature", "nouvelles candidatures")} à examiner.` : "Aucune nouvelle candidature à examiner.",
+      `${nb(actives.length, "offre active", "offres actives")}${nomEntreprise ? ` chez ${nomEntreprise}` : ""}.`,
+      enVerification ? `${nb(enVerification, "offre est", "offres sont")} en vérification par LIGGEEY.` : null,
+    );
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">{nomEntreprise ? `Voici un aperçu de vos recrutements chez ${nomEntreprise}.` : "Voici un aperçu de vos recrutements."}</p>
+      <App.ResumeAccueil
+        date={dateAccueil()}
+        phrase={phrase}
+        actions={<App.Bouton petit onClick={() => onNavigate("offres", { creer: true })}><Plus size={16} aria-hidden="true" /> Publier une offre</App.Bouton>}
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Briefcase} value={actives.length} label="Offres actives" detail="Visibles par les talents" onClick={() => onNavigate("offres")} />
-        <StatCard icon={FileText} value={offres.reduce((t, o) => t + (o.nbCandidatures || 0), 0)} label="Candidatures reçues" detail="Toutes offres confondues" tone="info" onClick={() => onNavigate("candidatures")} />
-        {demo
-          ? <StatCard icon={Users2} value={8} label="Prestataires engagés" detail="Missions confiées" tone="succes" />
-          : <StatCard icon={ShieldCheck} value={enVerification} label="Offres en vérification" detail="Publiées après la validation de LIGGEEY" tone="succes" onClick={() => onNavigate("offres")} />}
-        <App.CarteStat
-          icone={Building2}
-          ton="alerte"
-          titre="Profil entreprise"
-          detail="Un profil complet attire plus de talents"
-          valeur={`${COMPLETION} %`}
-          visuel={<App.Anneau valeur={COMPLETION} taille={56} epaisseur={6} label={`Profil complété à ${COMPLETION} %`}>{" "}</App.Anneau>}
-          onClick={() => onNavigate("profil")}
-        />
-      </div>
+      <App.BandeauChiffres
+        elements={[
+          { libelle: "Offres actives", valeur: actives.length, detail: "Visibles par les talents", onClick: () => onNavigate("offres") },
+          { libelle: "Candidatures reçues", valeur: offres.reduce((t, o) => t + (o.nbCandidatures || 0), 0), detail: "Toutes offres confondues", onClick: () => onNavigate("candidatures") },
+          demo
+            ? { libelle: "Prestataires engagés", valeur: 8, detail: "Missions confiées" }
+            : { libelle: "Offres en vérification", valeur: enVerification, detail: "Publiées après la validation de LIGGEEY", onClick: () => onNavigate("offres") },
+          { libelle: "Profil entreprise", valeur: `${COMPLETION} %`, progression: COMPLETION, detail: COMPLETION < 100 ? "Un profil complet attire plus de talents" : "Votre profil est complet", onClick: () => onNavigate("profil") },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte
-          titre="Dernières candidatures"
-          className="xl:col-span-2"
-          actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("candidatures")}>Tout voir</App.Bouton>}
-        >
-          <App.Tableau
-            legende="Dernières candidatures reçues"
-            lignes={candidaturesRecues.slice(0, 5)}
-            vide="Aucune candidature pour l’instant. Elles arrivent ici dès qu’une offre est publiée."
-            onLigne={() => onNavigate("candidatures")}
-            colonnes={[
-              { cle: "nom", titre: "Candidat", rendu: (c) => <IdentityCell nom={c.nom} sub={c.metier} photo={c.photo} /> },
-              { cle: "offre", titre: "Offre", rendu: (c) => <span className="text-principal">{c.offre}</span> },
-              { cle: "date", titre: "Reçue le", masqueMobile: true },
-              { cle: "statut", titre: "Statut", rendu: (c) => <StatusBadge status={c.statut} /> },
-            ]}
-          />
-        </App.Carte>
-
-        <App.Carte
-          titre="Mes offres actives"
-          sousTitre="Candidatures reçues par offre"
-          actions={<App.Bouton petit variante="neutre" onClick={() => onNavigate("offres")}>Gérer</App.Bouton>}
-        >
-          <App.ListeClassee
-            elements={actives.slice(0, 5).map((o) => ({
-              id: o.id,
-              libelle: o.titre,
-              pourcentage: Math.round(((o.nbCandidatures || 0) / maxCand) * 100),
-              valeur: `${o.nbCandidatures || 0}`,
-              visuel: <App.PastilleIcone icone={Briefcase} taille="sm" />,
-            }))}
-            vide="Aucune offre active. Publiez votre première offre : LIGGEEY la vérifie avant sa mise en ligne."
-          />
-        </App.Carte>
-      </div>
-
-      <TodoPanel items={todos} onNavigate={onNavigate} />
+      <App.GrilleAccueil
+        taches={<TachesAccueil items={todos} onNavigate={onNavigate} />}
+        principal={
+          <App.Carte titre="Dernières candidatures" actions={candidaturesRecues.length > 0 && <App.LienCarte onClick={() => onNavigate("candidatures")}>Tout voir</App.LienCarte>} flush>
+            <App.ListeActivite
+              label="Dernières candidatures reçues"
+              vide="Aucune candidature pour l’instant. Elles arrivent ici dès qu’une offre est publiée."
+              elements={candidaturesRecues.slice(0, 5).map((c, i) => ({
+                id: c.id || `${c.nom}-${i}`,
+                visuel: c.photo ? <SafeImg src={c.photo} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <App.Avatar nom={c.nom} taille="sm" />,
+                titre: c.nom,
+                sousTitre: `${c.metier} · ${c.offre}`,
+                meta: c.date,
+                badge: <StatusBadge status={c.statut} />,
+              }))}
+              onElement={() => onNavigate("candidatures")}
+            />
+          </App.Carte>
+        }
+        cote={
+          <App.Carte
+            titre="Mes offres actives"
+            sousTitre="Candidatures reçues par offre"
+            actions={actives.length > 0 && <App.LienCarte onClick={() => onNavigate("offres")}>Gérer</App.LienCarte>}
+          >
+            <App.ListeClassee
+              elements={actives.slice(0, 5).map((o) => ({
+                id: o.id,
+                libelle: o.titre,
+                pourcentage: Math.round(((o.nbCandidatures || 0) / maxCand) * 100),
+                valeur: nb(o.nbCandidatures || 0, "candidature", "candidatures"),
+              }))}
+              vide="Aucune offre active. Publiez votre première offre : LIGGEEY la vérifie avant sa mise en ligne."
+              compacte
+            />
+          </App.Carte>
+        }
+      />
       <PubTableauDeBord espace="entreprise" />
     </div>
   );
@@ -4990,11 +5126,11 @@ function OffreEntrepriseCard({ o, onOpen }) {
         {o.dateLimite && <MetaOffre icone={Clock}>Jusqu’au {o.dateLimite}</MetaOffre>}
       </>}
       aside={
-        <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded bg-marque-doux px-3 text-sm font-semibold text-marque-fort">
-          <UsersRound size={15} aria-hidden="true" /> {o.nbCandidatures} candidature{o.nbCandidatures > 1 ? "s" : ""}
+        <span className="inline-flex items-center gap-1.5 text-sm text-secondaire">
+          <UsersRound size={15} className="text-discret" aria-hidden="true" />
+          <span className="font-semibold tabular-nums text-principal">{o.nbCandidatures}</span> candidature{o.nbCandidatures > 1 ? "s" : ""}
         </span>
       }
-      actions={<App.Bouton petit variante="neutre" onClick={() => onOpen(o)}>Gérer</App.Bouton>}
     />
   );
 }
@@ -5334,7 +5470,7 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Statut"
           actif={statutFilter}
           onChange={(v) => { setStatutFilter(v); pagination.setPage(1); }}
@@ -5344,9 +5480,9 @@ function MesOffresScreen({ offres, setOffres, creer = false }) {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((o) => <OffreEntrepriseCard key={o.id} o={o} onOpen={(oo) => { setSelectedId(oo.id); window.scrollTo(0, 0); }} />)}
-        </div>
+        </App.ListeGroupee>
       ) : offres.length === 0 ? (
         <ListeVide icone={Briefcase} titre="Aucune offre publiée" texte="Publiez votre première offre : l’équipe LIGGEEY la vérifie avant sa mise en ligne." action={<App.Bouton petit onClick={openCreate}>Nouvelle offre</App.Bouton>} />
       ) : (
@@ -5382,7 +5518,6 @@ function CandidatureEntrepriseRow({ c, onOpen }) {
         <MetaOffre icone={MapPin}>{c.localisation}</MetaOffre>
         <MetaOffre icone={CalendarDays}>Reçue le {c.date}</MetaOffre>
       </>}
-      actions={<App.Bouton petit variante="neutre" onClick={() => onOpen(c)}>Voir la candidature</App.Bouton>}
     />
   );
 }
@@ -5523,7 +5658,7 @@ function CandidaturesEntrepriseScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Visualisez et gérez toutes les candidatures reçues pour vos offres d’emploi.</p>
+      <App.IntroEcran texte="Visualisez et gérez toutes les candidatures reçues pour vos offres d’emploi." />
 
       <BarreFiltres label="Rechercher et filtrer les candidatures">
         <App.ChampRecherche
@@ -5544,7 +5679,7 @@ function CandidaturesEntrepriseScreen() {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Statut"
           actif={statutFilter}
           onChange={(v) => { setStatutFilter(v); pagination.setPage(1); }}
@@ -5603,7 +5738,6 @@ function PrestataireSearchCard({ p, onOpen }) {
         <MetaOffre icone={Star}>{noteFr(p.note)}/5</MetaOffre>
         <MetaOffre icone={MapPin}>{p.localisation}</MetaOffre>
       </>}
-      actions={<App.Bouton petit variante="neutre" onClick={() => onOpen(p)}>Voir le profil</App.Bouton>}
     >
       <div className="mt-3">
         <Etiquettes items={p.competences} max={3} />
@@ -5635,7 +5769,7 @@ function PropositionMissionModal({ prestataire, onEnvoyer, onClose }) {
     </Champ>
   );
   return (
-    <ModalFrame onClose={onClose} labelledBy="proposition-mission-titre">
+    <ModalFrame onClose={onClose} labelledBy="proposition-mission-titre" panneau>
       <form onSubmit={f.soumettre(envoyer)} noValidate className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -5826,7 +5960,7 @@ function PrestatairesSearchScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Trouvez des artisans et techniciens qualifiés, vérifiés par LIGGEEY, pour vos besoins.</p>
+      <App.IntroEcran texte="Trouvez des artisans et techniciens qualifiés, vérifiés par LIGGEEY, pour vos besoins." />
 
       <BarreFiltres label="Rechercher et filtrer les prestataires">
         <App.ChampRecherche
@@ -5847,7 +5981,7 @@ function PrestatairesSearchScreen() {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Disponibilité"
           actif={dispo}
           onChange={(v) => { setDispo(v); pagination.setPage(1); }}
@@ -5857,9 +5991,9 @@ function PrestatairesSearchScreen() {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((p) => <PrestataireSearchCard key={p.id} p={p} onOpen={(pp) => { setSelectedId(pp.id); window.scrollTo(0, 0); }} />)}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <ListeVide
           titre="Aucun prestataire ne correspond"
@@ -6312,45 +6446,73 @@ function AdminEntityModule({ title, subtitle, columns, filters, initialData, sea
     ...columns.map((c) => ({ cle: c.key, titre: c.label, rendu: c.render ? c.render : (row) => <span className="text-principal">{row[c.key]}</span> })),
     {
       cle: "__actions",
-      titre: "Actions",
+      titre: <span className="sr-only">Détail</span>,
       alignement: "droite",
+      largeur: 56,
       rendu: (row) => (
-        <App.BoutonIcone icone={Eye} label={`Voir le détail`} variante="fantome" taille="sm" onClick={(e) => { e.stopPropagation(); setSelectedId(row.id); }} />
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setSelectedId(row.id); }}
+          aria-label="Voir le détail"
+          title="Voir le détail"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-discret transition-colors hover:bg-doux hover:text-principal group-hover:text-principal"
+        >
+          <ChevronRight size={17} aria-hidden="true" />
+        </button>
       ),
     },
   ];
+  const nbFiltres = filters.filter((f) => filterValues[f.key] !== "all").length + (query.trim() ? 1 : 0);
 
+  /* Mise en page (décembre 2026) : la phrase d’intro et l’export en haut, puis un seul bloc avec la barre
+     d’outils (recherche, filtres, nombre de résultats), le tableau et la pagination. Le titre n’est plus répété :
+     la coquille l’affiche déjà. */
   return (
-    <div>
-      {subtitle && <p className="mb-6 text-sm text-secondaire">{subtitle}</p>}
+    <div className="space-y-5">
+      <App.IntroEcran texte={subtitle} actions={<ExportAdmin titre={title} colonnes={colonnesExport} lignes={filtered} filtres={filtresActifs} />} />
 
-      <App.Carte titre={title} sousTitre={chargement ? "Chargement…" : `${filtered.length} ${filtered.length > 1 ? "éléments" : "élément"}`} flush>
-        <div className="flex flex-wrap items-center gap-3 px-6 pb-4 pt-2">
+      <section aria-label={title} className="overflow-hidden rounded-lg border border-base bg-surface">
+        <div className="flex flex-col gap-3 border-b border-base px-5 py-3 lg:flex-row lg:items-center">
           <App.ChampRecherche
             variante="carre"
             valeur={query}
             onChange={(v) => { setQuery(v); setPage(1); }}
             placeholder="Rechercher…"
             label={`Rechercher dans ${title.toLowerCase()}`}
-            className="w-full max-w-xs"
+            className="w-full lg:max-w-xs"
           />
-          {filters.map((f) => (
-            <App.SelecteurPeriode
-              key={f.key}
-              icone={null}
-              label={f.label}
-              valeur={filterValues[f.key]}
-              onChange={(v) => { setFilterValues((fv) => ({ ...fv, [f.key]: v })); setPage(1); }}
-              options={[{ id: "all", label: f.label }, ...(typeof f.options === "function" ? f.options(data) : f.options).map((o) => ({ id: o, label: o }))]}
-            />
-          ))}
-          <ExportAdmin titre={title} colonnes={colonnesExport} lignes={filtered} filtres={filtresActifs} className="ml-auto" />
+          <div className="flex flex-wrap items-center gap-2">
+            {filters.map((f) => (
+              <App.SelecteurPeriode
+                key={f.key}
+                icone={null}
+                label={f.label}
+                valeur={filterValues[f.key]}
+                onChange={(v) => { setFilterValues((fv) => ({ ...fv, [f.key]: v })); setPage(1); }}
+                options={[{ id: "all", label: f.label }, ...(typeof f.options === "function" ? f.options(data) : f.options).map((o) => ({ id: o, label: o }))]}
+              />
+            ))}
+            {nbFiltres > 0 && (
+              <button
+                type="button"
+                onClick={() => { setQuery(""); setFilterValues(Object.fromEntries(filters.map((f) => [f.key, "all"]))); setPage(1); }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-secondaire hover:bg-doux hover:text-principal"
+              >
+                <X size={14} aria-hidden="true" /> Effacer
+              </button>
+            )}
+          </div>
+          <p className="text-sm text-secondaire lg:ml-auto" aria-live="polite">
+            {chargement ? "Chargement…" : <><span className="font-semibold tabular-nums text-principal">{filtered.length}</span> {filtered.length > 1 ? "résultats" : "résultat"}</>}
+          </p>
         </div>
-        <App.Tableau colonnes={colonnes} lignes={paged} onLigne={(row) => setSelectedId(row.id)} vide={chargement ? "Chargement…" : erreurChargement || (data.length === 0 ? "Aucun compte pour le moment." : "Aucun résultat pour cette recherche.")} legende={title} className="px-6" />
-        <div className="px-6 py-4">
-          <App.PaginationApp page={page} total={filtered.length} parPage={ADMIN_PAGE_SIZE} onChange={setPage} />
-        </div>
-      </App.Carte>
+        <App.Tableau variante="liste" colonnes={colonnes} lignes={paged} onLigne={(row) => setSelectedId(row.id)} vide={chargement ? "Chargement…" : erreurChargement || (data.length === 0 ? "Aucun compte pour le moment." : "Aucun résultat pour cette recherche.")} legende={title} />
+        {filtered.length > ADMIN_PAGE_SIZE && (
+          <div className="border-t border-base px-5 py-3">
+            <App.PaginationApp page={page} total={filtered.length} parPage={ADMIN_PAGE_SIZE} onChange={setPage} />
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -6382,73 +6544,549 @@ function IdentityCell({ nom, sub, photo }) {
 
 /* ---------- Admin Dashboard ---------- */
 
-const INSCRIPTIONS_MENSUELLES = [
-  { mois: "janvier", valeur: 320 }, { mois: "février", valeur: 360 }, { mois: "mars", valeur: 430 },
-  { mois: "avril", valeur: 390 }, { mois: "mai", valeur: 460 }, { mois: "juin", valeur: 520 },
-  { mois: "juillet", valeur: 560 }, { mois: "août", valeur: 610 },
-];
 const COULEURS_PROFILS = ["rgb(var(--primaire-500))", "rgb(var(--texte-secondaire))", "rgb(var(--primaire-250))", "rgb(var(--statut-info))", "rgb(var(--neutre-400))"];
 const REPARTITION_PROFILS = [
   { name: "Chercheurs", value: 58, color: COULEURS_PROFILS[0] },
   { name: "Prestataires", value: 27, color: COULEURS_PROFILS[1] },
   { name: "Entreprises", value: 15, color: COULEURS_PROFILS[2] },
 ];
-const DERNIERES_INSCRIPTIONS = [
-  { nom: "Amadou Diallo", type: "Chercheur d’emploi", ville: "Dakar", date: "12 juillet 2026", statut: "Nouveau" },
-  { nom: "Sokhna Fall", type: "Prestataire", ville: "Thiès", date: "11 juillet 2026", statut: "Vérifié" },
-  { nom: "Senegal Construction SARL", type: "Entreprise", ville: "Dakar", date: "10 juillet 2026", statut: "Nouveau" },
-  { nom: "Marième Diop", type: "Chercheur d’emploi", ville: "Dakar", date: "9 juillet 2026", statut: "Vérifié" },
-  { nom: "Amadou Sow", type: "Prestataire", ville: "Thiès", date: "8 juillet 2026", statut: "Nouveau" },
+/* Évolution des personnages de test et de Storybook (captures) : les 6 mois jusqu’à la date de démo (14 octobre 2026). */
+const EVOLUTION_ADMIN_DEMO = [
+  { mois: "mai", annee: 2026, inscriptions: 430, candidatures: 410, offres: 96, revenus: 1210000 },
+  { mois: "juin", annee: 2026, inscriptions: 390, candidatures: 455, offres: 104, revenus: 1340000 },
+  { mois: "juillet", annee: 2026, inscriptions: 460, candidatures: 520, offres: 121, revenus: 1480000 },
+  { mois: "août", annee: 2026, inscriptions: 520, candidatures: 580, offres: 133, revenus: 1620000 },
+  { mois: "septembre", annee: 2026, inscriptions: 560, candidatures: 640, offres: 140, revenus: 1790000 },
+  { mois: "octobre", annee: 2026, inscriptions: 610, candidatures: 705, offres: 152, revenus: 1960000 },
 ];
 /* Tableau de bord des personnages de test et de Storybook (captures) */
 const TABLEAU_ADMIN_DEMO = {
-  kpis: [
-    { label: "Utilisateurs", value: "25 694", delta: "+12 % sur le mois", tendance: "hausse" },
-    { label: "Offres actives", value: "847", delta: "+8 % sur le mois", tendance: "hausse" },
-    { label: "Candidatures", value: "3 421", delta: "+15 % sur le mois", tendance: "hausse" },
-    { label: "Missions en cours", value: "156", delta: "+5 % sur le mois", tendance: "hausse" },
-  ],
-  inscriptions: INSCRIPTIONS_MENSUELLES,
+  totaux: { utilisateurs: 25694, offresActives: 847, candidatures: 3421 },
+  evolution: EVOLUTION_ADMIN_DEMO,
+  comparaison: { inscriptions: 545, offres: 141, candidatures: 613, revenus: 1790000, periode: "du 1er au 14 septembre" },
+  revenusParEspace: { entreprise: 1240000, chercheur: 520000, prestataire: 200000 },
   repartition: REPARTITION_PROFILS,
-  dernieres: DERNIERES_INSCRIPTIONS,
+  dernieresCandidatures: [
+    { id: "dc1", nom: "Amadou Diallo", metier: "Électricien", offre: "Chef d’équipe électricité", entreprise: "Senegal Construction SARL", date: "14 octobre 2026", statut: "Nouveau" },
+    { id: "dc2", nom: "Marième Diop", metier: "Plombière", offre: "Technicienne plomberie", entreprise: "Senegal Construction SARL", date: "14 octobre 2026", statut: "En cours" },
+    { id: "dc3", nom: "Ibrahima Sarr", metier: "Soudeur", offre: "Soudeur TIG/MIG", entreprise: "Senegal Construction SARL", date: "13 octobre 2026", statut: "Retenu" },
+    { id: "dc4", nom: "Fatou Ndiaye", metier: "Comptable", offre: "Assistante comptable", entreprise: "Siggil Capital", date: "13 octobre 2026", statut: "Nouveau" },
+    { id: "dc5", nom: "Ousmane Ba", metier: "Développeur web", offre: "Développeur full stack", entreprise: "Ndiambour Télécom", date: "12 octobre 2026", statut: "Rejeté" },
+    { id: "dc6", nom: "Aminata Faye", metier: "Carreleuse", offre: "Carreleur expérimenté", entreprise: "Senegal Construction SARL", date: "11 octobre 2026", statut: "En cours" },
+  ],
+  offresDemandees: [
+    { id: "od1", titre: "Soudeur TIG/MIG", entreprise: "Senegal Construction SARL", ville: "Thiès", contrat: "CDI", statut: "Active", candidatures: 15 },
+    { id: "od2", titre: "Chef d’équipe électricité", entreprise: "Senegal Construction SARL", ville: "Dakar", contrat: "CDI", statut: "Active", candidatures: 12 },
+    { id: "od3", titre: "Technicienne plomberie", entreprise: "Senegal Construction SARL", ville: "Dakar", contrat: "CDD", statut: "Active", candidatures: 8 },
+    { id: "od4", titre: "Carreleur expérimenté", entreprise: "Senegal Construction SARL", ville: "Dakar", contrat: "CDD", statut: "En pause", candidatures: 6 },
+    { id: "od5", titre: "Menuisier ébéniste", entreprise: "Senegal Construction SARL", ville: "Saint-Louis", contrat: "CDI", statut: "Clôturée", candidatures: 5 },
+  ],
+  activite: [
+    { id: "a1", type: "candidature", titre: "Amadou Diallo", detail: "A postulé · Chef d’équipe électricité", date: "14 octobre 2026", heure: "17 h 54" },
+    { id: "a2", type: "candidature", titre: "Marième Diop", detail: "A postulé · Technicienne plomberie", date: "14 octobre 2026", heure: "11 h 20" },
+    { id: "a3", type: "inscription", titre: "Amadou Diallo", detail: "Nouveau compte · Chercheur d’emploi", date: "13 octobre 2026", heure: "9 h 12" },
+    { id: "a4", type: "paiement", titre: "Fatou Ndiaye", detail: "Formule Premium · Orange Money", montant: 3000, date: "12 octobre 2026", heure: "18 h 05" },
+    { id: "a5", type: "inscription", titre: "Ousmane Ba", detail: "Nouveau compte · Chercheur d’emploi", date: "11 octobre 2026", heure: "10 h 40" },
+    { id: "a6", type: "paiement", titre: "Senegal Construction SARL", detail: "Formule Entreprise · Wave", montant: 40000, date: "3 octobre 2026", heure: "16 h 10" },
+  ],
   vigilance: [23, 7, 4, null],
 };
 
 /* Tableau de bord d’un vrai compte admin : chiffres comptés dans la base (/api/admin/statistiques). */
 function tableauAdminReel(st) {
-  const n = (x) => x.toLocaleString("fr-FR");
-  const pl = (x, un, plusieurs) => `${n(x)} ${x > 1 ? plusieurs : un}`;
   const libelles = { chercheur: "Chercheurs", prestataire: "Prestataires", entreprise: "Entreprises", jeune: "Cap Métier", mentor: "Mentors" };
   const total = st.utilisateurs.total;
   const repartition = Object.entries(st.utilisateurs.parProfil)
     .filter(([, v]) => v > 0)
     .map(([p, v], i) => ({ name: libelles[p], value: Math.round((v * 1000) / total) / 10, nombre: v, color: COULEURS_PROFILS[i % COULEURS_PROFILS.length] }));
+  // Ancienne réponse de l’API (sans « evolution ») : les inscriptions seules.
+  const evolution = st.evolution || st.inscriptions.map((m) => ({ mois: m.mois, inscriptions: m.valeur, candidatures: 0, offres: 0, revenus: 0 }));
   return {
-    kpis: [
-      { label: "Utilisateurs", value: n(total), delta: st.utilisateurs.ceMois ? `${pl(st.utilisateurs.ceMois, "inscrit", "inscrits")} ce mois-ci` : "Aucune inscription ce mois-ci" },
-      { label: "Offres actives", value: n(st.offresActives), delta: "Visibles par les talents" },
-      { label: "Candidatures", value: n(st.candidatures.total), delta: st.candidatures.ceMois ? `${pl(st.candidatures.ceMois, "envoyée", "envoyées")} ce mois-ci` : "Aucune ce mois-ci" },
-      { label: "Missions en cours", value: n(st.missionsEnCours), delta: "Acceptées ou commencées" },
-    ],
-    inscriptions: st.inscriptions,
+    totaux: { utilisateurs: total, offresActives: st.offresActives, candidatures: st.candidatures.total },
+    evolution,
+    comparaison: st.comparaison || null,
+    revenusParEspace: st.revenus?.parEspace || {},
     repartition,
-    dernieres: st.dernieresInscriptions,
+    dernieresCandidatures: st.dernieresCandidatures || [],
+    offresDemandees: st.offresDemandees || [],
+    activite: st.activite || [],
     vigilance: [st.vigilance.documentsAVerifier, st.vigilance.signalementsOuverts, st.vigilance.suspendus, st.vigilance.mentorsAValider],
   };
 }
 
-/* Infobulle des graphiques, aux couleurs de la bibliothèque */
-function InfoBulleGraphique({ active, payload, label, unite = "" }) {
+/* Infobulle des graphiques, aux couleurs de la bibliothèque. series : [{ cle, libelle, serie }] pour plusieurs séries. */
+function InfoBulleGraphique({ active, payload, label, unite = "", series }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-md border border-base bg-surface px-3 py-2 text-sm shadow-carte">
-      <p className="text-discret">{label}</p>
-      <p className="font-semibold text-principal">{payload[0].value.toLocaleString("fr-FR")}{unite}</p>
+      <p className="text-discret">{label ?? payload[0].name}</p>
+      {series ? (
+        <ul className="mt-1 space-y-1">
+          {series.map((s) => {
+            const p = payload.find((x) => x.dataKey === s.cle);
+            return (
+              <li key={s.cle} className="flex items-center gap-2">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: App.couleurSerie(s.serie) }} aria-hidden="true" />
+                <span className="text-secondaire">{s.libelle}</span>
+                <span className="ml-auto pl-4 font-semibold text-principal tabular-nums">{(p?.value ?? 0).toLocaleString("fr-FR")}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="font-semibold text-principal">{payload[0].value.toLocaleString("fr-FR")}{unite}</p>
+      )}
     </div>
   );
 }
 
 const AXE = { fontSize: 12, fill: COLORS.slateLight };
+const SERIES_ACTIVITE = [
+  { cle: "inscriptions", libelle: "Inscriptions", serie: "orange" },
+  { cle: "candidatures", libelle: "Candidatures", serie: "bleu" },
+];
+const TYPES_ACTIVITE = {
+  inscription: { icone: UserPlus, serie: "orange" },
+  candidature: { icone: FileText, serie: "bleu" },
+  paiement: { icone: Wallet, serie: "violet" },
+};
+const LIBELLES_ESPACE = { entreprise: "Entreprises", chercheur: "Chercheurs d’emploi", prestataire: "Prestataires" };
+
+/* Montants : sur un axe, « 200 k » ou « 1,2 M » ; dans une carte, la valeur seule (l’unité est affichée à part). */
+const montantAxe = (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M` : v >= 1000 ? `${Math.round(v / 1000)} k` : `${v}`);
+const montantCarte = (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} M` : v.toLocaleString("fr-FR"));
+const montantEtiquette = (v) => (v >= 1e6 ? montantCarte(v) : v >= 1000 ? `${(v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} k` : `${v}`);
+const nomMois = (m) => (m.annee ? `${m.mois} ${m.annee}` : m.mois);
+const nombreFr = (v) => v.toLocaleString("fr-FR");
+
+/* Graphiques : courte animation à l’arrivée et au changement de période, aucune si « moins d’animations ». */
+function useAnimationGraphique() {
+  const [reduit] = useState(() => typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false));
+  return { isAnimationActive: !reduit, animationDuration: 700, animationEasing: "ease-out" };
+}
+
+/* Étiquette d’un mois sur l’axe : le mois choisi en texte principal et demi-gras. */
+function TickMois({ x, y, payload, actif }) {
+  const estActif = payload.value === actif;
+  return (
+    <text x={x} y={y + 12} textAnchor="middle" fontSize={12} fontWeight={estActif ? 600 : 400} fill={estActif ? COLORS.slate : COLORS.slateLight}>
+      {payload.value}
+    </text>
+  );
+}
+
+const pourcent = (part, total) => (total ? `${noteFr(Math.round((part * 1000) / total) / 10)} %` : "0 %");
+
+/* Infobulle de l’activité : chaque série affichée, avec l’écart au mois précédent (pas pour le mois en cours, pas terminé). */
+function InfoBulleActivite({ active, payload, series, donnees }) {
+  if (!active || !payload?.length) return null;
+  const ligne = payload[0].payload;
+  const i = donnees.findIndex((m) => m.mois === ligne.mois);
+  const prec = !ligne.enCours && i > 0 ? donnees[i - 1] : null;
+  return (
+    <div className="min-w-[220px] rounded-md border border-base bg-surface px-3 py-2.5 text-sm shadow-carte">
+      <p className="flex items-center justify-between gap-3">
+        <span className="font-semibold text-principal">{nomMois(ligne)}</span>
+        {ligne.enCours && <span className="rounded bg-doux-fort px-1.5 py-0.5 text-[11px] font-medium text-secondaire">en cours</span>}
+      </p>
+      <ul className="mt-2 space-y-1.5">
+        {series.map((s) => (
+          <li key={s.cle} className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: App.couleurSerie(s.serie) }} aria-hidden="true" />
+            <span className="text-secondaire">{s.libelle}</span>
+            <span className="ml-auto pl-3 font-semibold text-principal tabular-nums">{nombreFr(ligne[s.cle] ?? 0)}</span>
+            {prec && <App.PastilleVariation variation={App.variationPct(ligne[s.cle] || 0, prec[s.cle] || 0)} comparaison={`par rapport à ${prec.mois}`} />}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-discret">{ligne.enCours ? "Mois pas encore terminé" : prec ? `Par rapport à ${prec.mois}` : "Premier mois affiché"}</p>
+    </div>
+  );
+}
+
+/* Rangée 2 : inscriptions et candidatures par mois. Séries masquables depuis la légende ; le mois en cours est
+   signalé (trait vertical, point creux), sa valeur n’étant pas définitive. */
+function ActivitePlateforme({ evolution }) {
+  const [periode, setPeriode] = useState("6");
+  const [masquees, setMasquees] = useState([]);
+  const animation = useAnimationGraphique();
+  const donnees = evolution.slice(-Number(periode)).map((m, i, t) => ({ ...m, enCours: i === t.length - 1 }));
+  const vide = donnees.every((m) => !m.inscriptions && !m.candidatures);
+  const dernier = donnees[donnees.length - 1];
+  const visibles = SERIES_ACTIVITE.filter((s) => !masquees.includes(s.cle));
+  const basculer = (cle) => setMasquees((m) => (m.includes(cle) ? m.filter((c) => c !== cle) : visibles.length > 1 ? [...m, cle] : m));
+  const total = (cle) => nombreFr(donnees.reduce((t, m) => t + (m[cle] || 0), 0));
+  // Point du mois en cours : creux (valeur provisoire). Les autres points n’apparaissent qu’au survol.
+  const pointFinal = (s) => (p) =>
+    p.index === donnees.length - 1 ? (
+      <circle key={`fin-${s.cle}`} cx={p.cx} cy={p.cy} r={4.5} fill="rgb(var(--fond-surface))" stroke={App.couleurSerie(s.serie)} strokeWidth={2.5} />
+    ) : (
+      <g key={`p-${s.cle}-${p.index}`} />
+    );
+  return (
+    <App.Carte
+      className="h-full"
+      titre="Activité de la plateforme"
+      sousTitre="Nouveaux comptes et candidatures envoyées, par mois"
+      actions={<App.Segments label="Période" actif={periode} onChange={setPeriode} options={[{ id: "3", label: "3 mois" }, { id: "6", label: "6 mois" }]} />}
+    >
+      {vide ? (
+        <App.EtatVide icone={UserPlus} titre="Aucune activité sur la période" texte="Les inscriptions et les candidatures apparaîtront ici, mois par mois." />
+      ) : (
+        <>
+          <div className="-ml-3">
+            <App.LegendeSeries series={SERIES_ACTIVITE.map((s) => ({ ...s, valeur: total(s.cle) }))} masquees={masquees} onBasculer={basculer} />
+          </div>
+          <div className="mt-2 h-[260px] w-full xl:h-[300px]">
+            <ResponsiveContainer>
+              <AreaChart data={donnees} margin={{ top: 22, right: 28, left: -8, bottom: 0 }}>
+                <defs>
+                  {SERIES_ACTIVITE.map((s) => (
+                    <linearGradient key={s.cle} id={`aire-${s.cle}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: visibles.length > 1 ? 0.2 : 0.3 }} />
+                      <stop offset="70%" style={{ stopColor: App.couleurSerie(s.serie), stopOpacity: 0 }} />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <CartesianGrid vertical={false} stroke="rgb(var(--bordure-base))" />
+                <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={4} padding={{ left: 12, right: 12 }} />
+                <YAxis tick={AXE} axisLine={false} tickLine={false} allowDecimals={false} width={40} tickCount={5} tickFormatter={nombreFr} />
+                <ReferenceLine x={dernier.mois} stroke="rgb(var(--bordure-forte))" strokeDasharray="3 4" label={{ value: "en cours", position: "top", fontSize: 11, fill: COLORS.slateLight }} />
+                <Tooltip content={<InfoBulleActivite series={visibles} donnees={donnees} />} cursor={{ stroke: "rgb(var(--bordure-forte))", strokeWidth: 1 }} />
+                {visibles.map((s) => (
+                  <Area
+                    key={s.cle}
+                    type="monotone"
+                    dataKey={s.cle}
+                    name={s.libelle}
+                    stroke={App.couleurSerie(s.serie)}
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    fill={`url(#aire-${s.cle})`}
+                    dot={pointFinal(s)}
+                    activeDot={{ r: 5.5, strokeWidth: 2.5, stroke: "rgb(var(--fond-surface))", fill: App.couleurSerie(s.serie) }}
+                    {...animation}
+                  />
+                ))}
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </>
+      )}
+    </App.Carte>
+  );
+}
+
+/* Rangée 2, à droite : ce que l’équipe doit faire. Les 4 compteurs de vigilance, puis les tâches. */
+function ATraiter({ alertes, todos, onNavigate }) {
+  const MAX = 5;
+  const TONS = { danger: "bg-statut-danger", alerte: "bg-statut-alerte", info: "bg-statut-info", neutre: "bg-neutre-400" };
+  return (
+    <App.Carte
+      className="h-full"
+      titre="À traiter"
+      actions={todos.length > 0 ? <span className="rounded bg-marque-doux px-2 py-0.5 text-xs font-semibold text-marque-fort">{nb(todos.length, "tâche")}</span> : null}
+      flush
+    >
+      <ul className="grid grid-cols-2 gap-2 px-6 pt-1">
+        {alertes.map((a) => (
+          <li key={a.label}>
+            <button type="button" onClick={() => onNavigate(a.target)} className="flex h-full w-full flex-col rounded-md border border-base px-3 py-2.5 text-left transition-colors hover:bg-doux">
+              <span className="flex items-center gap-2">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${a.value > 0 ? TONS[a.ton] : "bg-doux-fort"}`} aria-hidden="true" />
+                <span className="text-xl font-semibold leading-none text-principal tabular-nums">{a.value}</span>
+              </span>
+              <span className="mt-1.5 text-xs leading-snug text-secondaire">{a.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {todos.length === 0 ? (
+        <p className="flex items-center gap-2 px-6 pb-5 pt-4 text-sm text-secondaire">
+          <CheckCircle2 size={16} className="shrink-0 text-statut-succes" aria-hidden="true" />
+          Rien d’urgent pour le moment. Vous êtes à jour.
+        </p>
+      ) : (
+        <ul className="px-3 pb-3 pt-2">
+          {todos.slice(0, MAX).map((it) => {
+            const Icone = it.icon || AlertCircle;
+            return (
+              <li key={it.label}>
+                <button type="button" onClick={() => onNavigate(it.to, it.data)} className="group flex min-h-[44px] w-full items-center gap-3 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-doux">
+                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${it.urgent ? "bg-statut-danger-doux text-statut-danger" : "bg-doux text-secondaire"}`} aria-hidden="true">
+                    <Icone size={14} strokeWidth={1.75} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm leading-snug text-principal">{it.label}</span>
+                  <ChevronRight size={16} className="shrink-0 text-discret" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+          {todos.length > MAX && <li className="px-3 pt-1 text-xs text-discret">{nb(todos.length - MAX, "autre tâche", "autres tâches")} dans les notifications.</li>}
+        </ul>
+      )}
+    </App.Carte>
+  );
+}
+
+/* Rangée 3 : revenus des formules, barres par mois. Le mois survolé (sinon le mois en cours) est mis en avant et détaillé
+   à droite, avec l’écart au mois précédent ; puis le total et la part de chaque espace sur 6 mois. */
+function RevenusFormules({ evolution, parEspace, onVoir }) {
+  const mois = evolution.slice(-6).map((m, i, t) => ({ ...m, enCours: i === t.length - 1 }));
+  const [survol, setSurvol] = useState(null);
+  const [largeur, setLargeur] = useState(0);
+  const animation = useAnimationGraphique();
+  // Tous les mois sous les barres quand chacun a 58 px ; sinon certains sont sautés (jamais abrégés).
+  const tousLesMois = (largeur - 48) / mois.length >= 58;
+  const total = mois.reduce((t, m) => t + (m.revenus || 0), 0);
+  // Mois mis en avant : celui survolé, sinon le mois en cours. Le panneau de droite le détaille.
+  const iActif = survol ?? mois.length - 1;
+  const actif = mois[iActif];
+  const prec = iActif > 0 ? mois[iActif - 1] : null;
+  const espaces = Object.entries(parEspace).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const totalEspaces = espaces.reduce((t, [, v]) => t + v, 0);
+  const choisir = (e) => {
+    const i = e?.activeTooltipIndex;
+    if (i !== undefined && i !== null && i !== survol) setSurvol(Number(i));
+  };
+  return (
+    <App.Carte className="h-full" titre="Revenus des formules" sousTitre="Paiements confirmés par Wave et Orange Money, par mois" actions={<App.LienCarte onClick={onVoir}>Abonnements</App.LienCarte>}>
+      {total === 0 ? (
+        <App.EtatVide icone={Wallet} titre="Aucun paiement confirmé" texte="Les paiements des formules apparaîtront ici, mois par mois." />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_220px]">
+          <div className="h-[260px] w-full xl:h-[280px]">
+            <ResponsiveContainer onResize={(l) => setLargeur(l)}>
+              <BarChart data={mois} margin={{ top: 24, right: 4, left: -4, bottom: 0 }} onMouseMove={choisir} onClick={choisir} onMouseLeave={() => setSurvol(null)}>
+                <CartesianGrid vertical={false} stroke="rgb(var(--bordure-base))" />
+                <XAxis dataKey="mois" tick={<TickMois actif={actif.mois} />} axisLine={false} tickLine={false} interval={tousLesMois ? 0 : "preserveStartEnd"} minTickGap={4} />
+                <YAxis tick={AXE} axisLine={false} tickLine={false} tickFormatter={montantAxe} width={44} tickCount={5} />
+                <Tooltip content={() => null} cursor={false} />
+                <Bar dataKey="revenus" name="Revenus" radius={[6, 6, 0, 0]} maxBarSize={44} background={{ fill: "rgb(var(--fond-doux))", radius: [6, 6, 0, 0] }} {...animation}>
+                  {mois.map((m, i) => (
+                    <Cell key={m.mois} fill={App.couleurSerie("violet", i === iActif ? 1 : 0.35)} style={{ transition: "fill 200ms ease-out", cursor: "pointer" }} />
+                  ))}
+                  <LabelList
+                    dataKey="revenus"
+                    content={(p) =>
+                      p.index === iActif ? (
+                        <text x={p.x + p.width / 2} y={p.y - 8} textAnchor="middle" fontSize={12} fontWeight={600} fill={COLORS.slate}>
+                          {montantEtiquette(p.value)}
+                        </text>
+                      ) : null
+                    }
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+            <table className="sr-only">
+              <caption>Revenus des formules par mois, en FCFA</caption>
+              <tbody>
+                {mois.map((m) => (
+                  <tr key={m.mois}>
+                    <th scope="row">{nomMois(m)}{m.enCours ? " (en cours)" : ""}</th>
+                    <td>{fcfa(m.revenus || 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <dl className="flex flex-col gap-4 border-t border-base pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+            <div>
+              <dt className="text-xs text-secondaire">Total sur 6 mois</dt>
+              <dd className="mt-1 text-[22px] font-semibold leading-none text-principal tabular-nums">{fcfa(total)}</dd>
+            </div>
+            <div className="rounded-md px-3 py-2.5" style={{ background: App.couleurSerie("violet", 0.08) }}>
+              <dt className="flex items-center justify-between gap-2 text-xs text-secondaire">
+                <span className="first-letter:uppercase">{nomMois(actif)}</span>
+                {actif.enCours ? (
+                  <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] font-medium text-secondaire">en cours</span>
+                ) : (
+                  prec && <App.PastilleVariation variation={App.variationPct(actif.revenus || 0, prec.revenus || 0, { seuil: 1, format: fcfa })} comparaison={`par rapport à ${prec.mois}`} />
+                )}
+              </dt>
+              <dd className="mt-1 text-base font-semibold text-principal tabular-nums">{fcfa(actif.revenus || 0)}</dd>
+            </div>
+            {espaces.length > 0 && (
+              <div>
+                <dt className="text-xs text-secondaire">Par espace, sur 6 mois</dt>
+                <dd>
+                  <ul className="mt-2 space-y-2.5">
+                    {espaces.map(([e, v]) => (
+                      <li key={e} className="text-[13px]">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="text-secondaire">{LIBELLES_ESPACE[e] || e}</span>
+                          <span className="font-semibold text-principal tabular-nums">{pourcent(v, totalEspaces)}</span>
+                        </span>
+                        <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-doux" aria-hidden="true">
+                          <span className="block h-full rounded-full" style={{ width: `${(v / totalEspaces) * 100}%`, background: App.couleurSerie("violet") }} />
+                        </span>
+                        <span className="mt-0.5 block text-xs text-discret tabular-nums">{fcfa(v)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+    </App.Carte>
+  );
+}
+
+/* Rangée 3, à droite : répartition des comptes par profil, en anneau, avec le total au centre. */
+function RepartitionProfils({ repartition, total }) {
+  const avecNombres = repartition.some((p) => p.nombre !== undefined);
+  const donnees = repartition.map((p) => ({ name: p.name, value: avecNombres ? p.nombre : p.value, color: p.color }));
+  const somme = donnees.reduce((t, d) => t + d.value, 0);
+  return (
+    <App.Carte className="h-full" titre="Répartition des profils" sousTitre="Comptes inscrits, hors équipe LIGGEEY">
+      {somme === 0 ? (
+        <p className="text-sm text-secondaire">Aucun compte pour l’instant.</p>
+      ) : (
+        <>
+          <div className="relative mx-auto" style={{ width: 196, height: 196 }}>
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie data={donnees} dataKey="value" nameKey="name" innerRadius={64} outerRadius={94} startAngle={90} endAngle={-270} stroke="rgb(var(--fond-surface))" strokeWidth={2} isAnimationActive={false}>
+                  {donnees.map((d) => <Cell key={d.name} fill={d.color} />)}
+                </Pie>
+                <Tooltip content={<InfoBulleGraphique unite={avecNombres ? " comptes" : " %"} />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-2xl font-semibold leading-none text-principal tabular-nums">{total.toLocaleString("fr-FR")}</span>
+              <span className="mt-1 text-xs text-secondaire">comptes</span>
+            </div>
+          </div>
+          <ul className="mt-5 space-y-2 text-[13px]">
+            {donnees.map((d) => (
+              <li key={d.name} className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: d.color }} aria-hidden="true" />
+                <span className="flex-1 text-secondaire">{d.name}</span>
+                {avecNombres && <span className="font-semibold text-principal tabular-nums">{d.value.toLocaleString("fr-FR")}</span>}
+                <span className="w-14 text-right text-discret tabular-nums">{pourcent(d.value, somme)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </App.Carte>
+  );
+}
+
+/* Rangée 4 : dernières candidatures, tableau sur ordinateur, lignes compactes sur téléphone. */
+function DernieresCandidaturesAdmin({ lignes, onVoir }) {
+  return (
+    <App.Carte className="h-full" titre="Dernières candidatures" actions={<App.LienCarte onClick={onVoir}>Tout voir</App.LienCarte>} flush>
+      <div className="md:hidden">
+        <App.ListeActivite
+          label="Dernières candidatures"
+          vide="Aucune candidature pour l’instant."
+          onElement={onVoir}
+          elements={lignes.map((l) => ({ id: l.id, visuel: <App.Avatar nom={l.nom} taille="sm" />, titre: l.nom, sousTitre: `${l.offre} · ${l.entreprise}`, meta: l.date, badge: <StatusBadge status={l.statut} /> }))}
+        />
+      </div>
+      <App.Tableau
+        legende="Dernières candidatures"
+        className="hidden px-6 pb-4 md:block"
+        lignes={lignes}
+        onLigne={onVoir}
+        vide="Aucune candidature pour l’instant."
+        colonnes={[
+          { cle: "nom", titre: "Candidat", rendu: (l) => <App.CelluleIdentite visuel={<App.Avatar nom={l.nom} taille="sm" />} titre={l.nom} sousTitre={l.metier} /> },
+          { cle: "offre", titre: "Offre", rendu: (l) => (
+            <span className="block min-w-0 max-w-[220px]">
+              <span className="block truncate text-principal">{l.offre}</span>
+              <span className="block truncate text-[13px] text-discret">{l.entreprise}</span>
+            </span>
+          ) },
+          { cle: "date", titre: "Date" },
+          { cle: "statut", titre: "Statut", rendu: (l) => <StatusBadge status={l.statut} /> },
+        ]}
+      />
+    </App.Carte>
+  );
+}
+
+/* Rangée 4, à droite : inscriptions, candidatures et paiements mêlés, du plus récent au plus ancien. */
+function ActiviteRecente({ elements }) {
+  return (
+    <App.Carte className="h-full" titre="Activité récente" flush>
+      {elements.length === 0 ? (
+        <p className="px-6 pb-6 pt-1 text-sm text-secondaire">Rien de nouveau pour l’instant.</p>
+      ) : (
+        <ul className="divide-y divide-base px-6 pb-3">
+          {elements.map((a) => {
+            const type = TYPES_ACTIVITE[a.type] || TYPES_ACTIVITE.inscription;
+            const Icone = type.icone;
+            return (
+              <li key={a.id} className="flex items-start gap-3 py-3">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md" style={{ background: App.couleurSerie(type.serie, 0.12), color: App.couleurSerie(type.serie) }} aria-hidden="true">
+                  <Icone size={16} strokeWidth={1.9} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-sm font-medium text-principal">{a.titre}</span>
+                    {a.montant !== undefined && <span className="shrink-0 text-sm font-semibold text-principal tabular-nums">{fcfa(a.montant)}</span>}
+                  </span>
+                  <span className="block truncate text-[13px] text-secondaire">{a.detail}</span>
+                  <span className="block text-xs text-discret">{a.date} · {a.heure}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </App.Carte>
+  );
+}
+
+/* Rangée 5 : offres les plus demandées, en tableau pleine largeur (lignes compactes sur téléphone). */
+function OffresDemandees({ offres, onVoir }) {
+  const max = Math.max(...offres.map((o) => o.candidatures), 1);
+  const nombre = (o) => (
+    <span className="flex items-center justify-end gap-3">
+      <span className="hidden h-1.5 w-28 overflow-hidden rounded-full bg-doux lg:block" aria-hidden="true">
+        <span className="block h-full rounded-full" style={{ width: `${(o.candidatures / max) * 100}%`, background: App.couleurSerie("bleu") }} />
+      </span>
+      <span className="w-8 text-right font-semibold text-principal tabular-nums">{o.candidatures}</span>
+    </span>
+  );
+  return (
+    <App.Carte titre="Offres les plus demandées" sousTitre="Classées par nombre de candidatures reçues" actions={<App.LienCarte onClick={onVoir}>Toutes les offres</App.LienCarte>} flush>
+      <div className="md:hidden">
+        <App.ListeActivite
+          label="Offres les plus demandées"
+          vide="Aucune candidature reçue pour l’instant."
+          onElement={onVoir}
+          elements={offres.map((o) => ({ id: o.id, visuel: <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-doux text-secondaire" aria-hidden="true"><Briefcase size={16} strokeWidth={1.75} /></span>, titre: o.titre, sousTitre: [o.entreprise, o.ville].filter(Boolean).join(" · "), meta: nb(o.candidatures, "candidature"), badge: <StatusBadge status={o.statut} /> }))}
+        />
+      </div>
+      <App.Tableau
+        legende="Offres les plus demandées"
+        className="hidden px-6 pb-4 md:block"
+        lignes={offres}
+        onLigne={onVoir}
+        vide="Aucune candidature reçue pour l’instant."
+        colonnes={[
+          { cle: "titre", titre: "Offre", rendu: (o) => (
+            <App.CelluleIdentite
+              visuel={<span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-doux text-secondaire" aria-hidden="true"><Briefcase size={16} strokeWidth={1.75} /></span>}
+              titre={o.titre}
+              sousTitre={o.entreprise}
+            />
+          ) },
+          { cle: "ville", titre: "Lieu" },
+          { cle: "contrat", titre: "Contrat" },
+          { cle: "statut", titre: "Statut", rendu: (o) => <StatusBadge status={o.statut} /> },
+          { cle: "candidatures", titre: "Candidatures", alignement: "droite", rendu: nombre },
+        ]}
+      />
+    </App.Carte>
+  );
+}
 
 function AdminDashboardScreen({ onNavigate, todos }) {
   const demo = useDemo();
@@ -6476,114 +7114,69 @@ function AdminDashboardScreen({ onNavigate, todos }) {
     );
   }
 
-  const t = demo ? TABLEAU_ADMIN_DEMO : tableauAdminReel(stats);
-  const ICONES_KPI = [Users2, Briefcase, ClipboardList, ClipboardCheck];
-  const CIBLES_KPI = ["utilisateurs", "offres", "candidatures", "missions"];
+  return <TableauDeBordAdmin t={demo ? TABLEAU_ADMIN_DEMO : tableauAdminReel(stats)} demo={demo} onNavigate={onNavigate} todos={todos} />;
+}
+
+/* Affichage du tableau de bord de l’admin, à partir des chiffres déjà préparés (démo ou base). Exporté pour Storybook.
+   Structure, en rangées alignées (même hauteur de cartes) :
+   1. les 4 chiffres clés ;
+   2. activité de la plateforme (2/3) et « À traiter » (1/3) ;
+   3. revenus des formules (2/3) et répartition des profils (1/3) ;
+   4. dernières candidatures (2/3) et activité récente (1/3) ;
+   5. offres les plus demandées (pleine largeur).
+   Sur téléphone, tout passe sur une colonne, « À traiter » juste après les chiffres. */
+function TableauDeBordAdmin({ t, demo, onNavigate, todos }) {
+  const n = (x) => x.toLocaleString("fr-FR");
+  const ev = t.evolution;
+  const dernier = ev[ev.length - 1] || { inscriptions: 0, candidatures: 0, offres: 0, revenus: 0 };
+  const c = t.comparaison;
+  const comparaison = c ? `par rapport à la période ${c.periode}` : undefined;
+  const courbe = (cle, unite) => ({ courbe: ev.map((m) => m[cle] || 0), labelCourbe: `Par mois : ${ev.map((m) => `${m.mois} ${unite ? unite(m[cle] || 0) : n(m[cle] || 0)}`).join(", ")}` });
+  const kpis = [
+    { libelle: "Utilisateurs", valeur: n(t.totaux.utilisateurs), serie: "orange", cible: "utilisateurs", ...courbe("inscriptions"),
+      detail: `${nb(dernier.inscriptions, "inscription")} ce mois‑ci`, variation: c && App.variationPct(dernier.inscriptions, c.inscriptions) },
+    { libelle: "Offres actives", valeur: n(t.totaux.offresActives), serie: "sarcelle", cible: "offres", ...courbe("offres"),
+      detail: `${nb(dernier.offres, "offre publiée", "offres publiées")} ce mois‑ci`, variation: c && App.variationPct(dernier.offres, c.offres) },
+    { libelle: "Candidatures", valeur: n(t.totaux.candidatures), serie: "bleu", cible: "candidatures", ...courbe("candidatures"),
+      detail: `${nb(dernier.candidatures, "envoyée", "envoyées")} ce mois‑ci`, variation: c && App.variationPct(dernier.candidatures, c.candidatures) },
+    { libelle: "Revenus du mois", valeur: montantCarte(dernier.revenus), unite: "FCFA", serie: "violet", cible: "abonnements", ...courbe("revenus", fcfa),
+      detail: "Formules payées ce mois‑ci", variation: c && App.variationPct(dernier.revenus, c.revenus, { seuil: 1, format: fcfa }) },
+  ];
   const alertes = [
-    { label: "Documents à vérifier", value: t.vigilance[0], target: "verifications", icon: ShieldCheck, ton: "alerte" },
-    { label: "Signalements post-embauche ouverts", value: t.vigilance[1], target: "suivi", icon: Flag, ton: "danger" },
-    { label: "Utilisateurs suspendus", value: t.vigilance[2], target: "utilisateurs", icon: Users2, ton: "neutre" },
-    { label: "Mentors à valider", value: t.vigilance[3], target: "mentorat", icon: UserCheck, ton: "info" },
+    { label: demo ? "Profils à vérifier" : "Documents à vérifier", value: t.vigilance[0], target: "verifications", ton: "alerte" },
+    { label: demo ? "Signalements en cours" : "Signalements ouverts", value: t.vigilance[1], target: "suivi", ton: "danger" },
+    { label: "Comptes suspendus", value: t.vigilance[2], target: "utilisateurs", ton: "neutre" },
+    { label: "Mentors à valider", value: t.vigilance[3], target: "mentorat", ton: "info" },
   ].filter((a) => a.value !== null);
-  if (demo) {
-    alertes[0].label = "Profils en attente de vérification";
-    alertes[1].label = "Signalements en cours";
-  }
-  const aucuneInscription = t.inscriptions.every((m) => m.valeur === 0);
+  const aTraiter = alertes.filter((a) => a.value > 0);
+  const phrase = phrases(
+    todos.length ? `${nb(todos.length, "action attend", "actions attendent")} l’équipe aujourd’hui.` : "Aucune action en attente pour l’équipe.",
+    aTraiter.length ? `${nb(aTraiter.length, "point de vigilance", "points de vigilance")} à suivre.` : null,
+  );
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Vue d’ensemble de la plateforme LIGGEEY et de ses utilisateurs.</p>
+      <App.ResumeAccueil date={dateAccueil()} phrase={phrase} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {t.kpis.map((k, i) => (
-          <App.CarteStat key={k.label} icone={ICONES_KPI[i]} titre={k.label} detail={k.delta} tendance={k.tendance || "aucune"} valeur={k.value} onClick={() => onNavigate(CIBLES_KPI[i])} />
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte titre="Inscriptions mensuelles" sousTitre={demo ? "Nouveaux comptes créés, tous profils" : "Nouveaux comptes créés ces 6 derniers mois, tous profils"} className="xl:col-span-2">
-          {aucuneInscription ? (
-            <App.EtatVide icone={UserPlus} titre="Aucune inscription sur la période" texte="Les nouveaux comptes apparaîtront ici, mois par mois." />
-          ) : (
-            <div style={{ width: "100%", height: 280 }}>
-              <ResponsiveContainer>
-                <BarChart data={t.inscriptions} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
-                  <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgb(var(--bordure-base))" />
-                  <XAxis dataKey="mois" tick={AXE} axisLine={false} tickLine={false} />
-                  <YAxis tick={AXE} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <Tooltip content={<InfoBulleGraphique unite=" inscriptions" />} cursor={{ fill: "rgb(var(--fond-doux))" }} />
-                  <Bar dataKey="valeur" fill="rgb(var(--primaire-500))" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </App.Carte>
-
-        <App.Carte titre="Répartition des profils" sousTitre="Part de chaque type de compte">
-          {t.repartition.length === 0 ? (
-            <App.EtatVide icone={Users2} titre="Aucun compte pour l’instant" />
-          ) : (
-            <>
-              <div className="mx-auto" style={{ width: 200, height: 200 }}>
-                <ResponsiveContainer>
-                  <PieChart>
-                    <Pie data={t.repartition} dataKey="value" innerRadius={68} outerRadius={92} paddingAngle={t.repartition.length > 1 ? 3 : 0} stroke="none">
-                      {t.repartition.map((p) => <Cell key={p.name} fill={p.color} />)}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm">
-                {t.repartition.map((p) => (
-                  <li key={p.name} className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} aria-hidden="true" />
-                    <span className="text-secondaire">{p.name}</span>
-                    <span className="font-semibold text-principal">{p.nombre !== undefined ? p.nombre.toLocaleString("fr-FR") : `${noteFr(p.value)} %`}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </App.Carte>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte
-          titre="Dernières inscriptions"
-          className="xl:col-span-2"
-          actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("utilisateurs")}>Voir tout</App.Bouton>}
-        >
-          <App.Tableau
-            legende="Dernières inscriptions"
-            cleLigne={demo ? "nom" : "id"}
-            lignes={t.dernieres}
-            vide="Aucune inscription pour l’instant."
-            colonnes={[
-              { cle: "nom", titre: "Utilisateur", rendu: (d) => <IdentityCell nom={d.nom} sub={d.type} /> },
-              { cle: "ville", titre: "Ville" },
-              { cle: "date", titre: "Inscription" },
-              { cle: "statut", titre: "Statut", rendu: (d) => <StatusBadge status={d.statut} /> },
-            ]}
-          />
-        </App.Carte>
-
-        <div className="space-y-4">
-          <TodoPanel items={todos} onNavigate={onNavigate} />
-          <App.Carte titre="Points de vigilance">
-            <ul className="divide-y divide-dashed divide-base">
-              {alertes.map((a) => (
-                <li key={a.label}>
-                  <button type="button" onClick={() => onNavigate(a.target)} className="flex w-full items-center gap-3 py-3 text-left">
-                    <App.PastilleIcone icone={a.icon} ton={a.ton} taille="sm" />
-                    <span className="min-w-0 flex-1 text-sm text-secondaire">{a.label}</span>
-                    <span className="text-lg font-semibold text-principal">{a.value}</span>
-                    <ChevronRight size={16} className="text-discret" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </App.Carte>
+      <section aria-label="Chiffres clés">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {kpis.map((k) => (
+            <App.CarteTendance key={k.libelle} {...k} comparaison={comparaison} onClick={() => onNavigate(k.cible)} />
+          ))}
         </div>
+        {c && <p className="mt-2 text-xs text-discret">Variations : mois en cours comparé à la même période du mois précédent ({c.periode}).</p>}
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="min-w-0 xl:col-span-2"><ActivitePlateforme evolution={ev} /></div>
+        <div className="order-first min-w-0 xl:order-none"><ATraiter alertes={alertes} todos={todos} onNavigate={onNavigate} /></div>
+
+        <div className="min-w-0 xl:col-span-2"><RevenusFormules evolution={ev} parEspace={t.revenusParEspace} onVoir={() => onNavigate("abonnements")} /></div>
+        <div className="min-w-0"><RepartitionProfils repartition={t.repartition} total={t.totaux.utilisateurs} /></div>
+
+        <div className="min-w-0 xl:col-span-2"><DernieresCandidaturesAdmin lignes={t.dernieresCandidatures} onVoir={() => onNavigate("candidatures")} /></div>
+        <div className="min-w-0"><ActiviteRecente elements={t.activite} /></div>
+
+        <div className="min-w-0 xl:col-span-3"><OffresDemandees offres={t.offresDemandees} onVoir={() => onNavigate("offres")} /></div>
       </div>
     </div>
   );
@@ -7625,7 +8218,7 @@ function VerificationCVScreen() {
       </BarreFiltres>
 
       <div className="my-4 flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Filtrer les documents"
           options={["Tous", "En attente", "Validés", "Rejetés"].map((t) => ({ id: t, label: `${t} (${counts[t]})` }))}
           actif={tab}
@@ -8052,7 +8645,7 @@ function EventForm({ defaultDate, onSave, onCancel }) {
   const changerDebut = (e) => { const val = e.target.value; f.setV((s) => ({ ...s, debut: val, ...(s.fin < val ? { fin: val } : {}) })); };
 
   return (
-    <ModalFrame onClose={onCancel} labelledBy="event-form-title">
+    <ModalFrame onClose={onCancel} labelledBy="event-form-title" panneau>
       <form onSubmit={f.soumettre((val) => onSave({ ...val, titre: val.titre.trim(), id: `e${Date.now()}` }))} noValidate className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -8632,67 +9225,55 @@ function ParametresScreen() {
     setSaved(false);
   }
 
+  const notifications = [
+    { key: "notifNouveauProfil", label: "Nouveau profil en attente de vérification" },
+    { key: "notifSignalement", label: "Signalement reçu sur une offre ou un profil" },
+    { key: "notifFormation", label: "Formation complétée par des participants" },
+  ];
+  /* Paramètres en sections (décembre 2026) : intitulé et explication à gauche, réglages à droite, dans un seul bloc à filets. */
   return (
-    <div>
-      <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Gérez votre compte administrateur et les préférences de la plateforme LIGGEEY.</p>
+    <div className="space-y-5">
+      <App.IntroEcran texte="Gérez votre compte administrateur et les préférences de la plateforme LIGGEEY." />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-        <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
-          <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Compte administrateur</h3>
-          {demo ? (
-            <>
-              <Row label="Nom" value="Admin LIGGEEY" /><div className="h-2" />
-              <Row label="Rôle" value="Administrateur" /><div className="h-2" />
-              <Row label="E-mail" value="admin@liggeey.sn" />
-            </>
-          ) : (
-            <>
-              <Row label="Nom" value={compte.nom} /><div className="h-2" />
-              <Row label="Rôle" value={compte.role || "Administrateur"} /><div className="h-2" />
-              <Row label="E-mail" value={compte.email || "—"} />
-            </>
-          )}
-        </div>
-        <div className="rounded-lg border bg-surface p-6" style={{ borderColor: COLORS.border }}>
-          <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Sécurité</h3>
-          {demo ? (
-            <label className="flex items-center justify-between py-1.5 cursor-pointer">
-              <span className="text-sm" style={{ color: COLORS.slate }}>Authentification à deux facteurs</span>
-              <input type="checkbox" checked={toggles.doubleAuth} onChange={() => toggle("doubleAuth")} className="w-4 h-4 accent-primaire-500" />
-            </label>
-          ) : (
-            <p className="text-sm text-secondaire">Choisissez un mot de passe d’au moins 12 caractères, que vous n’utilisez nulle part ailleurs.</p>
+      <div className="rounded-lg border border-base bg-surface px-5 sm:px-8">
+        <App.SectionReglage titre="Compte administrateur" description="Les informations du compte connecté.">
+          <App.ListeDefinitions
+            elements={demo
+              ? [{ libelle: "Nom", valeur: "Admin LIGGEEY" }, { libelle: "Rôle", valeur: "Administrateur" }, { libelle: "E-mail", valeur: "admin@liggeey.sn" }]
+              : [{ libelle: "Nom", valeur: compte.nom }, { libelle: "Rôle", valeur: compte.role || "Administrateur" }, { libelle: "E-mail", valeur: compte.email || "—" }]}
+          />
+        </App.SectionReglage>
+
+        <App.SectionReglage
+          titre="Sécurité"
+          description={demo ? "Protégez l’accès à l’administration." : "Choisissez un mot de passe d’au moins 12 caractères, que vous n’utilisez nulle part ailleurs."}
+        >
+          {demo && (
+            <App.Interrupteur actif={toggles.doubleAuth} onChange={() => toggle("doubleAuth")} label="Authentification à deux facteurs" />
           )}
           <PasswordChanger minimum={demo ? 8 : 12} />
-        </div>
+        </App.SectionReglage>
+
+        <App.SectionReglage titre="Apparence" description="Le thème s’applique tout de suite et reste mémorisé sur cet appareil.">
+          <App.ChoixTheme label="Thème de la plateforme" />
+        </App.SectionReglage>
+
+        {demo && (
+          <App.SectionReglage titre="Notifications administrateur" description="Choisissez les alertes que vous recevez.">
+            <div className="divide-y divide-base">
+              {notifications.map((n) => (
+                <App.Interrupteur key={n.key} actif={toggles[n.key]} onChange={() => toggle(n.key)} label={n.label} />
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <App.Bouton petit onClick={() => setSaved(true)}>Enregistrer les modifications</App.Bouton>
+              {saved && <span className="text-sm text-statut-succes" role="status">Préférences enregistrées.</span>}
+            </div>
+          </App.SectionReglage>
+        )}
       </div>
 
       <EquipeAdmins />
-
-      <App.Carte titre="Apparence" sousTitre="Le thème s’applique tout de suite et reste mémorisé sur cet appareil." className="mb-4">
-        <App.ChoixTheme label="Thème de la plateforme" />
-      </App.Carte>
-
-      {demo && (<>
-      <div className="rounded-lg border bg-surface p-6 mb-4" style={{ borderColor: COLORS.border }}>
-        <h3 className="font-semibold mb-4" style={{ color: COLORS.slate }}>Notifications administrateur</h3>
-        {[
-          { key: "notifNouveauProfil", label: "Nouveau profil en attente de vérification" },
-          { key: "notifSignalement", label: "Signalement reçu sur une offre ou un profil" },
-          { key: "notifFormation", label: "Formation complétée par des participants" },
-        ].map((n) => (
-          <label key={n.key} className="flex items-center justify-between py-2 cursor-pointer" style={{ borderTop: `1px solid ${COLORS.border}` }}>
-            <span className="text-sm" style={{ color: COLORS.slate }}>{n.label}</span>
-            <input type="checkbox" checked={toggles[n.key]} onChange={() => toggle(n.key)} className="w-4 h-4 accent-primaire-500" />
-          </label>
-        ))}
-      </div>
-
-      <button type="button" onClick={() => setSaved(true)} className="rounded px-5 py-2.5 text-sm font-semibold text-sur-marque" style={{ background: COLORS.orange }}>
-        Enregistrer les modifications
-      </button>
-      {saved && <span className="ml-3 text-sm" style={{ color: COLORS.success }}>Préférences enregistrées.</span>}
-      </>)}
     </div>
   );
 }
@@ -8861,7 +9442,20 @@ function UsageMeter({ label, used, limit }) {
   );
 }
 
-function ModalFrame({ onClose, children, labelledBy, maxWidth = "max-w-md" }) {
+/* panneau : les formulaires (modifier le profil, proposer une mission, ajouter un évènement, session du catalogue)
+   s’ouvrent dans un panneau latéral (décembre 2026) ; les confirmations et le paiement restent au centre. */
+function ModalFrame({ onClose, children, labelledBy, maxWidth = "max-w-md", panneau = false }) {
+  if (panneau) {
+    return (
+      <App.PanneauLateral onFermer={onClose} sansEnTete sansFermer labelledBy={labelledBy} largeur={maxWidth === "max-w-2xl" ? "lg" : "md"}>
+        {children}
+      </App.PanneauLateral>
+    );
+  }
+  return <ModaleCentree onClose={onClose} labelledBy={labelledBy} maxWidth={maxWidth}>{children}</ModaleCentree>;
+}
+
+function ModaleCentree({ onClose, children, labelledBy, maxWidth }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -9302,14 +9896,14 @@ function AbonnementsAdminScreen() {
     <div>
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Suivez les revenus, gérez les abonnés et ajustez les formules de chaque espace.</p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <GrilleChiffres className="mb-6">
         <StatCard icon={CreditCard} value={fcfa(mrr)} label="Revenu mensuel récurrent" />
         <StatCard icon={Crown} value={actifs.length} label="Abonnés payants actifs" />
         {demo
           ? <StatCard icon={TrendingUp} value="6,8 %" label="Passage Essentiel → Premium" />
           : <StatCard icon={Receipt} value={payesCeMois} label="Paiements reçus ce mois-ci" />}
         <StatCard icon={AlertCircle} value={echecs} label="Paiements échoués" />
-      </div>
+      </GrilleChiffres>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.6fr,1fr] gap-4 mb-8">
         <div className="rounded-lg border bg-surface p-5" style={{ borderColor: COLORS.border }}>
@@ -10499,12 +11093,12 @@ function SuiviRecruesScreen({ recrues, setRecrues, onSignal, actions = null }) {
   return (
     <div>
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Accompagnez vos nouvelles recrues jusqu’à la fin de leur période d’essai et au-delà.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <GrilleChiffres className="mb-6">
         <StatCard icon={Users2} value={recrues.length} label="Recrues suivies" />
         <StatCard icon={UserCheck} value={recrues.filter((r) => r.statut === "Confirmé").length} label="Embauches confirmées" />
         <StatCard icon={AlertCircle} value={recrues.filter((r) => r.statut === "À risque").length} label="Recrues à risque" />
         <StatCard icon={ClipboardCheck} value={aEvaluer} label="Évaluations à faire" />
-      </div>
+      </GrilleChiffres>
       <div className="flex flex-col gap-3">
         {recrues.length === 0 && (
           <App.Carte>
@@ -10548,14 +11142,14 @@ function SuiviPostEmbaucheAdminScreen({ signalements, setSignalements, recrues, 
   return (
     <div>
       <p className="text-sm mb-6" style={{ color: COLORS.slateLight }}>Suivez les personnes placées via LIGGEEY et traitez les signalements des recrues et des employeurs.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <GrilleChiffres className="mb-6">
         <StatCard icon={HeartHandshake} value={placements.length} label="Placements suivis" />
         {modeDemo
           ? <StatCard icon={TrendingUp} value="87 %" label="Toujours en poste à 3 mois" />
           : <StatCard icon={UserCheck} value={placements.filter((p) => p.statut === "Confirmé").length} label="Embauches confirmées" />}
         <StatCard icon={AlertCircle} value={placements.filter((p) => p.statut === "À risque").length} label="Placements à risque" />
         <StatCard icon={Flag} value={ouverts.length} label="Signalements ouverts" />
-      </div>
+      </GrilleChiffres>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold" style={{ color: COLORS.slate }}>Signalements</h2>
@@ -11123,7 +11717,7 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
           ]}
         />
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+      <GrilleChiffres className="mb-6">
         <StatCard icon={FileCheck2} value={demandes.length} label="Justificatifs à vérifier" />
         {modeDemo ? <>
           <StatCard icon={BadgeCheck} value="38 %" label="Prestataires régularisés" />
@@ -11132,7 +11726,7 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
           <StatCard icon={BadgeCheck} value={traitees.filter((o) => o.statut === "Validé").length} label="Justificatifs validés" />
           <StatCard icon={AlertCircle} value={traitees.filter((o) => o.statut === "Refusé").length} label="Justificatifs refusés" />
         </>}
-      </div>
+      </GrilleChiffres>
 
       <div className="flex flex-col gap-3 mb-6">
         {demandes.length === 0 && <div className="rounded-lg border bg-surface p-6 text-sm" style={{ borderColor: COLORS.border, color: COLORS.slateLight }}>Aucun justificatif en attente. Les nouveaux envois apparaîtront ici.</div>}
@@ -11204,7 +11798,7 @@ function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
     onClose();
   }
   return (
-    <ModalFrame onClose={onClose} labelledBy="edit-profil-title">
+    <ModalFrame onClose={onClose} labelledBy="edit-profil-title" panneau>
       <form onSubmit={f.soumettre(save)} noValidate className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -11526,7 +12120,7 @@ function CapOrientationScreen({ onNavigate }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Il n’y a pas de bonne ou de mauvaise réponse. Choisissez ce qui vous plaît vraiment : nous vous proposons des pistes métier.</p>
+      <App.IntroEcran texte="Il n’y a pas de bonne ou de mauvaise réponse. Choisissez ce qui vous plaît vraiment : nous vous proposons des pistes métier." />
 
       <App.Carte titre="Ce que vous aimez" sousTitre="Plusieurs choix possibles">
         <div className="flex flex-wrap gap-2">
@@ -11609,7 +12203,7 @@ function CapAteliersScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Des ateliers courts pour découvrir un métier avant de vous lancer, avec des professionnels.</p>
+      <App.IntroEcran texte="Des ateliers courts pour découvrir un métier avant de vous lancer, avec des professionnels." />
 
       <BarreFiltres label="Rechercher un atelier">
         <App.ChampRecherche
@@ -11623,7 +12217,7 @@ function CapAteliersScreen() {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Afficher"
           actif={vue}
           onChange={(v) => { setVue(v); pagination.setPage(1); }}
@@ -11636,7 +12230,7 @@ function CapAteliersScreen() {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((a) => {
             const inscrit = inscrits.includes(a.id);
             return (
@@ -11661,7 +12255,7 @@ function CapAteliersScreen() {
               </CarteListe>
             );
           })}
-        </div>
+        </App.ListeGroupee>
       ) : (
         <ListeVide
           icone={GraduationCap}
@@ -11984,53 +12578,69 @@ function MentorDashboardScreen({ onNavigate, todos }) {
   const aVenir = miennes.filter((s) => s.statut === "Confirmée").sort(parDate);
   const demandes = miennes.filter((s) => s.statut === "Demandée");
 
+  const prochaine = aVenir[0];
+  const phrase = phrases(
+    demandes.length ? `${nb(demandes.length, "demande de séance attend", "demandes de séance attendent")} votre réponse.` : null,
+    prochaine ? `Prochaine séance : ${minusculeInitiale(dateLongue(prochaine.date))} à ${prochaine.heure}, avec ${nomMentore(prochaine.mentoreId, jeunes)}.` : "Aucune séance confirmée pour le moment.",
+  );
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Voici les jeunes que vous accompagnez et vos prochaines séances.</p>
+      <App.ResumeAccueil
+        date={dateAccueil()}
+        phrase={phrase}
+        actions={<App.Bouton petit onClick={() => onNavigate("seances")}>Voir les séances</App.Bouton>}
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Users2} value={mentores.length} label="Mentorés" detail={`Dont ${mentores.filter((m) => m.type === "Cap Métier").length} en Cap Métier`} onClick={() => onNavigate("mentores")} />
-        <StatCard icon={CalendarCheck} value={aVenir.length} label="Séances à venir" detail="Confirmées" tone="succes" onClick={() => onNavigate("seances")} />
-        <StatCard icon={Bell} value={demandes.length} label="Demandes de séance" detail={demandes.length ? "À accepter ou refuser" : "Aucune en attente"} tone="alerte" onClick={() => onNavigate("seances")} />
-        <StatCard icon={Clock} value={MENTOR_CONNECTE.stats.heures} label="Heures de mentorat" detail="Depuis votre arrivée" tone="info" />
-      </div>
+      <App.BandeauChiffres
+        elements={[
+          { libelle: "Mentorés", valeur: mentores.length, detail: `Dont ${mentores.filter((m) => m.type === "Cap Métier").length} en Cap Métier`, onClick: () => onNavigate("mentores") },
+          { libelle: "Séances à venir", valeur: aVenir.length, detail: "Confirmées", onClick: () => onNavigate("seances") },
+          { libelle: "Demandes de séance", valeur: demandes.length, detail: demandes.length ? "À accepter ou refuser" : "Aucune en attente", onClick: () => onNavigate("seances") },
+          { libelle: "Heures de mentorat", valeur: MENTOR_CONNECTE.stats.heures, detail: "Depuis votre arrivée" },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <App.Carte titre="Prochaines séances" className="xl:col-span-2" actions={<App.Bouton petit variante="doux" onClick={() => onNavigate("seances")}>Tout voir</App.Bouton>}>
-          <App.Tableau
-            legende="Prochaines séances de mentorat"
-            lignes={aVenir}
-            vide="Aucune séance confirmée."
-            onLigne={(s) => onNavigate("mentores", { mentoreId: s.mentoreId })}
-            colonnes={[
-              { cle: "mentoreId", titre: "Mentoré", rendu: (s) => <App.CelluleIdentite visuel={<App.Avatar nom={nomMentore(s.mentoreId, jeunes)} taille="sm" />} titre={nomMentore(s.mentoreId, jeunes)} sousTitre={s.format} /> },
-              { cle: "date", titre: "Date", rendu: (s) => <span className="text-principal">{dateLongue(s.date)} · {s.heure}</span> },
-              { cle: "statut", titre: "Statut", rendu: (s) => <StatusBadge status={s.statut} /> },
-            ]}
-          />
-        </App.Carte>
-
-        <App.Carte titre="Mes mentorés" flush>
-          <ul className="px-3 pb-3">
-            {mentores.map((m) => (
-              <li key={m.id}>
-                <button type="button" onClick={() => onNavigate("mentores", { mentoreId: m.id })} className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left hover:bg-doux">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <App.Avatar nom={m.nom} taille="sm" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-principal">{m.nom}</span>
-                      <span className="block truncate text-xs text-discret">{m.sous}</span>
+      <App.GrilleAccueil
+        taches={<TachesAccueil items={todos} onNavigate={onNavigate} />}
+        principal={
+          <App.Carte titre="Prochaines séances" actions={<App.LienCarte onClick={() => onNavigate("seances")}>Tout voir</App.LienCarte>} flush>
+            <App.ListeActivite
+              label="Prochaines séances de mentorat"
+              vide="Aucune séance confirmée."
+              elements={aVenir.map((sc, i) => ({
+                id: sc.id || `${sc.mentoreId}-${i}`,
+                mentoreId: sc.mentoreId,
+                visuel: <App.Avatar nom={nomMentore(sc.mentoreId, jeunes)} taille="sm" />,
+                titre: nomMentore(sc.mentoreId, jeunes),
+                sousTitre: sc.format,
+                meta: `${dateLongue(sc.date)} · ${sc.heure}`,
+                badge: <StatusBadge status={sc.statut} />,
+              }))}
+              onElement={(e) => onNavigate("mentores", { mentoreId: e.mentoreId })}
+            />
+          </App.Carte>
+        }
+        cote={
+          <App.Carte titre="Mes mentorés" flush>
+            <ul className="px-3 pb-3">
+              {mentores.map((m) => (
+                <li key={m.id}>
+                  <button type="button" onClick={() => onNavigate("mentores", { mentoreId: m.id })} className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left hover:bg-doux">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <App.Avatar nom={m.nom} taille="sm" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-principal">{m.nom}</span>
+                        <span className="block truncate text-xs text-discret">{m.sous}</span>
+                      </span>
                     </span>
-                  </span>
-                  {m.mineur ? <BadgeMineur age={m.age} /> : <ChevronRight size={16} className="shrink-0 text-discret" aria-hidden="true" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </App.Carte>
-      </div>
-
-      <TodoPanel items={todos} onNavigate={onNavigate} />
+                    {m.mineur ? <BadgeMineur age={m.age} /> : <ChevronRight size={16} className="shrink-0 text-discret" aria-hidden="true" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </App.Carte>
+        }
+      />
     </div>
   );
 }
@@ -12218,7 +12828,7 @@ function MentoresScreen({ initialId }) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Les jeunes que l’équipe LIGGEEY vous a confiés.</p>
+      <App.IntroEcran texte="Les jeunes que l’équipe LIGGEEY vous a confiés." />
 
       <BarreFiltres label="Rechercher un mentoré">
         <App.ChampRecherche
@@ -12232,7 +12842,7 @@ function MentoresScreen({ initialId }) {
       </BarreFiltres>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <App.Segments
+        <SegmentsListe
           label="Type de parcours"
           actif={filtre}
           onChange={(v) => { setFiltre(v); pagination.setPage(1); }}
@@ -12242,7 +12852,7 @@ function MentoresScreen({ initialId }) {
       </div>
 
       {pagination.paged.length > 0 ? (
-        <div className="space-y-4">
+        <App.ListeGroupee>
           {pagination.paged.map((m) => (
             <CarteListe
               key={m.id}
@@ -12259,10 +12869,9 @@ function MentoresScreen({ initialId }) {
                 {m.chercheur && <MetaOffre icone={ClipboardList}>{m.chercheur.candidatures.length} candidature{m.chercheur.candidatures.length > 1 ? "s" : ""}</MetaOffre>}
                 {!m.mineur && (m.jeune || m.chercheur)?.ville && <MetaOffre icone={MapPin}>{(m.jeune || m.chercheur).ville}</MetaOffre>}
               </>}
-              actions={<App.Bouton petit variante="neutre" onClick={() => setSelectedId(m.id)}>Voir le suivi</App.Bouton>}
             />
           ))}
-        </div>
+        </App.ListeGroupee>
       ) : (
         mentores.length === 0
           ? <ListeVide icone={Users2} titre="Aucun mentoré pour l’instant" texte="L’équipe LIGGEEY vous attribue vos premiers mentorés une fois votre profil validé. Vous serez prévenu(e) dans vos messages." />
@@ -12299,12 +12908,12 @@ function SeancesMentorScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Acceptez les demandes de vos mentorés et retrouvez vos séances à venir.</p>
+      <App.IntroEcran texte="Acceptez les demandes de vos mentorés et retrouvez vos séances à venir." />
 
       <MiseEnPageFiche
         principal={<>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <App.Segments
+            <SegmentsListe
               label="Séances"
               actif={onglet}
               onChange={(v) => { setOnglet(v); pagination.setPage(1); }}
@@ -12314,7 +12923,7 @@ function SeancesMentorScreen() {
           </div>
 
           {pagination.paged.length > 0 ? (
-            <div className="space-y-4">
+            <App.ListeGroupee>
               {pagination.paged.map((s) => {
                 const m = mentores.find((x) => x.id === s.mentoreId);
                 return (
@@ -12341,7 +12950,7 @@ function SeancesMentorScreen() {
                   </CarteListe>
                 );
               })}
-            </div>
+            </App.ListeGroupee>
           ) : (
             <ListeVide
               icone={CalendarDays}
@@ -12672,16 +13281,16 @@ function CapMetierAdminScreen() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">Les jeunes sans métier accompagnés par LIGGEEY, dès 15 ans. Attribuez un mentor à chacun, après l’accord du parent ou tuteur pour les mineurs.</p>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <App.IntroEcran texte="Les jeunes sans métier accompagnés par LIGGEEY, dès 15 ans. Attribuez un mentor à chacun, après l’accord du parent ou tuteur pour les mineurs." />
+      <GrilleChiffres className="">
         <StatCard icon={Compass} value={jeunes.length} label="Jeunes suivis" detail="Parcours Cap Métier" onClick={() => setFiltre("tous")} />
         <StatCard icon={ShieldCheck} value={compte("mineurs")} label="Mineurs" detail="15 à 17 ans" tone="info" onClick={() => setFiltre("mineurs")} />
         <StatCard icon={UsersRound} value={compte("attribuer")} label="Mentor à attribuer" detail="Demandes en attente" tone="alerte" onClick={() => setFiltre("attribuer")} />
         <StatCard icon={Phone} value={compte("accord")} label="Accords parentaux" detail="En attente de réponse" tone="danger" onClick={() => setFiltre("accord")} />
-      </div>
+      </GrilleChiffres>
       <App.Carte flush>
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <App.Segments
+          <SegmentsListe
             label="Filtrer les jeunes"
             actif={filtre}
             onChange={setFiltre}
@@ -12802,7 +13411,7 @@ function FormulaireSession({ initial = null, dateParDefaut = "", onEnregistre, o
   });
 
   return (
-    <ModalFrame onClose={onFermer} labelledBy="session-titre" maxWidth="max-w-2xl">
+    <ModalFrame onClose={onFermer} labelledBy="session-titre" panneau maxWidth="max-w-2xl">
       <form onSubmit={envoyer(initial ? null : "Publiée")} noValidate className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -13105,7 +13714,7 @@ function CatalogueAdminScreen() {
             <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder="Titre, thème, lieu…" label="Rechercher une session" className="w-full lg:flex-1" />
           </BarreFiltres>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <App.Segments
+            <SegmentsListe
               label="Filtrer les sessions"
               actif={filtre}
               onChange={setFiltre}
@@ -13256,7 +13865,7 @@ function CatalogueScreen({ type = "formation" }) {
             <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder={atelier ? "Métier, thème…" : "Titre, thème, intervenant…"} label={atelier ? "Rechercher un atelier" : "Rechercher une formation"} className="w-full lg:flex-1" />
           </BarreFiltres>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <App.Segments
+            <SegmentsListe
               label="Choisir la liste"
               actif={vue}
               onChange={setVue}
@@ -14184,4 +14793,6 @@ export {
   Row, InfoField, BorderedField, LockedRow, AdminInfoCard, AdminSubListCard, SafeImg, ProfileTierCard,
   // Retours et fenêtres
   Toaster, ModalFrame, ArchiveConfirm, OffreDetail, FormationDetail, MentorDetail, defaultCoachings, UpgradeModal, PaymentModal, ProfilInfoModal,
+  // Tableau de bord de l’admin (affichage seul, avec des chiffres de la base)
+  TableauDeBordAdmin, tableauAdminReel,
 };

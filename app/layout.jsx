@@ -1,4 +1,4 @@
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import { Bricolage_Grotesque, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { site } from '@/lib/site';
 import EnTete from '@/components/layout/EnTete';
@@ -11,6 +11,8 @@ import { palettes } from '@/lib/tokens/couleurs.mjs';
 
 // Plus Jakarta Sans (comme le modèle JobStock) est servie depuis le site (pas d’appel à Google au chargement).
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-jakarta' });
+// Essai (11 décembre 2026) : Bricolage Grotesque pour les titres de la plateforme seulement (classe `app-titres` de la coquille).
+const titres = Bricolage_Grotesque({ subsets: ['latin'], display: 'swap', variable: '--font-titre' });
 
 export const metadata = {
   metadataBase: new URL(site.url),
@@ -33,7 +35,7 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     // data-theme peut être posé avant l’hydratation par le script de thème de /plateforme.
-    <html lang="fr" className={jakarta.variable} suppressHydrationWarning>
+    <html lang="fr" className={`${jakarta.variable} ${titres.variable}`} suppressHydrationWarning>
       <body id="haut" className="font-sans">
         {/* Écran de chargement du site : une fois par session, jamais sur /plateforme (lib/chargement.js). */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_CHARGEMENT }} />
