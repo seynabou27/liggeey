@@ -2,7 +2,9 @@
 
    Production (VERCEL_ENV=production) :
    - vérifie les réglages : le build s’arrête si un réglage manque ou est dangereux ;
-   - applique les migrations de la base (drizzle/).
+   - applique les migrations de la base (drizzle/) ;
+   - soutenance (exception temporaire) : avec DEMONSTRATION_SOUTENANCE=true et MOT_DE_PASSE_DEMONSTRATION,
+     crée aussi les comptes de démonstration et leurs données (scripts/db-amorcer.mjs).
 
    Prévisualisation (VERCEL_ENV=preview) :
    - ne touche pas à la base, sauf si MIGRATIONS_AUTO=true. À ne mettre que si chaque prévisualisation
@@ -28,6 +30,14 @@ if (env === 'production') {
   if (!process.env.DATABASE_URL) erreurs.push('DATABASE_URL : adresse de la base Neon (posée par l’intégration Neon).');
   if (vrai('DONNEES_DE_TEST')) {
     erreurs.push('DONNEES_DE_TEST doit être vide : les comptes de test (mot de passe connu de tous) n’existent pas en production.');
+  }
+  // Soutenance (exception temporaire) : comptes de test créés avec un mot de passe secret, voir scripts/db-amorcer.mjs.
+  if (vrai('DEMONSTRATION_SOUTENANCE')) {
+    if ((process.env.MOT_DE_PASSE_DEMONSTRATION || '').length < 12) {
+      erreurs.push('MOT_DE_PASSE_DEMONSTRATION : mot de passe des comptes de démonstration, 12 caractères au moins (jamais « test1234 »).');
+    } else {
+      avertissements.push('DEMONSTRATION_SOUTENANCE=true : les comptes de démonstration et leurs données sont dans la base en ligne. À retirer après la soutenance.');
+    }
   }
   if (vrai('NEXT_PUBLIC_PUB_EXEMPLE')) erreurs.push('NEXT_PUBLIC_PUB_EXEMPLE doit être à false : la bannière d’exemple est réservée aux tests.');
   if (vrai('PAIEMENTS_SIMULES')) erreurs.push('PAIEMENTS_SIMULES doit être vide : en production, les abonnements se paient pour de vrai (PayTech).');
@@ -61,3 +71,4 @@ const lancer = (script) => {
 };
 lancer('scripts/db-migrer.mjs');
 if (env === 'preview' && vrai('DONNEES_DE_TEST')) lancer('scripts/db-amorcer.mjs');
+if (env === 'production' && vrai('DEMONSTRATION_SOUTENANCE')) lancer('scripts/db-amorcer.mjs');

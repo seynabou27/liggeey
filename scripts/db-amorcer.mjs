@@ -15,7 +15,12 @@
    (annule les modifications faites depuis l’admin ou les espaces : suspension, candidatures, offres, messages, profils, documents…).
 
    Refusé en production : ces comptes ont un mot de passe connu de tous.
-   Autorisé sur les prévisualisations Vercel (VERCEL_ENV=preview), qui ont leur propre base. */
+   Autorisé sur les prévisualisations Vercel (VERCEL_ENV=preview), qui ont leur propre base.
+
+   Exception temporaire, soutenance (14 décembre 2026, à la demande) : en production, avec
+   DEMONSTRATION_SOUTENANCE=true et MOT_DE_PASSE_DEMONSTRATION (12 caractères au moins, connu de la seule équipe),
+   les mêmes comptes sont créés avec ce mot de passe à la place de MOT_DE_PASSE_TEST, pour que le site en ligne
+   s’affiche comme en local. Lancé par scripts/avant-build.mjs. --reinitialiser y reste refusé. */
 import { like, or } from 'drizzle-orm';
 import { migrerDb, obtenirDb, fermerDb } from '../lib/serveur/db.mjs';
 import { creerUtilisateur, ErreurDoublon } from '../lib/serveur/comptes.mjs';
@@ -39,12 +44,15 @@ import { construireSuiviTest } from '../lib/fixtures/suivi.mjs';
 import { amorcerSuivi, supprimerSuiviTest } from '../lib/serveur/suivi.mjs';
 import { supprimerCoachingsTest } from '../lib/serveur/coachings.mjs';
 
-if (process.env.VERCEL_ENV === 'production' || (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview')) {
+const reinitialiser = process.argv.includes('--reinitialiser');
+const enProduction = process.env.VERCEL_ENV === 'production' || (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview');
+const motDePasseDemonstration = process.env.MOT_DE_PASSE_DEMONSTRATION || '';
+const demonstration = enProduction && process.env.DEMONSTRATION_SOUTENANCE === 'true' && motDePasseDemonstration.length >= 12 && !reinitialiser;
+if (enProduction && !demonstration) {
   console.error('Données de test refusées en production.');
   process.exit(1);
 }
-
-const reinitialiser = process.argv.includes('--reinitialiser');
+const motDePasse = demonstration ? motDePasseDemonstration : MOT_DE_PASSE_TEST;
 
 try {
   await migrerDb();
@@ -76,7 +84,7 @@ try {
       await creerUtilisateur(db, {
         ...reste,
         statut,
-        motDePasse: MOT_DE_PASSE_TEST,
+        motDePasse,
         tuteur: tuteur ? { ...tuteur, accordLe: tuteur.accord === 'accorde' ? new Date() : null } : null,
       });
       crees += 1;
@@ -103,7 +111,8 @@ try {
   console.log(ab.abonnements ? `${ab.abonnements} abonnements et ${ab.paiements} paiements créés.` : 'Abonnements de test déjà présents.');
   const sv = await amorcerSuivi(db, construireSuiviTest());
   console.log(sv.embauches ? `${sv.embauches} embauches suivies et ${sv.signalements} signalements créés.` : 'Suivi post-embauche de test déjà présent.');
-  console.log(`Mot de passe de tous les comptes de test : ${MOT_DE_PASSE_TEST}`);
+  // En production, le mot de passe n’est jamais écrit dans les journaux.
+  console.log(demonstration ? 'Mot de passe des comptes de test : MOT_DE_PASSE_DEMONSTRATION (réglage Vercel).' : `Mot de passe de tous les comptes de test : ${MOT_DE_PASSE_TEST}`);
 } catch (erreur) {
   console.error('Échec :', erreur);
   process.exitCode = 1;

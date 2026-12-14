@@ -63,6 +63,8 @@ Dans **Settings › Environment Variables**, ajoutez les variables suivantes. Ch
 | `PAIEMENTS_SIMULES` | ne pas mettre (le build s'arrête sinon) | `true` pour tester le parcours sans PayTech |
 | `APP_API_URL` | vide | vide |
 | `MIGRATIONS_AUTO` | ne pas mettre | `true` seulement avec une branche Neon par prévisualisation |
+| `DEMONSTRATION_SOUTENANCE` | `true` seulement pour la soutenance (comptes de démonstration dans la base en ligne), à retirer ensuite | ne pas mettre |
+| `MOT_DE_PASSE_DEMONSTRATION` | avec `DEMONSTRATION_SOUTENANCE` : mot de passe des comptes de démonstration, 12 caractères au moins, connu de l’équipe seule | ne pas mettre |
 
 À savoir :
 
