@@ -10498,10 +10498,16 @@ function MentorDetail({ mentor, coachings, onUpdate, onBack, onAction = null, de
               { icone: Briefcase, libelle: "Expérience", valeur: `${mentor.exp} ans · ${mentor.role}` },
               { icone: MessageCircle, libelle: "Langues", valeur: profile.langues.join(", ") || "—" },
               { icone: Video, libelle: "Formats des séances", valeur: profile.formats.join(", ") },
-              ...(mentor.reel ? [] : [
-                { icone: UsersRound, libelle: "Mentorés accompagnés", valeur: profile.stats.mentores },
-                { icone: Star, libelle: "Note de satisfaction", valeur: profile.stats.note },
-              ]),
+              // Vrai mentor : ses vrais chiffres (jeunes attribués, séances confirmées passées), pas de note inventée.
+              ...(mentor.reel
+                ? [
+                  ...(profile.stats.mentores > 0 ? [{ icone: UsersRound, libelle: "Mentorés accompagnés", valeur: profile.stats.mentores }] : []),
+                  ...(profile.stats.heures > 0 ? [{ icone: Clock, libelle: "Heures de mentorat", valeur: `${profile.stats.heures} h` }] : []),
+                ]
+                : [
+                  { icone: UsersRound, libelle: "Mentorés accompagnés", valeur: profile.stats.mentores },
+                  { icone: Star, libelle: "Note de satisfaction", valeur: profile.stats.note },
+                ]),
               { icone: CalendarDays, libelle: "Sur LIGGEEY depuis", valeur: profile.stats.anciennete },
             ]}
           />
