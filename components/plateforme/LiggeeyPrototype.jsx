@@ -132,7 +132,7 @@ import { apiListeAdmin, apiModifierAdmin, apiSupprimerAdmin, apiDeciderOffre, ap
   apiRegularisation, apiChoixRegularisation, apiEnvoyerEtape,
   apiCap, apiModifierJeune, apiCreerSeance, apiStatutSeance, apiAjouterNote, apiDisponibiliteMentor,
   apiAbonnement, apiResilier, apiPayer, apiPaiement, apiAbonnementsAdmin, apiModifierAbonne, apiModifierTransaction, apiEnregistrerFormules,
-  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin, apiStatistiques, apiChangerMotDePasse, apiReinitialiserMotDePasse, apiMentors, apiProfilMentor,
+  apiSuivi, apiPointSuivi, apiObjectifSuivi, apiSignaler, apiModifierRecrue, apiModifierSignalement, apiCoachings, apiCoaching, apiAdmins, apiCreerAdmin, apiStatistiques, apiChangerMotDePasse, apiReinitialiserMotDePasse, apiMentors, apiProfilMentor, apiChangerPhoto,
   apiFormations, apiInscriptionFormation, apiFormationsAdmin, apiFormationAdmin, apiCreerFormation, apiModifierFormation, apiSupprimerFormation } from "./apiAdmin";
 import { CONVERSATIONS_INITIAL, NOTIFICATIONS_INITIAL } from "@/lib/fixtures/messagerie.mjs";
 import {
@@ -3289,10 +3289,10 @@ function MentorCard({ m, onOpen }) {
       badges={m.historique && <App.Badge ton="succes" point taille="moyen">Votre mentor</App.Badge>}
       sousTitre={`${m.role} · ${m.exp} ans d’expérience`}
       meta={<>
-        {!m.reel && <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>}
-        {(!m.reel || profil.stats.mentores > 0) && <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentorés</MetaOffre>}
+        {/* Même ligne pour un vrai mentor que pour la démonstration (14 décembre 2026, à la demande), avec ses vraies valeurs. */}
+        <MetaOffre icone={Star}>{profil.stats.note}</MetaOffre>
+        <MetaOffre icone={UsersRound}>{profil.stats.mentores} mentoré{profil.stats.mentores > 1 ? "s" : ""}</MetaOffre>
         {profil.langues.length > 0 && <MetaOffre icone={MessageCircle}>{profil.langues.join(", ")}</MetaOffre>}
-        {m.reel && <MetaOffre icone={Video}>{profil.formats.join(", ")}</MetaOffre>}
       </>}
       droite={<ChevronRight size={18} className="hidden shrink-0 text-discret transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />}
     >
@@ -3684,6 +3684,7 @@ function ProfilScreen({ onNavigate, user = USER_BY_ESPACE.chercheur }) {
           nom={user.name}
           values={info}
           fields={[{ key: "profession", label: "Métier recherché" }, { key: "email", label: "E-mail", type: "email" }, { key: "telephone", label: "Téléphone", type: "tel" }, { key: "ville", label: "Ville" }]}
+          photo={serveur ? { valeur: info.photo, onChange: (p) => setInfo((x) => ({ ...x, photo: p })) } : undefined}
           onSave={enregistrer}
           onClose={() => setEditing(false)}
         />
@@ -4804,6 +4805,7 @@ function ProfilPrestataireScreen({ onNavigate, user = USER_BY_ESPACE.prestataire
           nom={user.name}
           values={info}
           fields={[{ key: "metier", label: "Métier" }, { key: "email", label: "E-mail", type: "email" }, { key: "telephone", label: "Téléphone", type: "tel" }, { key: "localisation", label: "Localisation" }]}
+          photo={serveur ? { valeur: info.photo, onChange: (p) => setInfo((x) => ({ ...x, photo: p })) } : undefined}
           onSave={enregistrer}
           onClose={() => setEditing(false)}
         />
@@ -11781,7 +11783,51 @@ function RegularisationsAdminScreen({ steps, setSteps }) {
    ===================================================================== */
 
 
-function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
+/* ---------- Photo de profil (chercheur, prestataire, mentor ; avec le serveur seulement) ----------
+   Envoyée dès qu’elle est choisie, réduite à 400 px (légère en 4G). Une entreprise garde son logo, un jeune de
+   Cap Métier n’a jamais de photo (protection des mineurs). onChange reçoit la nouvelle adresse, ou null. */
+function BlocPhoto({ nom, photo, onChange }) {
+  const [envoi, setEnvoi] = useState(false);
+  const lire = (fichier) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(fichier); });
+  async function choisir(fichier) {
+    setEnvoi(true);
+    try {
+      let image;
+      try { image = await reduireImage(await lire(fichier), 400); } catch { notify("Cette image ne peut pas être lue. Choisissez un fichier JPG ou PNG.", "info"); return; }
+      const r = await apiEnvoyerFichier("photo", image, `photo.${image.type === "image/png" ? "png" : "jpg"}`);
+      if (!r.ok) { notify(r.erreur || "Envoi de la photo impossible pour le moment.", "info"); return; }
+      const c = await apiChangerPhoto(r.document.url);
+      if (!c.ok) { notify(c.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+      onChange(c.photo);
+      notify("Photo de profil mise à jour.");
+    } finally { setEnvoi(false); }
+  }
+  async function retirer() {
+    setEnvoi(true);
+    const c = await apiChangerPhoto(null);
+    setEnvoi(false);
+    if (!c.ok) { notify(c.erreur || "Enregistrement impossible pour le moment.", "info"); return; }
+    onChange(null);
+    notify("Photo de profil retirée.");
+  }
+  return (
+    <div className="flex items-center gap-4 rounded-lg bg-doux p-4">
+      <AvatarListe nom={nom} photo={photo || undefined} taille="lg" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-principal">Photo de profil</p>
+        <p className="text-sm text-discret" aria-live="polite">{envoi ? "Envoi en cours…" : "Une photo de vous, de face (JPG ou PNG)."}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <FilePickerButton accept="image/jpeg,image/png,image/webp" onPick={(f) => !envoi && choisir(f)} className={FORM.fichier}>
+            <Upload size={15} aria-hidden="true" /> {photo ? "Changer la photo" : "Ajouter une photo"}
+          </FilePickerButton>
+          {photo && <App.Bouton variante="neutre" disabled={envoi} onClick={retirer}>Retirer</App.Bouton>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProfilInfoModal({ nom, fields, values, onSave, onClose, photo }) {
   const f = useFormulaire(values, (v) => Object.fromEntries(fields.map((c) => {
     const val = String(v[c.key] || "").trim();
     if (!val) return [c.key, `Indiquez : ${c.label.toLowerCase()}.`];
@@ -11808,6 +11854,7 @@ function ProfilInfoModal({ nom, fields, values, onSave, onClose }) {
           <App.BoutonIcone icone={X} label="Fermer" onClick={onClose} />
         </div>
         <div className="space-y-5">
+          {photo && <BlocPhoto nom={nom} photo={photo.valeur} onChange={photo.onChange} />}
           {fields.map((c) => (
             <Champ key={c.key} id={`profil-${c.key}`} label={c.label} requis erreur={f.err(c.key)}>
               <input {...f.attrs(`profil-${c.key}`, c.key, { requis: true })} type={c.type || "text"} className={FORM.champ(f.err(c.key))} />
@@ -13024,6 +13071,7 @@ function FormulaireProfilMentor({ mentor, onFermer }) {
   return (
     <App.Carte titre="Modifier mon profil de mentor" sousTitre="Ces informations sont visibles par les personnes que vous pouvez accompagner.">
       <form onSubmit={enregistrer} noValidate className="space-y-5">
+        <BlocPhoto nom={mentor.nom} photo={mentor.photo} onChange={(p) => setMoi((m) => (m ? { ...m, photo: p } : m))} />
         <Champ id="mentor-bio" label="À propos de vous" requis erreur={f.err("bio")} aide="Votre métier, ce que vous aimez transmettre, les personnes que vous accompagnez.">
           <textarea {...f.attrs("mentor-bio", "bio", { requis: true, aide: true })} rows={5} maxLength={1200} className={FORM.zone(f.err("bio"))} />
         </Champ>
@@ -13690,60 +13738,95 @@ function CatalogueAdminScreen() {
   const q = sansAccents(query.trim());
   const visibles = liste.filter(FILTRES[filtre]).filter((s) => !q || sansAccents([s.titre, s.theme, s.organisme, s.lieu].join(" ")).includes(q));
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="max-w-2xl text-sm text-secondaire">Formations pour les chercheurs d’emploi et les prestataires, ateliers découverte pour Cap Métier. Une session publiée est visible par son public, qui peut s’y inscrire.</p>
-        <App.Bouton onClick={() => setCreation(true)}><Plus size={16} aria-hidden="true" /> Nouvelle session</App.Bouton>
-      </div>
+  const FILTRES_LIBELLES = { avenir: "À venir", brouillons: "Brouillons", passees: "Passées", annulees: "Annulées", toutes: "Tous les statuts" };
+  const statutAffiche = (s) => (s.passee && s.statut !== "Annulée" && s.statut !== "Brouillon" ? "Passée" : s.statut);
+  const typeSession = (s) => (s.type === "atelier" ? "Atelier Cap Métier" : "Formation");
+  const colonnesExport = [
+    { titre: "Session", valeur: (s) => s.titre },
+    { titre: "Type", valeur: typeSession },
+    { titre: "Date", valeur: (s) => quandSession(s) },
+    { titre: "Public", valeur: (s) => libellePublics(s.publics) },
+    { titre: "Inscrits", valeur: (s) => `${s.inscrits} / ${s.places}` },
+    { titre: "Statut", valeur: statutAffiche },
+  ];
 
-      {sessions === null ? (
-        <App.Carte><p className="py-8 text-center text-sm text-secondaire" role="status">{erreur || "Chargement…"}</p></App.Carte>
-      ) : liste.length === 0 ? (
-        <div className="rounded-lg border border-base bg-surface">
-          <App.EtatVide
-            icone={GraduationCap}
-            titre="Aucune session pour l’instant"
-            texte="Créez la première formation ou le premier atelier : il apparaîtra dans l’espace de son public et dans le planning."
-            action={<App.Bouton petit onClick={() => setCreation(true)}>Créer une session</App.Bouton>}
-          />
-        </div>
+  /* Même présentation que les listes de l’admin de démonstration (AdminEntityModule, 14 décembre 2026, à la demande) :
+     phrase d’intro, export et création en haut, puis un seul bloc avec recherche, filtre, nombre de résultats et liste. */
+  return (
+    <div className="space-y-5">
+      <App.IntroEcran
+        texte="Formations pour les chercheurs d’emploi et les prestataires, ateliers découverte pour Cap Métier. Une session publiée est visible par son public, qui peut s’y inscrire."
+        actions={<>
+          {liste.length > 0 && <ExportAdmin titre="Formations" colonnes={colonnesExport} lignes={visibles} filtres={[FILTRES_LIBELLES[filtre], ...(q ? [`recherche « ${query.trim()} »`] : [])]} />}
+          <App.Bouton onClick={() => setCreation(true)}><Plus size={16} aria-hidden="true" /> Nouvelle session</App.Bouton>
+        </>}
+      />
+
+      {sessions !== null && liste.length === 0 ? (
+        <ListeVide
+          icone={GraduationCap}
+          titre="Aucune session pour l’instant"
+          texte="Créez la première formation ou le premier atelier : il apparaîtra dans l’espace de son public et dans le planning."
+          action={<App.Bouton petit onClick={() => setCreation(true)}>Créer une session</App.Bouton>}
+        />
       ) : (
-        <>
-          <BarreFiltres label="Rechercher et filtrer les sessions">
-            <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder="Titre, thème, lieu…" label="Rechercher une session" className="w-full lg:flex-1" />
-          </BarreFiltres>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <SegmentsListe
-              label="Filtrer les sessions"
-              actif={filtre}
-              onChange={setFiltre}
-              options={[
-                { id: "avenir", label: `À venir (${n("avenir")})` },
-                { id: "brouillons", label: `Brouillons (${n("brouillons")})` },
-                { id: "passees", label: `Passées (${n("passees")})` },
-                { id: "annulees", label: `Annulées (${n("annulees")})` },
-                { id: "toutes", label: `Toutes (${n("toutes")})` },
-              ]}
-            />
-            <CompteResultats n={visibles.length} nom="session" feminin />
+        <section aria-label="Formations" className="overflow-hidden rounded-lg border border-base bg-surface">
+          <div className="flex flex-col gap-3 border-b border-base px-5 py-3 lg:flex-row lg:items-center">
+            <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder="Rechercher…" label="Rechercher dans les formations" className="w-full lg:max-w-xs" />
+            <div className="flex flex-wrap items-center gap-2">
+              <App.SelecteurPeriode
+                icone={null}
+                label="Statut des sessions"
+                valeur={filtre}
+                onChange={setFiltre}
+                options={Object.keys(FILTRES).map((k) => ({ id: k, label: `${FILTRES_LIBELLES[k]} (${n(k)})` }))}
+              />
+              {(q || filtre !== "avenir") && (
+                <button
+                  type="button"
+                  onClick={() => { setQuery(""); setFiltre("avenir"); }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-secondaire hover:bg-doux hover:text-principal"
+                >
+                  <X size={14} aria-hidden="true" /> Effacer
+                </button>
+              )}
+            </div>
+            <p className="text-sm text-secondaire lg:ml-auto" aria-live="polite">
+              {sessions === null ? (erreur || "Chargement…") : <><span className="font-semibold tabular-nums text-principal">{visibles.length}</span> {visibles.length > 1 ? "résultats" : "résultat"}</>}
+            </p>
           </div>
-          <App.Carte>
-            <App.Tableau
-              legende="Sessions du catalogue"
-              lignes={visibles}
-              onLigne={(s) => setOuverte(s.id)}
-              vide="Aucune session dans cette catégorie."
-              colonnes={[
-                { cle: "titre", titre: "Session", rendu: (s) => <App.CelluleIdentite visuel={<App.PastilleIcone icone={s.type === "atelier" ? Compass : GraduationCap} taille="sm" />} titre={s.titre} sousTitre={[s.type === "atelier" ? "Atelier Cap Métier" : "Formation", s.theme].filter(Boolean).join(" · ")} /> },
-                { cle: "date", titre: "Date", rendu: (s) => quandSession(s) },
-                { cle: "publics", titre: "Public", masqueMobile: true, rendu: (s) => libellePublics(s.publics) },
-                { cle: "inscrits", titre: "Inscrits", rendu: (s) => `${s.inscrits} / ${s.places}` },
-                { cle: "statut", titre: "Statut", rendu: (s) => <StatusBadge status={s.passee && s.statut !== "Annulée" && s.statut !== "Brouillon" ? "Passée" : s.statut} /> },
-              ]}
-            />
-          </App.Carte>
-        </>
+          <App.Tableau
+            variante="liste"
+            legende="Formations"
+            lignes={visibles}
+            onLigne={(s) => setOuverte(s.id)}
+            vide={sessions === null ? (erreur || "Chargement…") : "Aucune session dans cette catégorie."}
+            colonnes={[
+              { cle: "titre", titre: "Formation", rendu: (s) => <IdentityCell nom={s.titre} sub={[typeSession(s), s.theme].filter(Boolean).join(" · ")} /> },
+              { cle: "date", titre: "Date", rendu: (s) => <span className="text-principal">{quandSession(s)}</span> },
+              { cle: "publics", titre: "Public", masqueMobile: true, rendu: (s) => <span className="text-principal">{libellePublics(s.publics)}</span> },
+              { cle: "inscrits", titre: "Inscrits", rendu: (s) => <span className="text-sm text-principal">{s.inscrits} / {s.places} inscrits</span> },
+              { cle: "statut", titre: "Statut", rendu: (s) => <StatusBadge status={statutAffiche(s)} /> },
+              {
+                cle: "__actions",
+                titre: <span className="sr-only">Détail</span>,
+                alignement: "droite",
+                largeur: 56,
+                rendu: (s) => (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setOuverte(s.id); }}
+                    aria-label="Voir le détail"
+                    title="Voir le détail"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-discret transition-colors hover:bg-doux hover:text-principal group-hover:text-principal"
+                  >
+                    <ChevronRight size={17} aria-hidden="true" />
+                  </button>
+                ),
+              },
+            ]}
+          />
+        </section>
       )}
 
       {creation && (
@@ -13756,41 +13839,36 @@ function CatalogueAdminScreen() {
   );
 }
 
-/* Carte d’une session dans l’espace d’un chercheur, d’un prestataire ou d’un jeune. */
-function CarteSession({ s, onBasculer, envoi, bloquee }) {
-  const d = new Date(`${s.date}T12:00:00`);
+/* Ligne d’une session dans l’espace d’un chercheur, d’un prestataire ou d’un jeune : même présentation que
+   les formations (FormationCard) et les ateliers (CapAteliersScreen) de démonstration (14 décembre 2026, à la demande). */
+function LigneSession({ s, onBasculer, envoi, bloquee }) {
+  const atelier = s.type === "atelier";
   const fermee = s.passee || s.statut === "Annulée" || (s.statut === "Complète" && !s.inscrit);
+  const premium = s.acces === "premium" && s.publics.some((p) => p !== "jeune");
   return (
-    <article className="flex flex-col gap-4 rounded-lg border border-base bg-surface p-5 sm:flex-row">
-      <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-lg bg-marque-doux text-marque-fort" aria-hidden="true">
-        <span className="text-xl font-semibold leading-none">{d.getDate()}</span>
-        <span className="mt-1 text-xs font-semibold">{MOIS_LONGS[d.getMonth()]}</span>
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-semibold text-principal">{s.titre}</h3>
-          {s.acces === "premium" && s.publics.some((p) => p !== "jeune") && <App.Badge ton="neutre" taille="petit"><Crown size={12} aria-hidden="true" /> Premium</App.Badge>}
-          {s.inscrit && <App.Badge ton="succes" point taille="petit">Inscrit</App.Badge>}
-          {s.statut === "Annulée" && <App.Badge ton="danger" taille="petit">Annulée</App.Badge>}
-          {s.statut === "Complète" && !s.inscrit && <App.Badge ton="neutre" taille="petit">Complète</App.Badge>}
-        </div>
-        {(s.theme || s.organisme) && <p className="mt-0.5 text-sm text-secondaire">{[s.theme, s.organisme].filter(Boolean).join(" · ")}</p>}
-        {s.description && <p className="mt-2 line-clamp-3 text-sm leading-[1.6] text-secondaire">{s.description}</p>}
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <MetaOffre icone={CalendarDays}>{quandSession(s)}</MetaOffre>
-          <MetaOffre icone={MapPin}>{s.format === "En ligne" ? `En ligne · ${s.lieu}` : s.lieu}</MetaOffre>
-          {s.duree && <MetaOffre icone={Clock}>{s.duree}</MetaOffre>}
-          {!s.passee && s.statut !== "Annulée" && <MetaOffre icone={Users2}>{s.restantes > 0 ? `${s.restantes} place${s.restantes > 1 ? "s" : ""} restante${s.restantes > 1 ? "s" : ""}` : "Complet"}</MetaOffre>}
-        </div>
-      </div>
-      {!fermee && (
-        <div className="flex shrink-0 items-end justify-end sm:items-center">
-          <App.Bouton petit variante={s.inscrit ? "neutre" : "principal"} disabled={envoi} onClick={() => onBasculer(s)}>
-            {s.inscrit ? "Me désinscrire" : bloquee ? <><Lock size={14} aria-hidden="true" /> M’inscrire</> : "M’inscrire"}
-          </App.Bouton>
-        </div>
+    <CarteListe
+      visuel={atelier ? <VisuelDate iso={s.date} /> : <VisuelFormation />}
+      titre={s.titre}
+      badges={<>
+        {premium && <PremiumChip locked={bloquee} />}
+        {atelier && s.inscrit && <App.Badge ton="succes" point taille="moyen">Inscrit</App.Badge>}
+        {s.statut === "Annulée" && <App.Badge ton="danger" taille="moyen">Annulée</App.Badge>}
+        {s.statut === "Complète" && !s.inscrit && <App.Badge ton="neutre" taille="moyen">Complète</App.Badge>}
+      </>}
+      sousTitre={s.description || [s.theme, s.organisme].filter(Boolean).join(" · ")}
+      meta={<>
+        <MetaOffre icone={atelier ? Clock : CalendarDays}>{quandSession(s)}</MetaOffre>
+        <MetaOffre icone={MapPin}>{s.format === "En ligne" ? `En ligne · ${s.lieu}` : s.lieu}</MetaOffre>
+        {s.duree && <MetaOffre icone={Clock}>{s.duree}</MetaOffre>}
+        {!s.passee && s.statut !== "Annulée" && <MetaOffre icone={UsersRound}>{s.restantes > 0 ? `${s.restantes} place${s.restantes > 1 ? "s" : ""} restante${s.restantes > 1 ? "s" : ""}` : "Complet"}</MetaOffre>}
+      </>}
+      aside={!atelier && s.inscrit && <App.Badge ton="marque" point taille="moyen">Inscrit</App.Badge>}
+      actions={!fermee && (
+        <App.Bouton petit variante={s.inscrit ? "neutre" : "principal"} disabled={envoi} onClick={() => onBasculer(s)}>
+          {s.inscrit ? (atelier ? "Annuler mon inscription" : "Me désinscrire") : bloquee ? <><Lock size={14} aria-hidden="true" /> M’inscrire</> : "M’inscrire"}
+        </App.Bouton>
       )}
-    </article>
+    />
   );
 }
 
@@ -13803,6 +13881,7 @@ function CatalogueScreen({ type = "formation" }) {
   const [erreur, setErreur] = useState("");
   const [vue, setVue] = useState("avenir");
   const [query, setQuery] = useState("");
+  const [acces, setAcces] = useState("tous");
   const [envoi, setEnvoi] = useState(null);
   const { moi } = useJeuneConnecte();
   const mineur = atelier && moi && estMineur(moi);
@@ -13838,54 +13917,80 @@ function CatalogueScreen({ type = "formation" }) {
   const avenir = liste.filter((s) => !s.passee && s.statut !== "Annulée");
   const base = vue === "mes" ? mes : avenir;
   const q = sansAccents(query.trim());
-  const visibles = base.filter((s) => !q || sansAccents([s.titre, s.theme, s.organisme, s.description].join(" ")).includes(q));
+  const visibles = base.filter((s) =>
+    (!q || sansAccents([s.titre, s.theme, s.organisme, s.description, s.lieu].join(" ")).includes(q)) &&
+    (atelier || acces === "tous" || (acces === "premium") === (s.acces === "premium")));
+  const filtresActifs = q || acces !== "tous";
+  const pagination = usePaginationListe(visibles, atelier ? ELEMENTS_PAR_PAGE : FORMATIONS_PAR_PAGE);
   const intro = atelier
     ? "Des ateliers courts pour découvrir un métier avant de vous lancer, avec des professionnels."
     : "Des formations courtes pour progresser, animées par des professionnels et organisées par LIGGEEY. Inscrivez-vous, l’équipe vous confirme les détails.";
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-secondaire">{intro}</p>
+      <App.IntroEcran texte={intro} />
       {sessions === null ? (
         <App.Carte><p className="py-8 text-center text-sm text-secondaire" role="status">{erreur || "Chargement…"}</p></App.Carte>
       ) : liste.length === 0 ? (
-        <div className="rounded-lg border border-base bg-surface">
-          <App.EtatVide
-            icone={atelier ? Compass : GraduationCap}
-            titre={atelier ? "Les prochains ateliers arrivent bientôt" : "Les prochaines formations arrivent bientôt"}
-            texte={atelier
-              ? "L’équipe LIGGEEY prépare les ateliers découverte. Ils apparaîtront ici dès qu’une date sera fixée."
-              : "L’équipe LIGGEEY prépare son calendrier de formations. Elles apparaîtront ici dès qu’une date sera fixée."}
-            action={<a href={lienWhatsApp(atelier ? "Bonjour LIGGEEY, je voudrais savoir quand auront lieu les prochains ateliers découverte." : "Bonjour LIGGEEY, je voudrais être prévenu(e) des prochaines formations.")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded border border-forte px-4 text-sm font-semibold text-principal hover:bg-doux"><MessageCircle size={16} aria-hidden="true" /> Poser une question sur WhatsApp</a>}
-          />
-        </div>
+        <ListeVide
+          icone={atelier ? Compass : GraduationCap}
+          titre={atelier ? "Les prochains ateliers arrivent bientôt" : "Les prochaines formations arrivent bientôt"}
+          texte={atelier
+            ? "L’équipe LIGGEEY prépare les ateliers découverte. Ils apparaîtront ici dès qu’une date sera fixée."
+            : "L’équipe LIGGEEY prépare son calendrier de formations. Elles apparaîtront ici dès qu’une date sera fixée."}
+          action={<a href={lienWhatsApp(atelier ? "Bonjour LIGGEEY, je voudrais savoir quand auront lieu les prochains ateliers découverte." : "Bonjour LIGGEEY, je voudrais être prévenu(e) des prochaines formations.")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded border border-forte px-4 text-sm font-semibold text-principal hover:bg-doux"><MessageCircle size={16} aria-hidden="true" /> Poser une question sur WhatsApp</a>}
+        />
       ) : (
         <>
-          <BarreFiltres label={atelier ? "Rechercher un atelier" : "Rechercher une formation"}>
-            <App.ChampRecherche variante="carre" valeur={query} onChange={setQuery} placeholder={atelier ? "Métier, thème…" : "Titre, thème, intervenant…"} label={atelier ? "Rechercher un atelier" : "Rechercher une formation"} className="w-full lg:flex-1" />
+          <BarreFiltres label={atelier ? "Rechercher un atelier" : "Rechercher et filtrer les formations"}>
+            <App.ChampRecherche
+              variante="carre"
+              valeur={query}
+              onChange={(v) => { setQuery(v); pagination.setPage(1); }}
+              placeholder={atelier ? "Métier ou lieu…" : "Nom ou thème de la formation…"}
+              label={atelier ? "Rechercher un atelier" : "Rechercher une formation"}
+              className="w-full lg:flex-1"
+            />
+            {!atelier && (
+              <App.SelecteurPeriode
+                icone={Crown}
+                label="Accès"
+                valeur={acces}
+                onChange={(v) => { setAcces(v); pagination.setPage(1); }}
+                options={[{ id: "tous", label: "Tous les accès" }, { id: "inclus", label: "Incluses dans ma formule" }, { id: "premium", label: "Premium" }]}
+              />
+            )}
           </BarreFiltres>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SegmentsListe
-              label="Choisir la liste"
+              label="Afficher"
               actif={vue}
-              onChange={setVue}
-              options={[{ id: "avenir", label: `À venir (${avenir.length})` }, { id: "mes", label: `Mes inscriptions (${mes.length})` }]}
+              onChange={(v) => { setVue(v); pagination.setPage(1); }}
+              options={atelier
+                ? [{ id: "avenir", label: `Tous (${avenir.length})` }, { id: "mes", label: `Mes inscriptions (${mes.length})` }]
+                : [{ id: "avenir", label: `Toutes (${avenir.length})` }, { id: "mes", label: `Mes formations (${mes.length})` }]}
             />
-            <CompteResultats n={visibles.length} nom="session" feminin />
+            <CompteResultats n={visibles.length} nom={atelier ? "atelier" : "formation"} feminin={!atelier} />
           </div>
-          {visibles.length ? (
-            <div className="space-y-4">
-              {visibles.map((s) => <CarteSession key={s.id} s={s} onBasculer={basculer} envoi={envoi === s.id} bloquee={premiumRequis(s)} />)}
-            </div>
+          {pagination.paged.length > 0 ? (
+            <App.ListeGroupee>
+              {pagination.paged.map((s) => <LigneSession key={s.id} s={s} onBasculer={basculer} envoi={envoi === s.id} bloquee={premiumRequis(s)} />)}
+            </App.ListeGroupee>
           ) : (
-            <div className="rounded-lg border border-base bg-surface">
-              <App.EtatVide
-                icone={Search}
-                titre={q ? "Aucune session ne correspond à votre recherche" : vue === "mes" ? "Vous n’êtes inscrit à aucune session" : "Aucune session à venir pour l’instant"}
-                texte={q ? "Essayez d’autres mots-clés." : vue === "mes" ? "Choisissez une session dans « À venir »." : "Revenez bientôt : de nouvelles dates sont ajoutées régulièrement."}
-              />
-            </div>
+            <ListeVide
+              icone={vue === "mes" && !filtresActifs ? GraduationCap : Search}
+              titre={filtresActifs
+                ? (atelier ? "Aucun atelier ne correspond" : "Aucune formation ne correspond à votre recherche")
+                : vue === "mes"
+                  ? (atelier ? "Vous n’êtes inscrit à aucun atelier" : "Vous ne suivez aucune formation")
+                  : (atelier ? "Aucun atelier à venir pour l’instant" : "Aucune formation à venir pour l’instant")}
+              texte={filtresActifs ? "Essayez d’autres mots-clés ou retirez un filtre." : vue === "mes" ? (atelier ? "Choisissez un atelier pour découvrir un métier." : "Parcourez le catalogue et inscrivez-vous à une première formation.") : "Revenez bientôt : de nouvelles dates sont ajoutées régulièrement."}
+              action={filtresActifs
+                ? <App.Bouton petit variante="neutre" onClick={() => { setQuery(""); setAcces("tous"); pagination.setPage(1); }}>Effacer les filtres</App.Bouton>
+                : vue === "mes" && <App.Bouton petit onClick={() => setVue("avenir")}>{atelier ? "Voir tous les ateliers" : "Voir toutes les formations"}</App.Bouton>}
+            />
           )}
+          <PiedListe pagination={pagination} />
         </>
       )}
     </div>
@@ -14792,7 +14897,7 @@ export {
   // Données
   Row, InfoField, BorderedField, LockedRow, AdminInfoCard, AdminSubListCard, SafeImg, ProfileTierCard,
   // Retours et fenêtres
-  Toaster, ModalFrame, ArchiveConfirm, OffreDetail, FormationDetail, MentorDetail, defaultCoachings, UpgradeModal, PaymentModal, ProfilInfoModal,
+  Toaster, ModalFrame, ArchiveConfirm, OffreDetail, FormationDetail, MentorDetail, defaultCoachings, UpgradeModal, PaymentModal, ProfilInfoModal, BlocPhoto,
   // Tableau de bord de l’admin (affichage seul, avec des chiffres de la base)
   TableauDeBordAdmin, tableauAdminReel,
 };
